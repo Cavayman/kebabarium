@@ -75,6 +75,19 @@ describe('navbar view switch', () => {
     expect(pills.some((p) => p.includes('Чат'))).toBe(false);
     expect(pills.length).toBe(2);
   });
+
+  it('hides the dock pills on a phone while a sheet is open, so they never cover it', () => {
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
+    const layout = TestBed.inject(LayoutStore);
+    const f = TestBed.createComponent(DockComponent);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.pills')).not.toBeNull();
+    layout.open('chat');
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.pills')).toBeNull();
+    expect(f.nativeElement.querySelector('.fab')).not.toBeNull();
+  });
 });
 
 describe('DashboardView', () => {

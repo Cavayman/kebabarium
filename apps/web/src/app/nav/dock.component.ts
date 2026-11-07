@@ -45,6 +45,7 @@ export class DockComponent {
   readonly only = input<PanelId[] | null>(null);
   readonly review = output<void>();
   readonly pills = computed(() => {
+    if (this.layout.sheetOpen()) return [];
     const only = this.only();
     // the chat opens from the navbar, not from a dock pill
     return this.layout.collapsedPills().filter((id) => id !== 'chat' && (!only || only.includes(id)));

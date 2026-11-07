@@ -24,6 +24,8 @@ export class LayoutStore {
 
   readonly hasCustomLayout = computed(() => Object.keys(this.positions()).length > 0);
   readonly collapsedPills = computed(() => DOCKABLE.filter((id) => !this.openSet().has(id)));
+  /** Phones: a bottom sheet is up (pills would sit on top of it). */
+  readonly sheetOpen = computed(() => this.mobile() && this.openSet().size > 0);
 
   constructor() {
     const mq = matchMedia(MOBILE_QUERY);

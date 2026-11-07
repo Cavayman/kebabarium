@@ -34,8 +34,8 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
         <button type="button" data-view="map" [class.on]="view.view() === 'map'" [attr.aria-pressed]="view.view() === 'map'" [attr.title]="t('nav.viewMap')" [attr.aria-label]="t('nav.viewMap')" (click)="view.set('map')"><kb-icon name="cube" [size]="15" /></button>
         <button type="button" data-view="dash" [class.on]="view.view() === 'dash'" [attr.aria-pressed]="view.view() === 'dash'" [attr.title]="t('nav.viewDash')" [attr.aria-label]="t('nav.viewDash')" (click)="view.set('dash')"><kb-icon name="chart" [size]="15" /></button>
       </div>
-      <button class="chip" type="button" (click)="near.emit()"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
-      <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" (click)="toggleChat()">
+      <button class="chip" type="button" [attr.aria-label]="t('nav.near')" (click)="near.emit()"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
+      <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" [attr.aria-label]="t('chat.title')" (click)="toggleChat()">
         <kb-icon name="users" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
       </button>
       <ng-content />
@@ -57,13 +57,18 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     .views button.on { background: var(--acc); color: #1a0a00; }
     .views button:focus-visible { outline: 2px solid var(--acc2); outline-offset: 1px; }
     .chip.chat.on { background: var(--acc); color: #1a0a00; }
-    @media (max-width: 560px) { .chip.chat .lbl { display: none; } } /* phones: icon only, the bar is full */
+    /* phones: the bar must fit 375px — icon-only buttons, tighter gaps */
     @media (max-width: 560px) {
-      .word { display: none; }
+      .pill { gap: 4px; padding: 5px; }
+      .word, .lbl { display: none; }
       .logo { padding: 0 4px; }
-      .chip { padding: 0 10px; font-size: 12px; }
+      .chip { padding: 0 9px; font-size: 12px; }
+      .views button { width: 28px; height: 28px; }
     }
-    @media (max-width: 360px) { .lbl { display: none; } }
+    /* the narrowest phones (320px): drop the logo mark and the city chevron, keep every button */
+    @media (max-width: 360px) {
+      .logo, .car { display: none; }
+    }
   `,
 })
 export class NavbarComponent {
