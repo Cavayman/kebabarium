@@ -3,7 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import type { CityStats, PlaceSummary } from '@kebabarium/shared';
 import { provideTestI18n } from '../core/testing';
+import { DockComponent } from '../nav/dock.component';
 import { NavbarComponent } from '../nav/navbar.component';
+import { LayoutStore } from '../state/layout.store';
 import { ViewStore } from '../state/view.store';
 import { DashboardView } from './dashboard.view';
 
@@ -30,7 +32,10 @@ describe('ViewStore', () => {
 });
 
 describe('navbar view switch', () => {
-  beforeEach(() => localStorage.removeItem('kb.view'));
+  beforeEach(() => {
+    localStorage.removeItem('kb.view');
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+  });
 
   it('switches between the 3D map and the dashboard', () => {
     TestBed.configureTestingModule({ providers: [provideTestI18n()] });
@@ -42,6 +47,33 @@ describe('navbar view switch', () => {
     f.detectChanges();
     expect(TestBed.inject(ViewStore).view()).toBe('dash');
     expect(btn('dash').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('opens and closes the chat from a labelled button next to Nearby', () => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
+    const layout = TestBed.inject(LayoutStore);
+    const f = TestBed.createComponent(NavbarComponent);
+    f.detectChanges();
+    const chat = f.nativeElement.querySelector('[data-chat]') as HTMLButtonElement;
+    expect(chat.textContent).toContain('Чат');
+    expect(chat.getAttribute('aria-pressed')).toBe('false');
+    chat.click();
+    f.detectChanges();
+    expect(layout.isOpen('chat')).toBe(true);
+    expect(chat.getAttribute('aria-pressed')).toBe('true');
+    chat.click();
+    expect(layout.isOpen('chat')).toBe(false);
+  });
+
+  it('keeps the chat out of the bottom dock (it lives in the navbar)', () => {
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never; // phone: every panel collapsed
+    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
+    const f = TestBed.createComponent(DockComponent);
+    f.detectChanges();
+    const pills = [...f.nativeElement.querySelectorAll('.pills .chip')].map((b) => (b as HTMLElement).textContent!.trim());
+    expect(pills.some((p) => p.includes('Чат'))).toBe(false);
+    expect(pills.length).toBe(2);
   });
 });
 

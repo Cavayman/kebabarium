@@ -73,9 +73,7 @@ describe('ChatPanel', () => {
     expect(f.nativeElement.querySelectorAll('.cm').length).toBe(3);
   });
 
-  it('lives in the dock as a collapsed pill until opened', () => {
-    const layout = TestBed.inject(LayoutStore);
-    expect(layout.isOpen('chat')).toBe(false);
-    expect(layout.collapsedPills()).toContain('chat');
+  it('starts collapsed', () => {
+    expect(TestBed.inject(LayoutStore).isOpen('chat')).toBe(false);
   });
 });

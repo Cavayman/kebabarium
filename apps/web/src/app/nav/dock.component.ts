@@ -41,11 +41,12 @@ import { IconComponent } from '../ui/icon.component';
 })
 export class DockComponent {
   protected readonly layout = inject(LayoutStore);
-  /** Limit the pills (the dashboard has no leaderboard/feed panels, only the chat). */
+  /** Limit the pills (the dashboard has no leaderboard/feed panels). */
   readonly only = input<PanelId[] | null>(null);
   readonly review = output<void>();
   readonly pills = computed(() => {
     const only = this.only();
-    return this.layout.collapsedPills().filter((id) => !only || only.includes(id));
+    // the chat opens from the navbar, not from a dock pill
+    return this.layout.collapsedPills().filter((id) => id !== 'chat' && (!only || only.includes(id)));
   });
 }

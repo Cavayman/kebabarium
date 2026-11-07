@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { City } from '@kebabarium/shared';
+import { LayoutStore } from '../state/layout.store';
 import { ViewStore } from '../state/view.store';
 import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
 
@@ -34,6 +35,9 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
         <button type="button" data-view="dash" [class.on]="view.view() === 'dash'" [attr.aria-pressed]="view.view() === 'dash'" [attr.title]="t('nav.viewDash')" [attr.aria-label]="t('nav.viewDash')" (click)="view.set('dash')"><kb-icon name="chart" [size]="15" /></button>
       </div>
       <button class="chip" type="button" (click)="near.emit()"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
+      <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" (click)="toggleChat()">
+        <kb-icon name="users" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
+      </button>
       <ng-content />
     </nav>
   `,
@@ -52,6 +56,8 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     .views button:hover { color: var(--fg); }
     .views button.on { background: var(--acc); color: #1a0a00; }
     .views button:focus-visible { outline: 2px solid var(--acc2); outline-offset: 1px; }
+    .chip.chat.on { background: var(--acc); color: #1a0a00; }
+    @media (max-width: 560px) { .chip.chat .lbl { display: none; } } /* phones: icon only, the bar is full */
     @media (max-width: 560px) {
       .word { display: none; }
       .logo { padding: 0 4px; }
@@ -66,6 +72,13 @@ export class NavbarComponent {
   readonly near = output<void>();
   readonly cityOpen = signal(false);
   protected readonly view = inject(ViewStore);
+  private readonly layout = inject(LayoutStore);
+  readonly chatOpen = computed(() => this.layout.isOpen('chat'));
+
+  toggleChat(): void {
+    if (this.layout.isOpen('chat')) this.layout.collapse('chat');
+    else this.layout.open('chat');
+  }
   private readonly router = inject(Router);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
