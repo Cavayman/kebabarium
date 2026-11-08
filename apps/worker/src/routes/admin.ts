@@ -6,9 +6,10 @@ import { getCityBySlug } from '../db/cities';
 import { getPlace, PLACE_SELECT, mapPlace } from '../db/places';
 import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
-import { CAPS, SYNC, SYNC_KINDS } from '../sync/config';
+import { SYNC_KINDS } from '../sync/config';
 import { runDiscovery } from '../sync/discovery';
 import { runRefresh } from '../sync/refresh';
+import { BOUNDS, CAP_MAX, DEFAULT_SETTINGS, loadSettings, saveSettings, validateSettings, type SearchSettings } from '../sync/settings';
 import { CHAT_AUTHOR_SQL } from './chat';
 import { newStats } from '../sync/stats';
 import { finishSyncRun, runSync, startSyncRun, SYNC_RUN_SELECT } from '../sync/run';
@@ -321,7 +322,8 @@ adminRoutes.post('/admin/scan', async (c) => {
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
   const runId = await startSyncRun(c.env.DB, 'scan');
   const stats = newStats();
-  const progress = await runDiscovery(c.env.DB, c.env, city, stats, fetch, SYNC.scanCallsPerRequest);
+  const cfg = await loadSettings(c.env.DB);
+  const progress = await runDiscovery(c.env.DB, c.env, city, stats, fetch, cfg.scanCallsPerRequest, cfg);
   const run = await finishSyncRun(c.env.DB, runId, 'scan', stats);
   return c.json({ runId, ...progress, placesAdded: stats.placesAdded, callsUsed: stats.callsUsed, error: run.error, notes: [...new Set(stats.notes)] });
 });
@@ -333,7 +335,8 @@ adminRoutes.post('/admin/scan', async (c) => {
 adminRoutes.post('/admin/ratings', async (c) => {
   const runId = await startSyncRun(c.env.DB, 'ratings');
   const stats = newStats();
-  await runRefresh(c.env.DB, c.env, stats, fetch, SYNC.scanCallsPerRequest);
+  const cfg = await loadSettings(c.env.DB);
+  await runRefresh(c.env.DB, c.env, stats, fetch, cfg.scanCallsPerRequest, cfg);
   const run = await finishSyncRun(c.env.DB, runId, 'ratings', stats);
   const left = await c.env.DB.prepare(
     `SELECT COUNT(*) AS n FROM places WHERE google_place_id IS NOT NULL AND status != 'hidden' AND google_last_synced_at IS NULL`,
@@ -374,6 +377,24 @@ adminRoutes.get('/admin/sync-runs', async (c) => {
 
 adminRoutes.get('/admin/budget', async (c) => {
   const month = new Date().toISOString().slice(0, 7);
-  const used = await getBudgetUsage(c.env.DB, month);
-  return c.json({ month, usage: Object.entries(CAPS).map(([sku, cap]) => ({ sku, used: used[sku] ?? 0, cap })) });
+  const [used, cfg] = await Promise.all([getBudgetUsage(c.env.DB, month), loadSettings(c.env.DB)]);
+  return c.json({ month, usage: Object.entries(cfg.caps).map(([sku, cap]) => ({ sku, used: used[sku] ?? 0, cap })) });
+});
+
+// ---------- search settings ----------
+const settingsResponse = (settings: SearchSettings) => ({ settings, defaults: DEFAULT_SETTINGS, bounds: BOUNDS, capMax: CAP_MAX });
+
+adminRoutes.get('/admin/settings', async (c) => c.json(settingsResponse(await loadSettings(c.env.DB))));
+
+/** Partial update: the given fields are merged over the current settings, the whole result is validated, then saved. */
+adminRoutes.put('/admin/settings', async (c) => {
+  const patch = await body(c, z.record(z.string(), z.unknown()));
+  const current = await loadSettings(c.env.DB);
+  const known = Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'caps' && k in DEFAULT_SETTINGS)) as Partial<SearchSettings>;
+  const caps = patch.caps && typeof patch.caps === 'object' ? (patch.caps as Record<string, unknown>) : {};
+  const knownCaps = Object.fromEntries(Object.entries(caps).filter(([k]) => k in CAP_MAX)) as Record<string, number>;
+  const r = validateSettings({ ...current, ...known, caps: { ...current.caps, ...knownCaps } });
+  if (!r.ok) throw new ApiError(400, 'validation_error', r.message, { field: r.field });
+  await saveSettings(c.env.DB, r.value);
+  return c.json(settingsResponse(r.value));
 });

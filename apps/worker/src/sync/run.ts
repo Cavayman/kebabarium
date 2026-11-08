@@ -1,8 +1,9 @@
 import { listCities } from '../db/cities';
 import type { Env } from '../env';
-import { SYNC, type SyncKind } from './config';
+import type { SyncKind } from './config';
 import { runDiscovery } from './discovery';
 import { runRefresh } from './refresh';
+import { loadSettings } from './settings';
 import { newStats, type SyncStats } from './stats';
 import { refreshThreadsToken, runThreads } from './threads';
 
@@ -41,21 +42,38 @@ async function step(stats: SyncStats, name: string, fn: () => Promise<unknown>):
   }
 }
 
+/**
+ * Splits `total` calls between `n` cities as evenly as possible; the remainder goes to a different city each hour,
+ * so with fewer calls than cities every city still gets its turn.
+ */
+export function share(total: number, n: number, hour = new Date().getUTCHours()): number[] {
+  const out = Array.from({ length: n }, () => Math.floor(total / Math.max(1, n)));
+  for (let k = 0; k < total % Math.max(1, n); k++) out[(hour + k) % n]!++;
+  return out;
+}
+
 /** One sync pass (spec §8). Every step is isolated: one failing source never stops the others. */
 export async function runSync(db: D1Database, env: Env, kind: SyncKind, runId?: number, fetcher: typeof fetch = fetch): Promise<SyncRunRow> {
   const id = runId ?? (await startSyncRun(db, kind));
   const stats = newStats();
   const cities = await listCities(db);
+  const cfg = await loadSettings(db);
 
   if (kind === 'all' || kind === 'discovery') {
     // one hourly allowance shared by all cities, so adding a city never exceeds the per-invocation fetch limit
-    const perCity = Math.max(1, Math.floor(SYNC.discoveryCallsPerRun / Math.max(1, cities.length)));
-    for (const city of cities) await step(stats, `discovery:${city.slug}`, () => runDiscovery(db, env, city, stats, fetcher, perCity));
+    const perCity = share(cfg.discoveryCallsPerRun, cities.length);
+    for (const [i, city] of cities.entries()) {
+      if (perCity[i]) await step(stats, `discovery:${city.slug}`, () => runDiscovery(db, env, city, stats, fetcher, perCity[i], cfg));
+    }
   }
-  if (kind === 'all' || kind === 'refresh') await step(stats, 'refresh', () => runRefresh(db, env, stats, fetcher));
+  if (kind === 'all' || kind === 'refresh') await step(stats, 'refresh', () => runRefresh(db, env, stats, fetcher, undefined, cfg));
   if (kind === 'all' || kind === 'threads') {
     await step(stats, 'threads-token', () => refreshThreadsToken(db, env, fetcher));
-    for (const city of cities) await step(stats, `threads:${city.slug}`, () => runThreads(db, env, city, stats, fetcher));
+    // one hourly allowance shared by all cities, like discovery
+    const perCity = share(cfg.threadsPerRun, cities.length);
+    for (const [i, city] of cities.entries()) {
+      if (perCity[i]) await step(stats, `threads:${city.slug}`, () => runThreads(db, env, city, stats, fetcher, perCity[i], cfg));
+    }
   }
 
   return finishSyncRun(db, id, kind, stats);

@@ -1,7 +1,7 @@
 import type { Env } from '../env';
 import { takeBudget } from './budget';
-import { SYNC } from './config';
 import { GoogleError, googlePlaces, SKU_DETAILS, type PlaceDetails } from './google';
+import { DEFAULT_SETTINGS, type SearchSettings } from './settings';
 import type { SyncStats } from './stats';
 
 const DAY = 86400e3;
@@ -35,7 +35,8 @@ export async function runRefresh(
   env: Env,
   stats: SyncStats,
   fetcher: typeof fetch = fetch,
-  limit: number = SYNC.refreshPerRun,
+  limit?: number,
+  cfg: SearchSettings = DEFAULT_SETTINGS,
 ): Promise<void> {
   if (!env.GOOGLE_PLACES_KEY) {
     stats.notes.push('google_not_configured');
@@ -47,10 +48,10 @@ export async function runRefresh(
          WHERE google_place_id IS NOT NULL AND status != 'hidden'
          ORDER BY google_last_synced_at IS NOT NULL, google_last_synced_at, id LIMIT ?`,
       )
-      .bind(limit)
+      .bind(limit ?? cfg.refreshPerRun)
       .all<Target>();
     for (const t of results) {
-      if (!(await takeBudget(db, SKU_DETAILS))) {
+      if (!(await takeBudget(db, SKU_DETAILS, cfg.caps[SKU_DETAILS] ?? 0))) {
         stats.notes.push(`budget_exhausted:${SKU_DETAILS}`);
         break;
       }
@@ -102,13 +103,13 @@ export async function runRefresh(
       }
     }
   }
-  await flagDeadCandidates(db);
+  await flagDeadCandidates(db, new Date(), cfg);
 }
 
 /** Not seen by discovery for 30 days and no rating activity for 180 days → admin review queue (never auto-hidden). */
-export async function flagDeadCandidates(db: D1Database, now = new Date()): Promise<void> {
-  const seen = new Date(now.getTime() - SYNC.deadNotSeenDays * DAY).toISOString();
-  const active = new Date(now.getTime() - SYNC.deadNoActivityDays * DAY).toISOString();
+export async function flagDeadCandidates(db: D1Database, now = new Date(), cfg: SearchSettings = DEFAULT_SETTINGS): Promise<void> {
+  const seen = new Date(now.getTime() - cfg.deadNotSeenDays * DAY).toISOString();
+  const active = new Date(now.getTime() - cfg.deadNoActivityDays * DAY).toISOString();
   await db
     .prepare(
       `UPDATE places SET dead_candidate = 1

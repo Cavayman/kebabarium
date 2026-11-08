@@ -2,28 +2,28 @@ import type { CityRow } from '../db/cities';
 import type { Env } from '../env';
 import { takeBudget } from './budget';
 import { assignChain, normalizeName } from './chains';
-import { SYNC } from './config';
 import { districtOf } from './districts';
 import { GoogleError, googlePlaces, SKU_BASICS, SKU_SEARCH, type FoundPlace, type Rect } from './google';
+import { DEFAULT_SETTINGS, type SearchSettings } from './settings';
 import type { SyncStats } from './stats';
 
 const KM_PER_DEG_LAT = 111.32;
 
 /** Grid of ~tileKm squares covering the city bbox, nearest to the city centre first (the centre fills in within hours). */
-export function tilesFor(city: CityRow): Rect[] {
+export function tilesFor(city: CityRow, tileKm: number = DEFAULT_SETTINGS.tileKm): Rect[] {
   const cos = Math.cos((city.centerLat * Math.PI) / 180);
   const dist = (r: Rect) =>
     Math.hypot((r.low.latitude + r.high.latitude) / 2 - city.centerLat, ((r.low.longitude + r.high.longitude) / 2 - city.centerLng) * cos);
-  return gridFor(city)
+  return gridFor(city, tileKm)
     .map((r) => ({ r, d: dist(r) }))
     .sort((a, b) => a.d - b.d)
     .map((x) => x.r);
 }
 
-function gridFor(city: CityRow): Rect[] {
+function gridFor(city: CityRow, tileKm: number): Rect[] {
   const [minLng, minLat, maxLng, maxLat] = city.bbox;
-  const dLat = SYNC.tileKm / KM_PER_DEG_LAT;
-  const dLng = SYNC.tileKm / (KM_PER_DEG_LAT * Math.cos((city.centerLat * Math.PI) / 180));
+  const dLat = tileKm / KM_PER_DEG_LAT;
+  const dLng = tileKm / (KM_PER_DEG_LAT * Math.cos((city.centerLat * Math.PI) / 180));
   const out: Rect[] = [];
   for (let lat = minLat; lat < maxLat; lat += dLat) {
     for (let lng = minLng; lng < maxLng; lng += dLng) {
@@ -89,10 +89,13 @@ export async function runDiscovery(
   city: CityRow,
   stats: SyncStats,
   fetcher: typeof fetch = fetch,
-  maxCalls: number = SYNC.discoveryCallsPerRun,
+  maxCalls?: number,
+  cfg: SearchSettings = DEFAULT_SETTINGS,
 ): Promise<DiscoveryProgress> {
-  const tiles = tilesFor(city);
-  const total = tiles.length * SYNC.queries.length;
+  const max = maxCalls ?? cfg.discoveryCallsPerRun;
+  const { queries } = cfg;
+  const tiles = tilesFor(city, cfg.tileKm);
+  const total = tiles.length * queries.length;
   const key = `discovery:centre:${city.slug}`; // "centre": centre-first tile order (old row-major cursors are ignored)
   const cur = await db.prepare(`SELECT value FROM sync_cursor WHERE key = ?`).bind(key).first<{ value: string }>();
   let cursor = Number(cur?.value ?? 0) % total;
@@ -103,7 +106,7 @@ export async function runDiscovery(
   const google = googlePlaces(env.GOOGLE_PLACES_KEY, fetcher);
   let calls = 0;
   const spend = async (sku: string) => {
-    if (!(await takeBudget(db, sku))) {
+    if (!(await takeBudget(db, sku, cfg.caps[sku] ?? 0))) {
       stats.notes.push(`budget_exhausted:${sku}`);
       throw new Stop();
     }
@@ -133,7 +136,7 @@ export async function runDiscovery(
     }
     const seen = new Set(results.map((r) => r.g));
     for (const id of unique.filter((i) => !seen.has(i))) {
-      if (calls >= maxCalls) return false;
+      if (calls >= max) return false;
       await spend(SKU_BASICS);
       await addFound(db, city, { ...(await google.basics(id)), id }, stats);
     }
@@ -142,8 +145,8 @@ export async function runDiscovery(
 
   const scanPair = async (tile: Rect, query: string): Promise<boolean> => {
     let token: string | undefined;
-    for (let page = 0; page < SYNC.maxPagesPerSearch; page++) {
-      if (calls >= maxCalls) return false;
+    for (let page = 0; page < cfg.maxPagesPerSearch; page++) {
+      if (calls >= max) return false;
       await spend(SKU_SEARCH);
       const res = await google.searchIds(query, tile, token);
       if (!(await handleIds(res.ids))) return false;
@@ -156,8 +159,8 @@ export async function runDiscovery(
   let done = 0;
   try {
     while (done < total) {
-      const tile = tiles[Math.floor(cursor / SYNC.queries.length)]!;
-      const query = SYNC.queries[cursor % SYNC.queries.length]!;
+      const tile = tiles[Math.floor(cursor / queries.length)]!;
+      const query = queries[cursor % queries.length]!;
       if (!(await scanPair(tile, query))) break;
       done++;
       cursor = (cursor + 1) % total;

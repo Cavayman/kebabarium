@@ -259,7 +259,52 @@
     },
     "chatTitle": "Chat",
     "chatHide": "Hide",
-    "chatHidden": "hidden"
+    "chatHidden": "hidden",
+    "settings": "Settings",
+    "cfg": {
+      "intro": "Everything that drives the search for places and reviews. Changes apply from the next hourly run. New keywords or a new tile size restart the city pass from the centre.",
+      "queries": "Google keywords",
+      "queriesHint": "Each keyword is searched in every map tile. Google ID search is free without a limit.",
+      "threadsQueries": "Threads keywords",
+      "threadsQueriesHint": "Searched as “keyword City”, e.g. “shawarma Lviv”. An empty list turns Threads off.",
+      "add": "Add",
+      "remove": "Remove",
+      "addPlaceholder": "new keyword…",
+      "noWords": "no keywords",
+      "group": {
+        "map": "Map search",
+        "hourly": "Hourly automatic run",
+        "manual": "Manual scan from the admin",
+        "dead": "Closed places",
+        "caps": "Monthly Google and Threads caps"
+      },
+      "hourlyTotal": "{{n}} of {{max}} calls per hour (Cloudflare Free limit is 50)",
+      "perMonth": "≈ {{n}} a month · cap {{cap}}",
+      "capsHint": "When a cap is reached, calls stop until the 1st. The maximum is the free quota, so there is never a bill.",
+      "free": "free up to {{n}}",
+      "f": {
+        "tileKm": "Tile size, km",
+        "tileKmHint": "smaller is more precise but takes more calls per pass",
+        "maxPagesPerSearch": "Result pages",
+        "maxPagesPerSearchHint": "20 places each; Google gives at most 3",
+        "discoveryCallsPerRun": "New place search",
+        "discoveryCallsPerRunHint": "calls per hour, shared by cities",
+        "refreshPerRun": "Rating refresh",
+        "refreshPerRunHint": "places per hour (rating + reviews)",
+        "threadsPerRun": "Threads search",
+        "threadsPerRunHint": "calls per hour, shared by cities",
+        "scanCallsPerRequest": "Calls per scan step",
+        "scanCallsPerRequestHint": "the “Scan” and “Pull ratings” buttons",
+        "deadNotSeenDays": "Not found for, days",
+        "deadNotSeenDaysHint": "before a place is suspected closed",
+        "deadNoActivityDays": "No reviews for, days",
+        "deadNoActivityDaysHint": "and no new review in that time"
+      },
+      "undo": "Undo changes",
+      "defaults": "Default values",
+      "saved": "Saved ✓",
+      "unsaved": "Unsaved changes"
+    }
   },
   "map": {
     "moved": "moved → {{name}}"

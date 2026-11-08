@@ -6,7 +6,7 @@ import { formatCount } from '../ui/count';
 import { asTimeLang, reviewTime } from '../ui/time';
 import { AdminJobsComponent } from './jobs.component';
 
-export type AdminTab = 'overview' | 'places' | 'chains' | 'moderation' | 'sync';
+export type AdminTab = 'overview' | 'places' | 'chains' | 'moderation' | 'sync' | 'settings';
 
 /** First admin screen: the selected city in numbers, what needs attention, and the scan/rating jobs. */
 @Component({

@@ -125,6 +125,8 @@ export class ApiService {
     ratings: () =>
       this.http.post<{ runId: number; done: number; remaining: number; externalAdded: number; error: string | null; notes: string[] }>('/api/admin/ratings', {}),
     budget: () => this.http.get<{ month: string; usage: { sku: string; used: number; cap: number }[] }>('/api/admin/budget'),
+    settings: () => this.http.get<AdminSettingsResponse>('/api/admin/settings'),
+    saveSettings: (patch: Partial<SearchSettings>) => this.http.put<AdminSettingsResponse>('/api/admin/settings', patch),
   };
 }
 
@@ -226,4 +228,26 @@ export interface AdminSyncRun {
   threadsStatus: string | null;
   error: string | null;
   notes: string | null;
+}
+
+/** Admin-editable search and sync settings (worker: src/sync/settings.ts). */
+export interface SearchSettings {
+  queries: string[];
+  threadsQueries: string[];
+  tileKm: number;
+  maxPagesPerSearch: number;
+  discoveryCallsPerRun: number;
+  scanCallsPerRequest: number;
+  refreshPerRun: number;
+  threadsPerRun: number;
+  deadNotSeenDays: number;
+  deadNoActivityDays: number;
+  caps: Record<string, number>;
+}
+export type NumericSetting = Exclude<keyof SearchSettings, 'queries' | 'threadsQueries' | 'caps'>;
+export interface AdminSettingsResponse {
+  settings: SearchSettings;
+  defaults: SearchSettings;
+  bounds: Record<NumericSetting, [number, number]>;
+  capMax: Record<string, number>;
 }

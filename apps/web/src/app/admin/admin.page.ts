@@ -6,13 +6,14 @@ import { ChainsTab } from './chains.tab';
 import { ModerationTab } from './moderation.tab';
 import { OverviewTab, type AdminTab } from './overview.tab';
 import { PlacesTab } from './places.tab';
+import { SettingsTab } from './settings.tab';
 import { SyncTab } from './sync.tab';
 
 const CITY_KEY = 'kb.admin.city';
 
 @Component({
   selector: 'kb-admin',
-  imports: [RouterLink, TranslocoDirective, OverviewTab, PlacesTab, ChainsTab, ModerationTab, SyncTab],
+  imports: [RouterLink, TranslocoDirective, OverviewTab, PlacesTab, ChainsTab, ModerationTab, SyncTab, SettingsTab],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="wrap" *transloco="let t">
@@ -43,6 +44,7 @@ const CITY_KEY = 'kb.admin.city';
             @case ('chains') { <kb-admin-chains [city]="c" /> }
             @case ('moderation') { <kb-admin-moderation [city]="c" /> }
             @case ('sync') { <kb-admin-sync [city]="c" /> }
+            @case ('settings') { <kb-admin-settings /> }
           }
         }
       </section>
@@ -55,13 +57,13 @@ const CITY_KEY = 'kb.admin.city';
     h1 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; }
     .city { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; }
     .city .field { width: auto; }
-    .seg { max-width: 640px; }
+    .seg { max-width: 780px; }
     .box { padding: 14px; border-radius: var(--radius); }
   `,
 })
 export class AdminPage {
   protected readonly cfg = inject(ConfigStore);
-  readonly tabs: AdminTab[] = ['overview', 'places', 'chains', 'moderation', 'sync'];
+  readonly tabs: AdminTab[] = ['overview', 'places', 'chains', 'moderation', 'sync', 'settings'];
   readonly tab = signal<AdminTab>('overview');
   private readonly slug = signal<string | null>(readCity());
   readonly city = computed(() => {

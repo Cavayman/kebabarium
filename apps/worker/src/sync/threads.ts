@@ -2,7 +2,7 @@ import type { CityRow } from '../db/cities';
 import type { Env } from '../env';
 import { takeBudget } from './budget';
 import { normalizeName } from './chains';
-import { SYNC } from './config';
+import { DEFAULT_SETTINGS, type SearchSettings } from './settings';
 import type { SyncStats } from './stats';
 
 const GRAPH = 'https://graph.threads.net';
@@ -73,7 +73,18 @@ function linker(names: Array<{ id: number; norm: string }>) {
   };
 }
 
-export async function runThreads(db: D1Database, env: Env, city: CityRow, stats: SyncStats, fetcher: typeof fetch = fetch): Promise<void> {
+/** Runs up to `calls` keyword searches for one city (the hourly allowance is split between cities by the caller). */
+export async function runThreads(
+  db: D1Database,
+  env: Env,
+  city: CityRow,
+  stats: SyncStats,
+  fetcher: typeof fetch = fetch,
+  calls?: number,
+  cfg: SearchSettings = DEFAULT_SETTINGS,
+): Promise<void> {
+  const queries = cfg.threadsQueries;
+  if (!queries.length || (calls ?? cfg.threadsPerRun) <= 0) return;
   const token = await currentToken(db, env);
   if (!token) {
     stats.notes.push('threads_not_configured');
@@ -93,16 +104,16 @@ export async function runThreads(db: D1Database, env: Env, city: CityRow, stats:
 
   const key = `threads:${city.slug}`;
   const cur = await db.prepare(`SELECT value FROM sync_cursor WHERE key = ?`).bind(key).first<{ value: string }>();
-  let cursor = Number(cur?.value ?? 0) % SYNC.queries.length;
+  let cursor = Number(cur?.value ?? 0) % queries.length;
   stats.threadsStatus = 'ok';
 
-  for (let k = 0; k < SYNC.threadsPerRun; k++) {
-    if (!(await takeBudget(db, SKU))) {
+  for (let k = 0; k < (calls ?? cfg.threadsPerRun); k++) {
+    if (!(await takeBudget(db, SKU, cfg.caps[SKU] ?? 0))) {
       stats.notes.push(`budget_exhausted:${SKU}`);
       break;
     }
     const url = new URL(`${GRAPH}/v1.0/keyword_search`);
-    url.searchParams.set('q', `${SYNC.queries[cursor]} ${city.name}`);
+    url.searchParams.set('q', `${queries[cursor]} ${city.name}`);
     url.searchParams.set('search_type', 'RECENT');
     url.searchParams.set('fields', 'id,text,username,permalink,timestamp');
     url.searchParams.set('access_token', token);
@@ -134,7 +145,7 @@ export async function runThreads(db: D1Database, env: Env, city: CityRow, stats:
       stats.errors.push(e instanceof ThreadsError ? e.message : `threads: ${String(e)}`);
       break;
     }
-    cursor = (cursor + 1) % SYNC.queries.length;
+    cursor = (cursor + 1) % queries.length;
   }
   await db
     .prepare(`INSERT INTO sync_cursor (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
