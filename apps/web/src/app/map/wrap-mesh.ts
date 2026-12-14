@@ -40,12 +40,17 @@ export function wrapMesh(): Float32Array {
 
   // Toasted flatbread, printed paper kimono, obi and rolled rim.
   band(0, 0.29, 0.09, 0.34, 0xdf9948);
-  band(0.09, 0.34, 1.84, 0.5, 0xffd28b, 1);
+  band(0.09, 0.34, 0.96, 0.43, 0xffd28b, 1);
+  // Plump cheeks taper back into the toasted rim.
+  band(0.96, 0.43, 1.15, 0.57, 0xffdfa6, 1);
+  band(1.15, 0.57, 1.42, 0.595, 0xffdfa6, 1);
+  band(1.42, 0.595, 1.68, 0.56, 0xffdfa6, 1);
+  band(1.68, 0.56, 1.84, 0.49, 0xffd28b, 1);
   band(0.05, 0.35, 0.95, 0.46, 0xffffff, 2);
   band(0.24, 0.389, 0.45, 0.415, 0xffffff, 3);
   band(0.95, 0.46, 1.01, 0.47, 0xfff1d2);
   band(1.01, 0.47, 1.03, 0.43, 0xffb450);
-  band(1.64, 0.5, 1.94, 0.523, 0xffdf99, 0, 0.16);
+  band(1.65, 0.575, 1.94, 0.523, 0xffdf99, 0, 0.16);
   band(1.94, 0.523, 1.96, 0.417, 0xffefc2, 0, 0.16);
   band(1.96, 0.417, 1.89, 0, 0x803a1c, 0, 0.16);
   for (let i = 0; i < 13; i++) {
@@ -76,6 +81,43 @@ export function wrapMesh(): Float32Array {
       4,
     );
   }
+  // Camera-facing folded ears and mitten paws. Parts 7–9 stay with the face
+  // while the fillings rotate with the map.
+  for (const side of [-1, 1]) {
+    const point = (x: number, y: number, z: number): Point => [side*x, y, z];
+    const ear = [
+      point(.26,-.37,1.79), point(.60,-.30,2.28), point(.69,-.26,2.31),
+      point(.73,-.22,2.24), point(.68,-.21,1.78), point(.50,-.31,1.63),
+    ];
+    const front = point(.53,-.46,1.93);
+    const back = point(.46,.015,1.89);
+    for (let i=0; i<ear.length; i++) {
+      const a = ear[i]!, b = ear[(i+1)%ear.length]!;
+      triangle(a,b,front,0xffdc9a,7);
+      triangle(b,a,back,0xd77b43,7);
+    }
+    triangle(point(.40,-.47,1.84),point(.64,-.38,2.20),point(.605,-.45,1.79),0xff8294,8);
+
+    const paw = (angle: number, latitude: number): Point => point(
+      .37 + .126*Math.cos(angle)*Math.cos(latitude),
+      -.49 + .128*Math.sin(angle)*Math.cos(latitude),
+      .971 + .147*Math.sin(latitude),
+    );
+    for (let i=0; i<8; i++) {
+      const a = tau*i/8, b = tau*(i+1)/8;
+      for (let j=-2; j<2; j++) {
+        const lo = j*tau/8, hi = (j+1)*tau/8;
+        if (j !== -2) triangle(paw(a,lo),paw(b,lo),paw(a,hi),0xffefd3,9);
+        if (j !== 1) triangle(paw(b,lo),paw(b,hi),paw(a,hi),0xffefd3,9);
+      }
+    }
+  }
+  // Small heart beside the waving paw. Local x/z are screen coordinates.
+  const heart: Point[] = [
+    [0,0,.11], [.07,0,.17], [.16,0,.16], [.205,0,.09], [.19,0,.01], [0,0,-.18],
+    [-.19,0,.01], [-.205,0,.09], [-.16,0,.16], [-.07,0,.17],
+  ];
+  heart.forEach((p,i) => triangle([0,0,0],p,heart[(i+1)%heart.length]!,0xff467a,10));
   // Fly bodies and pale wings have their own orbit indices.
   for (const part of [5, 6]) {
     chunk(0, 0, 0, 0.088, 0.077, 0.082, 0x171418, part);

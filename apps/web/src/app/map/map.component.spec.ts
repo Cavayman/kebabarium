@@ -22,6 +22,20 @@ describe('3D wraps and compact markers', () => {
     expect(mesh.every(Number.isFinite)).toBe(true);
   });
 
+  it('keeps both ears and paws mirrored in front of the wrap', () => {
+    const mesh = wrapMesh();
+    for (const part of [7, 8, 9]) {
+      const left: number[] = [], right: number[] = [];
+      for (let i = 0; i < mesh.length; i += 7) {
+        if (mesh[i + 6] !== part) continue;
+        const x = mesh[i]!;
+        (x < 0 ? left : right).push(Math.abs(x), mesh[i + 1]!, mesh[i + 2]!);
+      }
+      expect(left.length).toBeGreaterThan(0);
+      expect(left).toEqual(right);
+    }
+  });
+
   it('gives the best wraps more height and keeps closed spots small', () => {
     expect(wrapScale(place(1,5))).toBeGreaterThan(wrapScale(place(2,4)));
     expect(wrapScale(place(2,4))).toBeGreaterThan(wrapScale(place(3,3)));
