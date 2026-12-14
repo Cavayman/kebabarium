@@ -34,7 +34,7 @@
     </section>
   }
 
-  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (near)="startNearby($event)"><kb-account /></kb-navbar>
+  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()"><kb-account /></kb-navbar>
 
   @if (dash()) {
     <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="selectedId.set($event)" />
@@ -59,7 +59,7 @@
     <kb-chat-panel [city]="city()" />
   }
   @if (!layout.mobile() || !selectedId()) {
-    <kb-dock [only]="dash() ? [] : null" (review)="openReview()" />
+    <kb-dock [only]="dash() ? [] : null" (near)="startNearby($event)" />
   }
 
   @if (selectedId(); as id) {

@@ -82,7 +82,6 @@ export class Radar {
       this.hits.push({ item, el });
     }
     this.layout();
-    this.cleanup = setTimeout(() => this.clearHits(), 1750);
   }
 
   private clearHits(): void {
@@ -93,6 +92,9 @@ export class Radar {
 
   finish(): void {
     this.root?.classList.add('done');
+    // Keep the last score pops visible briefly, then release the overlay and camera listener.
+    clearTimeout(this.cleanup);
+    this.cleanup = setTimeout(() => this.hide(), 1100);
   }
 
   hide(): void {

@@ -247,8 +247,8 @@ kb-map {
     }
   }
   .radar.done .radar-sweep,
-  .radar.done .radar-area::before,
-  .radar.done .radar-area::after,
+  .radar.done .radar-plane,
+  .radar.done .radar-me,
   .radar.done .radar-ring {
     display: none;
   }

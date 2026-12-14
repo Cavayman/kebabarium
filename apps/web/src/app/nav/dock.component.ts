@@ -3,7 +3,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { LayoutStore, type PanelId } from '../state/layout.store';
 import { IconComponent } from '../ui/icon.component';
 
-/** Bottom-centre controls: pills for collapsed panels and the flat orange "Залишити відгук" button. */
+/** Nearby is the primary action between the collapsed panels on phones. */
 @Component({
   selector: 'kb-dock',
   imports: [IconComponent, TranslocoDirective],
@@ -23,7 +23,9 @@ import { IconComponent } from '../ui/icon.component';
           }
         </div>
       }
-      <button type="button" class="fab" (click)="review.emit()" [attr.aria-label]="t('fab.review')"><kb-icon name="pen" [size]="17" /><span>{{ t('fab.review') }}</span></button>
+      <button type="button" class="fab" (click)="near.emit($event.shiftKey)" [title]="t('near.manual')">
+        <kb-icon name="nav" [size]="18" />{{ t('nav.near') }}
+      </button>
     </ng-container>
   `,
   styles: `
@@ -31,7 +33,7 @@ import { IconComponent } from '../ui/icon.component';
     .pills { display: flex; gap: 8px; }
     .pills .chip { border: 1px solid var(--edge); }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); font-style: normal; }
-    .fab { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--acc); color: #fff;
+    .fab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 32px; border: 0; border-radius: 999px; background: var(--acc); color: #231000;
       font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); transition: transform .15s, background .15s; }
     .fab:hover { background: var(--acc-hover); transform: translateY(-1px); }
     .fab:active { transform: scale(.97); }
@@ -48,12 +50,14 @@ import { IconComponent } from '../ui/icon.component';
         box-shadow: 0 6px 24px #0006;
       }
       .pills { display: contents; }
-      .pills .chip { width: clamp(98px, 31vw, 130px); height: 46px; padding: 0 4px; border: none; background: transparent; font-size: 12px; }
+      .pills .chip { width: clamp(88px, 27vw, 126px); height: 46px; padding: 0 3px; border: none; background: transparent; font-size: 12px; }
       .pills .chip:last-child { order: 2; }
       .dot { display: none; }
       .fab { height: 46px; }
-      .pills + .fab { width: 46px; justify-content: center; padding: 0; color: #231000; }
-      .pills + .fab span { display: none; }
+      .pills + .fab { width: clamp(100px, 30vw, 132px); padding: 0; font-size: 14px; gap: 6px; }
+    }
+    @media (max-width: 359px) {
+      .pills .chip { gap: 3px; font-size: 11px; }
     }
   `,
 })
@@ -61,7 +65,7 @@ export class DockComponent {
   protected readonly layout = inject(LayoutStore);
   /** Limit the pills (the dashboard has no leaderboard/feed panels). */
   readonly only = input<PanelId[] | null>(null);
-  readonly review = output<void>();
+  readonly near = output<boolean>();
   readonly pills = computed(() => {
     if (this.layout.sheetOpen()) return [];
     const only = this.only();

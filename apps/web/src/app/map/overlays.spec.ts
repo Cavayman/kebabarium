@@ -15,6 +15,7 @@ describe('Radar overlay', () => {
       expect(host.querySelector('.radar-hit b')?.textContent).toBe('★ 4.8');
       radar.finish();
       vi.advanceTimersByTime(1800);
+      expect(host.querySelector('.radar')).toBeNull();
       expect(host.querySelector('.radar-hit')).toBeNull();
       radar.show(center,2);
       radar.reveal([]);

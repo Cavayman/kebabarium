@@ -35,7 +35,9 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
         <button type="button" data-view="3d" [class.on]="view.view() === '3d'" [attr.aria-pressed]="view.view() === '3d'" [attr.title]="t('nav.view3d')" [attr.aria-label]="t('nav.view3d')" (click)="view.set('3d')"><kb-icon name="cube" [size]="15" /></button>
         <button type="button" data-view="dash" [class.on]="view.view() === 'dash'" [attr.aria-pressed]="view.view() === 'dash'" [attr.title]="t('nav.viewDash')" [attr.aria-label]="t('nav.viewDash')" (click)="view.set('dash')"><kb-icon name="chart" [size]="15" /></button>
       </div>
-      <button class="chip" type="button" [attr.aria-label]="t('nav.near')" [title]="t('near.manual')" (click)="near.emit($event.shiftKey)"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
+      <button class="chip" type="button" data-review [attr.aria-label]="t('fab.review')" [title]="t('fab.review')" (click)="review.emit()">
+        <kb-icon name="pen" [size]="15" /><span class="lbl">{{ t('fab.review') }}</span>
+      </button>
       <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" [attr.aria-label]="t('chat.title')" (click)="toggleChat()">
         <kb-icon name="users" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
       </button>
@@ -59,7 +61,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     .views button:focus-visible { outline: 2px solid var(--acc2); outline-offset: 1px; }
     .chip.chat.on { background: var(--acc); color: #1a0a00; }
     /* phones: the bar must fit 375px — icon-only buttons, tighter gaps */
-    @media (max-width: 640px) {
+    @media (max-width: 740px) {
       .pill { gap: 4px; padding: 5px; }
       .word, .lbl { display: none; }
       .logo { padding: 0 4px; }
@@ -77,7 +79,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
 export class NavbarComponent {
   readonly cities = input<City[]>([]);
   readonly current = input<City | null>(null);
-  readonly near = output<boolean>();
+  readonly review = output<void>();
   readonly cityOpen = signal(false);
   protected readonly view = inject(ViewStore);
   private readonly layout = inject(LayoutStore);

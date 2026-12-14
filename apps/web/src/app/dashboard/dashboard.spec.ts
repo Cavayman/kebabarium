@@ -66,6 +66,25 @@ describe('navbar view switch', () => {
     expect(layout.isOpen('chat')).toBe(false);
   });
 
+  it('starts nearby from the main action and keeps reviews in the top bar', () => {
+    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
+    const dock = TestBed.createComponent(DockComponent);
+    const nav = TestBed.createComponent(NavbarComponent);
+    const near = vi.fn();
+    const review = vi.fn();
+    dock.componentInstance.near.subscribe(near);
+    nav.componentInstance.review.subscribe(review);
+    dock.detectChanges();
+    nav.detectChanges();
+    const button = dock.nativeElement.querySelector('.fab') as HTMLButtonElement;
+    expect(button.textContent).toContain('Поруч');
+    button.click();
+    button.dispatchEvent(new MouseEvent('click', {shiftKey:true}));
+    expect(near.mock.calls).toEqual([[false],[true]]);
+    nav.nativeElement.querySelector('[data-review]').click();
+    expect(review).toHaveBeenCalledOnce();
+  });
+
   it('keeps the chat out of the bottom dock (it lives in the navbar)', () => {
     window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never; // phone: every panel collapsed
     TestBed.configureTestingModule({ providers: [provideTestI18n()] });
