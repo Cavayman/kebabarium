@@ -178,7 +178,11 @@ export class GoogleMapProvider implements MapProvider {
   /** deck.gl keeps a viewport in sync with the tilted/rotated Google camera; use it for exact projection. */
   private viewport(): DeckViewport | null {
     const deck = (this.overlay as unknown as { _deck?: { getViewports(): DeckViewport[] } })._deck;
-    return deck?.getViewports()?.[0] ?? null;
+    try {
+      return deck?.getViewports()?.[0] ?? null;
+    } catch {
+      return null; // deck asserts until its first frame has a view; callers treat null as "not placed yet"
+    }
   }
 
   project(c: LngLat) {
