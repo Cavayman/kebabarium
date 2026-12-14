@@ -11,7 +11,7 @@ layout(location=4) in vec4 style; // rating, rotation, brightness, phase
 uniform vec2 size;
 uniform float pitch, time, growth;
 uniform int reacting;
-uniform float bounce;
+uniform float bounce, reactionAge;
 out vec3 rgb;
 out vec3 local;
 out vec2 facing;
@@ -27,13 +27,27 @@ void main() {
   material = part;
   local = pos;
   vec3 p = pos;
+  bool arm = part == 9. || part == 15.;
+  if (part == 15.) p = vec3(.37*sign(pos.x),-.49,.971);
   rgb = tint;
+  bool zombie = rating >= 0. && rating < 3.;
+  if (part == 16.) {
+    if (gl_InstanceID != reacting || rating == -2. || reactionAge >= .7) {
+      gl_Position = vec4(2.,2.,0.,1.);
+      return;
+    }
+    local.z = reactionAge/.7;
+    vec2 center = vec2(0., -1.24*anchor.w*sin(pitch));
+    vec2 xy = anchor.xy + anchor.z*(center + vec2(1.93,1.55*anchor.w)*pos.xy);
+    gl_Position = vec4(xy/size*vec2(2.,-2.)+vec2(-1.,1.), .94, 1.);
+    return;
+  }
   if (part == 10.) {
     // Only a selected wrap or a nearby favourite blows a kiss.
     float age = mod(time + style.w, 5.4) - 3.;
     float kiss = rating >= 4.6 && anchor.z > 26. && time > 0. && style.z >= 1.
       ? sin(3.14159*clamp(age/.92,0.,1.)) : 0.;
-    if (gl_InstanceID == reacting && rating != -2.) {
+    if (gl_InstanceID == reacting && rating != -2. && !zombie) {
       kiss = max(0.,bounce);
       age = 1. - kiss;
     }
@@ -45,9 +59,19 @@ void main() {
   }
   if (part >= 7.) {
     if (rating == -2. || anchor.z < 12.) { gl_Position = vec4(2.,2.,0.,1.); return; }
-    // Soft, even light across both mirrored ears.
-    rgb = mix(tint,part == 7. ? vec3(1.,.87,.61) :
-      part == 8. ? vec3(1.,.45,.57) : vec3(1.,.94,.83),.72);
+    if (part < 11.) {
+      // Soft, even light across both mirrored ears.
+      rgb = mix(tint,part == 7. ? vec3(1.,.87,.61) :
+        part == 8. ? vec3(1.,.45,.57) : vec3(1.,.94,.83),.72);
+    }
+    if (part == 14. && !zombie) { gl_Position = vec4(2.,2.,0.,1.); return; }
+    if (part == 12. || part == 13.) {
+      // Keep the silhouette compact at city scale.
+      if (anchor.z < 20.) { gl_Position = vec4(2.,2.,0.,1.); return; }
+      float reach = max(0.,-pos.x-.59);
+      float wind = time > 0. ? time*4.5 + style.w : 0.;
+      p.z += reach*.20*sin(wind - reach*9. + part);
+    }
   } else if (part >= 5.) {
     if (rating < 0. || rating >= 3.) { gl_Position = vec4(2.,2.,0.,1.); return; }
     float a = time * (part == 5. ? 4. : -3.) + style.w + part;
@@ -65,7 +89,14 @@ void main() {
   if (part == 1.) facing.x *= .79;
   // Rounder head, tapered sleeve. Keep the rolled rim and toppings together.
   if (part < 5. && rating != -2.) p.xy *= 1. + .14*smoothstep(.65,1.48,p.z);
-  if (rating >= 0. && rating < 3. && (part < 5. || part >= 7.)) p.x += .064*p.z*p.z;
+  if (zombie && part != 5. && part != 6. && part != 14.) {
+    p.z += .12;
+    if (arm) {
+      p.x += sign(pos.x)*.14;
+      p.y -= .32;
+      p.z += .37;
+    }
+  }
   float pulse = gl_InstanceID == reacting ? bounce : 0.;
   float visible = rating == -2. ? 0. : smoothstep(11.,18.,anchor.z);
   float blink = 0., lean = 0., breath = 0.;
@@ -83,12 +114,56 @@ void main() {
       p.x += sign(pos.x)*tip*(.20*flick + .13*pulse);
       p.z -= tip*.17*flick;
     }
-    if (part == 9. && pos.x > 0.) {
-      float wave = max(pulse,0.) + .32*max(0.,1.-abs(phase-3.2)*2.);
-      p.x += .21*wave;
-      p.z += .31*wave;
-      p.y -= .10*wave;
+    if (zombie) {
+      // Side-to-side weight shift and opposite arms. No map displacement.
+      float stride = sin(time*4.3 + style.w);
+      float stepSide = sign(pos.x)*stride;
+      lean = .16*stride;
+      breath = -.085*abs(stride);
+      if (part == 14.) {
+        float lift = max(0.,stepSide);
+        p.z += .23*lift;
+        p.y -= .18*lift;
+        lean = 0.;
+        breath = 0.;
+      }
+      if (arm) {
+        p.z -= .19*stepSide;
+        p.y += .13*stepSide;
+      }
+    } else {
+      // Alternate a paws-together bow with a left or right ninja stance.
+      float cycle = mod(time+style.w,10.8);
+      float pose = (1.-smoothstep(.28,.80,abs(mod(cycle,5.4)-2.65)))*visible;
+      float side = palette < 2. ? 1. : -1.;
+      if (cycle < 5.4) {
+        breath -= .155*pose;
+        blink = max(blink,pose);
+        if (arm) {
+          p.x -= sign(pos.x)*.25*pose;
+          p.y -= .17*pose;
+          p.z += .12*pose;
+        }
+      } else {
+        lean -= side*.135*pose;
+        if (arm) {
+          p.x += sign(pos.x)*.42*pose;
+          p.z += (pos.x*side > 0. ? .57 : -.17)*pose;
+        }
+      }
+      if (arm && pos.x > 0.) {
+        float wave = max(pulse,0.) + .32*max(0.,1.-abs(phase-3.2)*2.);
+        p += wave*vec3(.21,-.10,.31);
+      }
     }
+  }
+  if (part == 15.) {
+    // Align the cuff to the animated paw while keeping the shoulder fixed.
+    vec3 shoulder = vec3(.31*sign(pos.x),-.19,zombie ? .97 : .85);
+    vec3 axis = normalize(p-shoulder);
+    vec3 u = normalize(cross(axis,vec3(0.,0.,1.)));
+    vec3 v = cross(axis,u);
+    p = mix(shoulder,p,pos.z) + (.12-.022*pos.z)*(u*cos(pos.y)+v*sin(pos.y));
   }
   expression = vec4(visible,blink,smoothstep(.08,.55,pulse),style.z);
   // Bend around the base so the pin stays on its geographic position.
@@ -118,17 +193,37 @@ float paint(float distanceToEdge) {
   return 1. - smoothstep(-.58*pixel, .58*pixel, distanceToEdge);
 }
 
+vec3 scarf() {
+  return palette < 1. ? vec3(1.,.45,.045) : palette < 2. ? vec3(1.,.19,.40)
+       : palette < 3. ? vec3(.08,.91,.79) : vec3(.67,.42,1.);
+}
+
+vec3 headband() {
+  vec2 uv = vec2(abs(local.x),local.z-1.79);
+  vec3 navy = vec3(.10,.085,.21);
+  vec3 cloth = mix(navy,scarf(),paint(.096-abs(uv.y)));
+  if (local.y < 0.) {
+    // Brushed metal badge with three toes and a central paw pad.
+    float plate = length(max(abs(uv)-vec2(.16,.069),0.))-.038;
+    vec3 silver = mix(vec3(.56,.64,.78),vec3(1.,.98,.91),smoothstep(-.11,.09,uv.y+.3*local.x));
+    float pad = length(vec2(uv.x*.77,uv.y+.036))-.042;
+    float toes = min(length(uv-vec2(.069,.029)),length(uv-vec2(0.,.061)))-.024;
+    vec3 badge = mix(silver,navy,paint(min(pad,toes)));
+    cloth = mix(cloth,badge,paint(plate));
+  }
+  return cloth*expression.w;
+}
+
 // The paper folds into a V above the sash. A repeating four-point star
 // print fades out before the individual details become subpixel.
 vec3 paper(vec3 light) {
-  vec3 dye = palette < 1. ? vec3(1.,.57,.19) : palette < 2. ? vec3(1.,.37,.59)
-           : palette < 3. ? vec3(.26,.84,.75) : vec3(.70,.54,1.);
+  vec3 dye = scarf();
   vec3 ivory = vec3(1.,.96,.82);
-  vec3 plum = vec3(.21,.095,.22);
+  vec3 plum = vec3(.18,.16,.32);
   float x = abs(facing.x);
   float z = local.z;
   if (material == 3.) {
-    vec3 sash = mix(plum,ivory,paint(.078-abs(z-.345)));
+    vec3 sash = mix(dye,ivory,paint(.078-abs(z-.345)));
     if (facing.y < 0.) {
       float diamond = x + abs(z-.345);
       sash = mix(sash,vec3(1.,.77,.19),paint(diamond-.114));
@@ -137,17 +232,31 @@ vec3 paper(vec3 light) {
     return light*sash;
   }
   float fold = z - .54 - x*1.22;
-  vec3 cloth = mix(dye, dye*.68, paint(-fold));
+  vec3 cloth = mix(plum, plum*.54, paint(-fold));
   vec2 tile = fract(vec2(facing.x*3.4,z*3.6)+.5)-.5;
   float star = min(abs(tile.x),abs(tile.y))*1.9 + max(abs(tile.x),abs(tile.y));
-  cloth = mix(cloth,ivory,.8*paint((star-.27)*.22)*smoothstep(.0,.9,expression.x));
-  cloth = mix(cloth,ivory,paint(abs(fold)-.065));
-  cloth = mix(cloth,plum,paint(abs(fold+.092)-.018));
+  cloth = mix(cloth,dye,.72*paint((star-.27)*.22)*smoothstep(.0,.9,expression.x));
+  cloth = mix(cloth,dye,paint(abs(fold)-.074));
+  cloth = mix(cloth,ivory,paint(abs(fold+.092)-.014));
   return light*cloth;
 }
 
 void main() {
   vec3 col = rgb;
+  if (material == 16.) {
+    // Tapered ink strokes race outwards behind the silhouette.
+    float r = length(local.xy);
+    if (r < .39 || r > 1.) discard;
+    float sector = atan(local.y,local.x)*3.819719;
+    float seed = fract(floor(sector)*.618034);
+    float t = local.z;
+    float start = .39 + seed*.16 + t*.38;
+    float end = start + (.19+.27*seed)*(1.-t*t);
+    float width = (.08+.07*seed)*(1.-smoothstep(start,end,r))*(1.-t);
+    if (r <= start || abs(fract(sector)-.5) >= width) discard;
+    color = vec4(mix(scarf(),vec3(1.,.96,.8),step(.58,seed)),1.);
+    return;
+  }
   if (material == 1.) {
     float u = atan(local.y,local.x);
     float grill = abs(fract(local.z*4. + .86*sin(u))-.5);
@@ -156,7 +265,8 @@ void main() {
     if (expression.x > 0. && facing.y < 0.) {
       vec2 f = vec2(facing.x, local.z - 1.423 + .36*facing.x*facing.x);
       float mask = expression.x * (1. - smoothstep(.225,.30,abs(f.y)));
-      vec3 skin = mix(col, mix(rgb,vec3(1.,.91,.74)*expression.w,.60), .96);
+      vec3 faceTint = rating >= 0. && rating < 3. ? vec3(.70,.93,.61) : vec3(1.,.91,.74);
+      vec3 skin = mix(col, mix(rgb,faceTint*expression.w,.60), .96);
       vec3 ink = vec3(.125,.045,.105)*expression.w;
       bool sad = rating >= 0. && rating < 3.;
       vec2 cheek = vec2(abs(f.x)-.308,(f.y+.096)*1.48);
@@ -177,6 +287,11 @@ void main() {
       float shine = min(length(glint)-.041,length(eye-vec2(.048,-.042))-.020);
       shine = min(shine,max(glint.x,glint.y)+1.9*min(glint.x,glint.y)-.069);
       skin = mix(skin,vec3(expression.w),(1.-shut)*paint(shine));
+      if (sad && f.x < 0.) {
+        float crossEye = max(abs(abs(eye.x)-abs(eye.y))-.031,max(abs(eye.x),abs(eye.y))-.09);
+        skin = mix(skin,ink,paint(crossEye));
+        skin = mix(skin,faceTint*expression.w,paint(radius-.12)*(1.-paint(crossEye)));
+      }
       // Cat smile, or a little frown for a poorly rated wrap.
       float curve = sad ? .026-5.*f.x*f.x : 13.*pow(abs(abs(f.x)-.049),2.)-.012;
       float smile = max(abs(f.y+.106-curve)-.022,abs(f.x)-.098);
@@ -208,13 +323,31 @@ void main() {
     col = mix(vec3(1.,.21,.44),vec3(1.,.64,.78),smoothstep(-.09,.19,local.z));
     col = mix(col,vec3(1.,.97,.95),paint(length(local.xz-vec2(-.115,.09))-.034));
   }
+  if (material == 11.) col = headband();
+  if (material == 12. || material == 13.) col = scarf()*expression.w*(material == 12. ? 1. : .74);
+  if (material == 15.) col = mix(vec3(.21,.19,.35),scarf(),smoothstep(.58,.68,local.z))*expression.w;
   color = vec4(col,1.);
 }`;
 
 export function wrapScale(p: PlaceSummary): number {
   if (p.status === 'dead') return 0.38;
-  if (p.score == null) return 0.72;
-  return 0.7 + Math.max(0, p.score - 3) * 0.33;
+  if (p.score == null) return 0.83;
+  // Preserve faces on the shortest wraps. Spread out the crowded 4–5 range.
+  return .85 + .12 * Math.max(0, p.score - 3) + .31 * Math.max(0, p.score - 4);
+}
+
+export function wrapBase(zoom: number, count: number): number {
+  // Dense cities need smaller pins at overview, but the same close-up detail.
+  const street = Math.max(0, Math.min(1, (zoom - 12.4) / 3));
+  const city = count > 100 ? 16 + 8 * street : 24;
+  return Math.min(56, Math.max(9, city * 2 ** ((zoom - 12.4) * .46)));
+}
+
+export function wrapWidth(p: PlaceSummary, base: number, screenY: number, selected: boolean): number {
+  const perspective = .88 + .24 * Math.max(0, Math.min(1, screenY));
+  const score = p.status === 'dead' ? 0 : (p.score ?? 0);
+  const bonus = .18 * Math.max(0, score - 4);
+  return base * perspective * (1 + bonus) * (selected ? 1.10 : 1);
 }
 
 interface Hit {
@@ -247,6 +380,7 @@ export class WrapLayer {
   private readonly growth: WebGLUniformLocation | null;
   private readonly reacting: WebGLUniformLocation | null;
   private readonly bounce: WebGLUniformLocation | null;
+  private readonly reactionAge: WebGLUniformLocation | null;
   private readonly size: WebGLUniformLocation | null;
   private readonly pitch: WebGLUniformLocation | null;
 
@@ -273,6 +407,7 @@ export class WrapLayer {
     this.growth = gl.getUniformLocation(this.program, 'growth');
     this.reacting = gl.getUniformLocation(this.program, 'reacting');
     this.bounce = gl.getUniformLocation(this.program, 'bounce');
+    this.reactionAge = gl.getUniformLocation(this.program, 'reactionAge');
     this.size = gl.getUniformLocation(this.program, 'size');
     this.pitch = gl.getUniformLocation(this.program, 'pitch');
     gl.enable(gl.DEPTH_TEST);
@@ -310,7 +445,7 @@ export class WrapLayer {
     gl.uniform2f(this.size, w, h);
     gl.uniform1f(this.pitch, pitch);
     const bearing = (map.bearing() * Math.PI) / 180;
-    const base = Math.min(48, Math.max(9, (places.length > 100 ? 15 : 23) * 2 ** ((zoom - 12.4) * 0.43)));
+    const base = wrapBase(zoom, places.length);
     this.hits.length = 0;
     this.heights.clear();
     this.flies = false;
@@ -318,8 +453,8 @@ export class WrapLayer {
     if (this.data.length < places.length * 8) this.data = new Float32Array(places.length * 8);
     for (const p of places) {
       const { x, y } = map.project(p);
-      if (x < -60 || x > w + 60 || y < -30 || y > h + 210) continue;
-      const width = base * (0.78 + (0.42 * y) / h) * (p.id === selected ? 1.18 : 1);
+      if (x < -100 || x > w + 100 || y < -42 || y > h + 340) continue;
+      const width = wrapWidth(p, base, y / h, p.id === selected);
       const scale = wrapScale(p);
       const height = width * (2.25 * scale * Math.sin(pitch) + 0.26 * Math.cos(pitch));
       const rating = p.status === 'dead' ? -2 : (p.score ?? -1);
@@ -390,6 +525,7 @@ export class WrapLayer {
     const t = this.reduced.matches ? 1 : Math.min(1, (now - this.reaction) / 850);
     gl.uniform1i(this.reacting, t < 1 ? this.hits.findIndex((h) => h.id === this.activeId) : -1);
     gl.uniform1f(this.bounce, Math.sin(t * 3 * Math.PI) * (1 - t));
+    gl.uniform1f(this.reactionAge, t);
     const k = this.reduced.matches ? 1 : Math.min(1, (now - this.start) / 540);
     gl.uniform1f(this.clock, this.reduced.matches ? 0 : now / 1000);
     gl.uniform1f(this.growth, 1 - (1 - k) ** 3);

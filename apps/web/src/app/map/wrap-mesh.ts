@@ -84,6 +84,14 @@ export function wrapMesh(): Float32Array {
   // Camera-facing folded ears and mitten paws. Parts 7–9 stay with the face
   // while the fillings rotate with the map.
   for (const side of [-1, 1]) {
+    // The zombie shuffle lifts one slipper while the other stays planted.
+    chunk(.235*side,-.19,.105,.195*side,.24,.105,0x9ec884,14);
+    // Parametric sleeve vertices: side, angle around the arm, cuff weight.
+    for (let i=0; i<6; i++) {
+      const a = tau*i/6, b = tau*(i+1)/6;
+      triangle([side,a,0],[side,b,0],[side,a,1],0xffffff,15);
+      triangle([side,a,1],[side,b,0],[side,b,1],0xffffff,15);
+    }
     const point = (x: number, y: number, z: number): Point => [side*x, y, z];
     const ear = [
       point(.26,-.37,1.79), point(.60,-.30,2.28), point(.69,-.26,2.31),
@@ -112,12 +120,33 @@ export function wrapMesh(): Float32Array {
       }
     }
   }
+  // Headband and two free ends. Their first edge stays fixed at the knot.
+  band(1.65, .677, 1.93, .652, 0xffffff, 11);
+  for (const tail of [12, 13]) {
+    const edge = (i: number, side: number): Point => {
+      const t = i / 6;
+      const high = tail === 12;
+      return [
+        -.59 - t*(high ? .61 : .48) + side*t*.043,
+        .08 + t*.11,
+        1.77 + t*(high ? .14 : -.31) + side*(.077-.023*t),
+      ];
+    };
+    for (let i=0; i<6; i++) {
+      const a = edge(i,-1), b = edge(i,1), c = edge(i+1,1), d = edge(i+1,-1);
+      triangle(a,b,c,0xffffff,tail);
+      triangle(a,c,d,0xffffff,tail);
+    }
+  }
   // Small heart beside the waving paw. Local x/z are screen coordinates.
   const heart: Point[] = [
     [0,0,.11], [.07,0,.17], [.16,0,.16], [.205,0,.09], [.19,0,.01], [0,0,-.18],
     [-.19,0,.01], [-.205,0,.09], [-.16,0,.16], [-.07,0,.17],
   ];
   heart.forEach((p,i) => triangle([0,0,0],p,heart[(i+1)%heart.length]!,0xff467a,10));
+  // Screen-aligned frame for the selected ninja's manga speed lines.
+  triangle([-1,-1,0],[1,-1,0],[1,1,0],0xffffff,16);
+  triangle([1,1,0],[-1,1,0],[-1,-1,0],0xffffff,16);
   // Fly bodies and pale wings have their own orbit indices.
   for (const part of [5, 6]) {
     chunk(0, 0, 0, 0.088, 0.077, 0.082, 0x171418, part);

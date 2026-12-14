@@ -3,7 +3,7 @@ import type { City, PlaceSummary } from '@kebabarium/shared';
 import { MapComponent } from './map.component';
 import { MAP_PROVIDER_FACTORY } from './map-provider';
 import { FakeMapProvider } from './testing';
-import { wrapScale } from './wrap-layer';
+import { wrapBase, wrapScale, wrapWidth } from './wrap-layer';
 import { wrapMesh } from './wrap-mesh';
 import { layoutMarkers, markerOrder } from './markers';
 
@@ -24,7 +24,7 @@ describe('3D wraps and compact markers', () => {
 
   it('keeps both ears and paws mirrored in front of the wrap', () => {
     const mesh = wrapMesh();
-    for (const part of [7, 8, 9]) {
+    for (const part of [7, 8, 9, 14, 15]) {
       const left: number[] = [], right: number[] = [];
       for (let i = 0; i < mesh.length; i += 7) {
         if (mesh[i + 6] !== part) continue;
@@ -40,6 +40,15 @@ describe('3D wraps and compact markers', () => {
     expect(wrapScale(place(1,5))).toBeGreaterThan(wrapScale(place(2,4)));
     expect(wrapScale(place(2,4))).toBeGreaterThan(wrapScale(place(3,3)));
     expect(wrapScale(place(1,5,{status:'dead'}))).toBeLessThan(wrapScale(place(2,null)));
+  });
+
+  it('limits city clutter and gives dense maps the same street-scale mascots', () => {
+    expect(wrapBase(12.4, 300)).toBeLessThan(wrapBase(12.4, 20));
+    expect(wrapBase(15, 300)).toBeGreaterThan(wrapBase(13, 300));
+    expect(wrapBase(18, 300)).toBe(wrapBase(21, 20));
+    const height = (p: PlaceSummary) => wrapWidth(p, 30, .5, false) * wrapScale(p);
+    expect(height(place(1, 4.8))).toBeGreaterThan(1.4 * height(place(2, 4)));
+    expect(wrapWidth(place(1, 5), 56, 1.8, true)).toBeLessThan(82);
   });
 
   it('keeps all 300 spots across row boundaries without losing the selected one', () => {
