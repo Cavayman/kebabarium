@@ -1,10 +1,11 @@
 import type { City, PlaceSummary } from '@kebabarium/shared';
-import type { LngLat, MapProvider } from './map-provider';
+import type { LngLat, MapProvider, PlacesOptions, Plate } from './map-provider';
 
 /** In-memory MapProvider for unit tests: 1 m = `scale` px, projection is a flat grid around the city centre. */
 export class FakeMapProvider implements MapProvider {
   places: PlaceSummary[] = [];
   dimmed = new Set<number>();
+  plates: Plate[] = [];
   grown = false;
   scale = 0.1;
   z = 12.4;
@@ -15,9 +16,10 @@ export class FakeMapProvider implements MapProvider {
   private moveCbs: Array<() => void> = [];
 
   async init(_el: HTMLElement, _city: City): Promise<void> {}
-  setPlaces(p: PlaceSummary[], opts: { dimmedIds?: Set<number> } = {}): void {
+  setPlaces(p: PlaceSummary[], opts: PlacesOptions = {}): void {
     this.places = p;
     this.dimmed = opts.dimmedIds ?? new Set();
+    this.plates = opts.plates ?? [];
   }
   growColumns(): void {
     this.grown = true;

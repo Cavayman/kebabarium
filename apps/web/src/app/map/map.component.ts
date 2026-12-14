@@ -14,10 +14,21 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import type { City, PlaceSummary, RuntimeConfig } from '@kebabarium/shared';
+import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { Radar } from './radar';
+import { SPACING_M, spreadPlaces, type PlaceGroup, type Spread } from './spread';
+
+/** Below this on-screen gap between neighbouring columns of a group, a click asks which place was meant. */
+const PICK_BELOW_PX = 34;
+
+interface Picker {
+  group: PlaceGroup;
+  items: PlaceSummary[];
+  x: number;
+  y: number;
+}
 
 interface Label {
   id: number;
@@ -43,6 +54,8 @@ export class MapComponent {
   readonly config = input<RuntimeConfig | null>(null);
   /** Text used for a dead place that moved: receives the target name. */
   readonly movedLabel = input<(name: string) => string>((n) => `→ ${n}`);
+  /** Heading of the list shown when a click lands on several places at one spot. */
+  readonly groupLabel = input<(n: number) => string>((n) => `${n}`);
 
   readonly placeClick = output<number>();
   readonly mapClick = output<LngLat>();
@@ -52,6 +65,10 @@ export class MapComponent {
 
   readonly labels = signal<Label[]>([]);
   readonly failed = signal(false);
+  readonly picker = signal<Picker | null>(null);
+  /** Places with grouped ones moved apart; recomputed when the places change. */
+  private spread: Spread = { shown: [], groups: [], groupOf: new Map() };
+  private shownById = new Map<number, PlaceSummary>();
 
   private readonly mapEl = viewChild.required<ElementRef<HTMLElement>>('mapEl');
   private readonly overlayEl = viewChild.required<ElementRef<HTMLElement>>('overlay');
@@ -73,7 +90,7 @@ export class MapComponent {
       const dimmedIds = this.dimmed();
       if (!this.providerReady()) return;
       untracked(() => {
-        this.provider!.setPlaces(places, { dimmedIds });
+        this.applyPlaces(places, dimmedIds);
         this.refreshLabels();
       });
     });
@@ -83,7 +100,10 @@ export class MapComponent {
       this.cityId = c.id;
       void untracked(() => this.provider!.flyTo(c.center, c.zoom, 58));
     });
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && this.picker.set(null);
+    document.addEventListener('keydown', onKey);
     inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('keydown', onKey);
       cancelAnimationFrame(this.frame);
       this.offMove?.();
       this.radar?.hide();
@@ -97,18 +117,81 @@ export class MapComponent {
       await p.init(this.mapEl().nativeElement, this.city());
       this.provider = p;
       this.cityId = this.city().id;
-      p.onPlaceClick((id) => this.placeClick.emit(id));
-      p.onMapClick((c) => this.mapClick.emit(c));
+      p.onPlaceClick((id) => this.columnClicked(id));
+      p.onMapClick((c) => {
+        this.picker.set(null);
+        this.mapClick.emit(c);
+      });
       this.offMove = p.onMove(() => this.scheduleLabels());
       this.radar = new Radar(p, this.overlayEl().nativeElement);
       this.providerReady.set(true);
-      p.setPlaces(this.places(), { dimmedIds: this.dimmed() });
+      this.applyPlaces(this.places(), this.dimmed());
       this.refreshLabels();
       this.ready.emit();
     } catch (e) {
       console.error('map init failed', e);
       this.failed.set(true);
     }
+  }
+
+  private applyPlaces(places: PlaceSummary[], dimmedIds: Set<number>): void {
+    this.spread = spreadPlaces(places);
+    this.shownById = new Map(this.spread.shown.map((p) => [p.id, p]));
+    this.provider!.setPlaces(this.spread.shown, { dimmedIds, plates: this.spread.groups.map((g) => ({ center: g.center, radiusM: g.plateM })) });
+    const open = this.picker();
+    if (open) {
+      const g = this.spread.groupOf.get(open.group.ids[0]!);
+      if (g) this.openPicker(g);
+      else this.picker.set(null);
+    }
+  }
+
+  /** A column of a spot with several places, zoomed out so far that they blur together, asks which one; otherwise opens it. */
+  private columnClicked(id: number): void {
+    const g = this.spread.groupOf.get(id);
+    if (g && this.provider && this.provider.metersToPixels(SPACING_M, g.center) < PICK_BELOW_PX) {
+      this.openPicker(g);
+      return;
+    }
+    this.picker.set(null);
+    this.placeClick.emit(id);
+  }
+
+  private openPicker(group: PlaceGroup): void {
+    const byId = new Map(this.places().map((p) => [p.id, p]));
+    const items = group.ids.map((id) => byId.get(id)).filter((p): p is PlaceSummary => !!p);
+    this.picker.set({ group, items, ...this.pickerAnchor(group) });
+  }
+
+  /** Above the group's tallest column, so the list never hides the columns it lists. */
+  private pickerAnchor(group: PlaceGroup): { x: number; y: number } {
+    const p = this.provider!;
+    const { x } = p.project(group.center);
+    let y = p.project(group.center).y;
+    for (const id of group.ids) {
+      const d = this.shownById.get(id);
+      if (d) y = Math.min(y, p.project(d).y - p.columnHeightPx(d));
+    }
+    return { x, y };
+  }
+
+  choose(id: number): void {
+    this.picker.set(null);
+    this.placeClick.emit(id);
+  }
+
+  color(p: PlaceSummary): string {
+    return ratingColor(p.score, p.status === 'dead');
+  }
+
+  /** Where a place's column is drawn (grouped places stand apart from their shared spot). */
+  private drawn(p: PlaceSummary): PlaceSummary {
+    return this.shownById.get(p.id) ?? p;
+  }
+
+  /** Container pixel of a place's column base. */
+  projectPlace(p: PlaceSummary): { x: number; y: number } | null {
+    return this.provider?.project(this.drawn(p)) ?? null;
   }
 
   /** Grows the columns (called when the boot screen fades out). */
@@ -124,7 +207,8 @@ export class MapComponent {
   drop(placeId: number, stars: number | null, caption: string): void {
     const p = this.places().find((x) => x.id === placeId);
     if (!p || !this.provider) return;
-    dropEmoji(this.provider, this.overlayEl().nativeElement, { lat: p.lat, lng: p.lng, heightPx: this.provider.columnHeightPx(p) }, stars, caption);
+    const d = this.drawn(p);
+    dropEmoji(this.provider, this.overlayEl().nativeElement, { lat: d.lat, lng: d.lng, heightPx: this.provider.columnHeightPx(d) }, stars, caption);
   }
 
   project(c: LngLat): { x: number; y: number } | null {
@@ -132,13 +216,15 @@ export class MapComponent {
   }
 
   columnTopPx(p: PlaceSummary): number {
-    return this.provider?.columnHeightPx(p) ?? 0;
+    return this.provider?.columnHeightPx(this.drawn(p)) ?? 0;
   }
 
   private scheduleLabels(): void {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
       this.refreshLabels();
+      const open = this.picker();
+      if (open && this.provider) this.picker.set({ ...open, ...this.pickerAnchor(open.group) });
       this.moved.emit();
     });
   }
@@ -154,14 +240,15 @@ export class MapComponent {
       .slice(0, 3);
     const moved = all.filter((x) => x.status === 'dead' && x.movedToPlaceId != null);
     const label = (x: PlaceSummary, dead: boolean): Label => {
-      const { x: px, y } = p.project(x);
+      const d = this.drawn(x);
+      const { x: px, y } = p.project(d);
       const target = dead ? all.find((t) => t.id === x.movedToPlaceId)?.name ?? '' : '';
       return {
         id: x.id,
         text: dead ? this.movedLabel()(target) : x.name,
         score: dead ? null : x.score!.toFixed(1),
         x: px,
-        y: y - p.columnHeightPx(x),
+        y: y - p.columnHeightPx(d),
         dead,
       };
     };

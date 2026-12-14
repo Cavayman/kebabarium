@@ -1,7 +1,7 @@
 // DEV ONLY map engine (OpenFreeMap tiles). Production always uses GoogleMapProvider — Google content may only be shown on a Google map.
 import { columnHeight, DEAD_COLOR, NO_SCORE_COLOR, ratingStops, ZOOM_STOPS, zoomFactor, type City, type PlaceSummary } from '@kebabarium/shared';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
-import { metersPerPixel, type LngLat, type MapProvider } from './map-provider';
+import { metersPerPixel, type LngLat, type MapProvider, type PlacesOptions, type Plate } from './map-provider';
 
 const DIM_COLOR = '#2f2f33';
 const HALF_SIDE_DEG = 0.0003;
@@ -10,6 +10,7 @@ export class MapLibreMapProvider implements MapProvider {
   private map!: MlMap;
   private places: PlaceSummary[] = [];
   private dimmed = new Set<number>();
+  private plates: Plate[] = [];
   private grow = 0;
   private placeCb?: (id: number) => void;
   private mapCb?: (c: LngLat) => void;
@@ -29,6 +30,7 @@ export class MapLibreMapProvider implements MapProvider {
         sources: {
           omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
           bars: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+          plates: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         },
         layers: [
           { id: 'bg', type: 'background', paint: { 'background-color': '#0a0a0c' } },
@@ -37,6 +39,8 @@ export class MapLibreMapProvider implements MapProvider {
           this.road('minor', ['minor', 'service', 'track'], '#2c2c32', 0.3, 1.2),
           this.road('mid', ['tertiary', 'secondary'], '#55555e', 0.6, 2),
           this.road('major', ['primary', 'trunk', 'motorway'], '#9a9aa4', 1, 3),
+          { id: 'plates', type: 'fill', source: 'plates', paint: { 'fill-color': '#ff8c32', 'fill-opacity': 0.1 } },
+          { id: 'plates-edge', type: 'line', source: 'plates', paint: { 'line-color': '#ffa050', 'line-opacity': 0.6, 'line-width': 1.5 } },
           {
             id: 'bars',
             type: 'fill-extrusion',
@@ -87,6 +91,19 @@ export class MapLibreMapProvider implements MapProvider {
   private push(): void {
     const src = this.map?.getSource('bars') as GeoJSONSource | undefined;
     if (!src) return;
+    (this.map.getSource('plates') as GeoJSONSource | undefined)?.setData({
+      type: 'FeatureCollection',
+      features: this.plates.map((p) => {
+        const ring = Array.from({ length: 49 }, (_, i) => {
+          const a = (2 * Math.PI * i) / 48;
+          return [
+            p.center.lng + (p.radiusM * Math.sin(a)) / (111320 * Math.cos((p.center.lat * Math.PI) / 180)),
+            p.center.lat + (p.radiusM * Math.cos(a)) / 111320,
+          ];
+        });
+        return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+      }),
+    });
     src.setData({
       type: 'FeatureCollection',
       features: this.places.map((p) => {
@@ -110,9 +127,10 @@ export class MapLibreMapProvider implements MapProvider {
     });
   }
 
-  setPlaces(places: PlaceSummary[], opts: { dimmedIds?: Set<number> } = {}): void {
+  setPlaces(places: PlaceSummary[], opts: PlacesOptions = {}): void {
     this.places = places;
     this.dimmed = opts.dimmedIds ?? new Set();
+    this.plates = opts.plates ?? [];
     this.push();
   }
 

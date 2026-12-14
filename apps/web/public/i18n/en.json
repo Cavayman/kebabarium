@@ -307,7 +307,8 @@
     }
   },
   "map": {
-    "moved": "moved → {{name}}"
+    "moved": "moved → {{name}}",
+    "group": "{{n}} places here — pick one:"
   },
   "chat": {
     "title": "Chat",

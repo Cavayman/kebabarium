@@ -6,7 +6,7 @@ import { FakeMapProvider } from './testing';
 
 const city: City = { id: 1, slug: 'lviv', name: 'Львів', nameEn: 'Lviv', center: { lat: 49.832, lng: 24.022 }, zoom: 12.4, bbox: [23.9, 49.76, 24.13, 49.9], spots: 2 };
 const place = (id: number, score: number | null, extra: Partial<PlaceSummary> = {}): PlaceSummary => ({
-  id, name: `P${id}`, lat: 49.83, lng: 24.02, district: null, address: null, status: 'open', deadReason: null, movedToPlaceId: null,
+  id, name: `P${id}`, lat: 49.83 + id * 0.01, lng: 24.02, district: null, address: null, status: 'open', deadReason: null, movedToPlaceId: null,
   chainId: null, chainName: null, logoUrl: null, score, ourScore: null, ourCount: 0, googleRating: null, googleRatingCount: null,
   googleAttribution: false, reviewCount: 0, ...extra,
 });
@@ -65,6 +65,70 @@ describe('MapComponent', () => {
     fixture.detectChanges();
     const labels = [...fixture.nativeElement.querySelectorAll('.tag')].map((e: HTMLElement) => e.textContent?.trim());
     expect(labels).toEqual(['4.7 P2', '4.8 P4', '5.0 P1']);
+  });
+
+  describe('places at one spot', () => {
+    const at = { lat: 49.87, lng: 24.023 };
+    const court = () => [place(1, 4.8), place(10, 3.9, at), place(11, 4.4, at), place(12, null, { lat: at.lat + 0.00002, lng: at.lng })];
+    const pickNames = () => [...fixture.nativeElement.querySelectorAll('.kb-pick button')].map((b: HTMLElement) => b.querySelector('.nm')?.textContent?.trim());
+
+    beforeEach(async () => {
+      fixture.componentRef.setInput('places', court());
+      fixture.componentRef.setInput('groupLabel', (n: number) => `${n} here`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('draws them apart on a plate around the real spot', () => {
+      const drawn = fake.places.filter((p) => [10, 11, 12].includes(p.id));
+      expect(new Set(drawn.map((p) => `${p.lat},${p.lng}`)).size).toBe(3);
+      expect(fake.places.find((p) => p.id === 1)).toBe(fixture.componentInstance.places()[0]); // lone place: untouched
+      expect(fake.plates).toHaveLength(1);
+      expect(fake.plates[0]!.center.lat).toBeCloseTo(at.lat, 4);
+    });
+
+    it('zoomed out, a click lists every place of the spot to choose from', () => {
+      const spy = vi.fn();
+      fixture.componentInstance.placeClick.subscribe(spy);
+      fake.clickPlace(10);
+      fixture.detectChanges();
+      expect(spy).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('.kb-pick-h').textContent).toContain('3 here');
+      expect(pickNames()).toEqual(['P11', 'P10', 'P12']);
+      (fixture.nativeElement.querySelectorAll('.kb-pick button')[2] as HTMLElement).click();
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledWith(12);
+      expect(fixture.nativeElement.querySelector('.kb-pick')).toBeNull();
+    });
+
+    it('a click on the map or Escape closes the list', () => {
+      fake.clickPlace(11);
+      fixture.detectChanges();
+      fake.clickMap({ lat: 1, lng: 2 });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.kb-pick')).toBeNull();
+      fake.clickPlace(11);
+      fixture.detectChanges();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.kb-pick')).toBeNull();
+    });
+
+    it('zoomed in, where the columns stand apart, a click opens the place right away', () => {
+      fake.scale = 1;
+      const spy = vi.fn();
+      fixture.componentInstance.placeClick.subscribe(spy);
+      fake.clickPlace(10);
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledWith(10);
+      expect(fixture.nativeElement.querySelector('.kb-pick')).toBeNull();
+    });
+
+    it('anchors cards and labels at the drawn column, not the shared spot', () => {
+      const real = court()[1]!;
+      const drawn = fake.places.find((p) => p.id === 10)!;
+      expect(fixture.componentInstance.projectPlace(real)).toEqual(fake.project(drawn));
+    });
   });
 
   it('starts columns only when asked to grow', () => {

@@ -7,4 +7,15 @@
       </div>
     }
   </div>
+  @if (picker(); as pk) {
+    <div class="kb-pick" role="dialog" [attr.aria-label]="groupLabel()(pk.items.length)" [style.left.px]="pk.x" [style.top.px]="pk.y">
+      <div class="kb-pick-h">{{ groupLabel()(pk.items.length) }}</div>
+      @for (p of pk.items; track p.id) {
+        <button type="button" [class.dead]="p.status === 'dead'" (click)="choose(p.id)">
+          <span class="sc" [style.background]="color(p)">{{ p.score != null ? p.score.toFixed(1) : '—' }}</span>
+          <span class="nm">{{ p.name }}</span>
+        </button>
+      }
+    </div>
+  }
 </div>

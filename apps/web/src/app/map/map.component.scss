@@ -166,3 +166,78 @@ kb-map {
   0% { transform: translate(-50%, -50%) scale(0); opacity: 0.9; }
   100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
+
+// ---------- several places at one spot ----------
+.kb-pick {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  min-width: 190px;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(20, 20, 24, 0.86);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--edge);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, calc(-100% - 14px));
+  animation: kb-pick-in 0.16s ease-out;
+
+  .kb-pick-h {
+    padding: 4px 8px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--dim);
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--hover);
+    }
+    &.dead {
+      color: #999;
+    }
+  }
+
+  .sc {
+    flex: none;
+    min-width: 30px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    color: #111;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+  }
+
+  .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@keyframes kb-pick-in {
+  from {
+    opacity: 0;
+    margin-top: 6px;
+  }
+}

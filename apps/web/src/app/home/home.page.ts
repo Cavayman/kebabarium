@@ -59,6 +59,10 @@ export class HomePage {
     this.lang();
     return (name: string) => this.transloco.translate('map.moved', { name });
   });
+  readonly groupLabel = computed(() => {
+    this.lang();
+    return (n: number) => this.transloco.translate('map.group', { n });
+  });
 
   readonly map = viewChild(MapComponent);
   readonly places = signal<PlaceSummary[]>([]);
@@ -133,7 +137,7 @@ export class HomePage {
     const id = this.selectedId();
     const p = id == null ? null : this.places().find((x) => x.id === id);
     const m = this.map();
-    const xy = p && m ? m.project(p) : null;
+    const xy = p && m ? m.projectPlace(p) : null;
     if (!p || !m || !xy) return this.cardPos.set(null);
     const top = xy.y - m.columnTopPx(p);
     const w = 300;

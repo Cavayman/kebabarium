@@ -6,11 +6,22 @@ export interface LngLat {
   lng: number;
 }
 
+/** A flat disc on the ground under places that share one spot. */
+export interface Plate {
+  center: LngLat;
+  radiusM: number;
+}
+
+export interface PlacesOptions {
+  dimmedIds?: Set<number>;
+  plates?: Plate[];
+}
+
 /** What the app needs from a map engine. Google (production) and MapLibre (dev only) implement it. */
 export interface MapProvider {
   init(el: HTMLElement, city: City): Promise<void>;
   /** Columns start flat; `growColumns()` animates them up (after the boot screen fades). */
-  setPlaces(places: PlaceSummary[], opts?: { dimmedIds?: Set<number> }): void;
+  setPlaces(places: PlaceSummary[], opts?: PlacesOptions): void;
   growColumns(): void;
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void>;
   onPlaceClick(cb: (id: number) => void): void;

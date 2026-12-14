@@ -1,7 +1,7 @@
 import { columnHeight, DEAD_COLOR, NO_SCORE_COLOR, ratingColor, zoomFactor, type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
 import type { Layer } from '@deck.gl/core';
 import type { GoogleMapsOverlay } from '@deck.gl/google-maps';
-import { metersPerPixel, type LngLat, type MapProvider } from './map-provider';
+import { metersPerPixel, type LngLat, type MapProvider, type PlacesOptions, type Plate } from './map-provider';
 
 type Rgba = [number, number, number, number];
 const DIM: Rgba = [47, 47, 51, 235];
@@ -21,6 +21,8 @@ export class GoogleMapProvider implements MapProvider {
   private map!: google.maps.Map;
   private overlay!: GoogleMapsOverlay;
   private ColumnLayer!: typeof import('@deck.gl/layers').ColumnLayer;
+  private ScatterplotLayer!: typeof import('@deck.gl/layers').ScatterplotLayer;
+  private plates: Plate[] = [];
   private places: PlaceSummary[] = [];
   private dimmed = new Set<number>();
   private grow = 0;
@@ -41,6 +43,7 @@ export class GoogleMapProvider implements MapProvider {
       import('@deck.gl/layers'),
     ]);
     this.ColumnLayer = layers.ColumnLayer;
+    this.ScatterplotLayer = layers.ScatterplotLayer;
     this.map = new Map(el, {
       mapId: this.config.mapId ?? undefined,
       center: city.center,
@@ -99,13 +102,32 @@ export class GoogleMapProvider implements MapProvider {
     });
   }
 
-  private render(): void {
-    this.overlay?.setProps({ layers: [this.layer()] });
+  /** Ground discs under places that share a spot, so a spread-out group reads as one address. */
+  private plateLayer(): Layer {
+    return new this.ScatterplotLayer<Plate>({
+      id: 'plates',
+      data: this.plates,
+      getPosition: (p) => [p.center.lng, p.center.lat],
+      getRadius: (p) => p.radiusM,
+      radiusUnits: 'meters',
+      filled: true,
+      stroked: true,
+      getFillColor: [255, 140, 50, 26],
+      getLineColor: [255, 160, 80, 150],
+      lineWidthUnits: 'pixels',
+      getLineWidth: 1.5,
+      pickable: false,
+    });
   }
 
-  setPlaces(places: PlaceSummary[], opts: { dimmedIds?: Set<number> } = {}): void {
+  private render(): void {
+    this.overlay?.setProps({ layers: [this.plateLayer(), this.layer()] });
+  }
+
+  setPlaces(places: PlaceSummary[], opts: PlacesOptions = {}): void {
     this.places = places;
     this.dimmed = new Set(opts.dimmedIds ?? []);
+    this.plates = opts.plates ?? [];
     this.render();
   }
 
