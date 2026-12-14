@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal } from '@angular/core';
 import { LayoutStore, type PanelId } from '../state/layout.store';
 import { IconComponent, type IconName } from './icon.component';
 
@@ -56,7 +56,33 @@ export class GlassPanelComponent {
 
   protected readonly layout = inject(LayoutStore);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
-  readonly pos = computed(() => this.layout.position(this.panelId()));
+  private readonly bounds = signal<{ x: number; y: number } | null>(null);
+  readonly pos = computed(() => {
+    const p = this.layout.position(this.panelId());
+    const max = this.bounds();
+    return p && max ? {
+      x: Math.max(6, Math.min(p.x, max.x)),
+      y: Math.max(72, Math.min(p.y, max.y)),
+    } : p;
+  });
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const host = this.el.nativeElement;
+      const parent = host.offsetParent;
+      if (!parent || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => {
+        this.bounds.set({
+          x: parent.clientWidth - host.offsetWidth - 6,
+          y: parent.clientHeight - host.offsetHeight - 78,
+        });
+      });
+      observer.observe(parent);
+      observer.observe(host);
+      destroy.onDestroy(() => observer.disconnect());
+    });
+  }
   readonly size = computed(() => this.layout.size(this.panelId()));
 
   readonly edges = EDGES;
@@ -85,9 +111,9 @@ export class GlassPanelComponent {
         b.w = clamp(r.width - dx, MIN_W, x0 + r.width - 6);
         b.x = Math.round(x0 + r.width - b.w);
       }
-      if (dir.includes('s')) b.h = clamp(r.height + dy, MIN_H, parent.height - y0 - 6);
+      if (dir.includes('s')) b.h = clamp(r.height + dy, MIN_H, parent.height - y0 - 78);
       if (dir.includes('n')) {
-        b.h = clamp(r.height - dy, MIN_H, y0 + r.height - 6);
+        b.h = clamp(r.height - dy, MIN_H, y0 + r.height - 72);
         b.y = Math.round(y0 + r.height - b.h);
       }
       box = b;
@@ -120,7 +146,7 @@ export class GlassPanelComponent {
     const move = (ev: PointerEvent) => {
       last = {
         x: Math.round(Math.max(6, Math.min(parent.width - r.width - 6, ev.clientX - parent.left - ox))),
-        y: Math.round(Math.max(6, Math.min(parent.height - 40, ev.clientY - parent.top - oy))),
+        y: Math.round(Math.max(72, Math.min(parent.height - r.height - 78, ev.clientY - parent.top - oy))),
       };
       host.style.left = `${last.x}px`;
       host.style.top = `${last.y}px`;

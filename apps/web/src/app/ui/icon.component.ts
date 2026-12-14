@@ -3,6 +3,8 @@ import { DomSanitizer } from '@angular/platform-browser';
 
 /** Thin line icons (UI chrome never uses emoji — spec §5). Static, trusted SVG strings. */
 const PATHS = {
+  dice: '<g transform="rotate(14 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></g>',
+  share: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M9 10.5l6-4m-6 7l6 4"/>',
   pin: '<path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   nav: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 6h3a3 3 0 0 1-3 3M7 6H4a3 3 0 0 0 3 3"/>',

@@ -80,12 +80,14 @@ export class NavbarComponent {
   readonly cities = input<City[]>([]);
   readonly current = input<City | null>(null);
   readonly review = output<void>();
+  readonly chatToggled = output<void>();
   readonly cityOpen = signal(false);
   protected readonly view = inject(ViewStore);
   private readonly layout = inject(LayoutStore);
   readonly chatOpen = computed(() => this.layout.isOpen('chat'));
 
   toggleChat(): void {
+    this.chatToggled.emit();
     if (this.layout.isOpen('chat')) this.layout.collapse('chat');
     else this.layout.open('chat');
   }

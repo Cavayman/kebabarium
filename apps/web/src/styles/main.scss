@@ -4,18 +4,18 @@
 :root {
   --bg: #0a0a0c;
   --fg: #ffffff;
-  --dim: #a3a3a8;
+  --dim: #bdbdc5;
   --muted: #6d6d73;
   --acc: #ff7a00; // brand accent — never a rating colour
   --acc-hover: #ff8a1f;
   --acc2: #ffb347;
   --ok: #3ee07a;
   --bad: #ff6b6b;
-  --glass: rgba(28, 28, 32, 0.55);
+  --glass: rgba(19, 19, 24, 0.44);
   --glass-strong: rgba(22, 22, 26, 0.82);
-  --edge: rgba(255, 255, 255, 0.13);
+  --edge: rgba(255, 255, 255, 0.17);
   --hover: rgba(255, 255, 255, 0.08);
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  --shadow: inset 0 1px 0 #ffffff18, inset 0 -1px 0 #0002, 0 10px 32px #0005;
   --radius: 22px;
   --chip-h: 34px;
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -70,12 +70,16 @@ select {
 }
 
 .glass {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  backdrop-filter: blur(20px) saturate(170%);
+  background: linear-gradient(140deg, #ffffff10, transparent 44%, #ffffff04), var(--glass);
+  -webkit-backdrop-filter: blur(15px) saturate(145%) brightness(.82);
+  backdrop-filter: blur(15px) saturate(145%) brightness(.82);
   border: 1px solid var(--edge);
   box-shadow: var(--shadow);
 }
+
+// Preserve the panel state while the place card is in front of the map.
+kb-home .app:has(.place-card) kb-glass-panel,
+kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass {

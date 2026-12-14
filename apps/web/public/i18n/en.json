@@ -39,6 +39,25 @@
     "view3d": "3D map",
     "viewDash": "Dashboard"
   },
+  "slots": {
+    "title": "Kebab slots",
+    "question": "So, where are we eating?",
+    "count": "{{n}} spots in the draw",
+    "hint": "Pull the lever and let the reels decide.",
+    "spin": "Spin!",
+    "pull": "Pull the lever",
+    "rolling": "Spinning like a kebab…",
+    "drum": "One more turn and it’s time to eat.",
+    "wait": "Picking…",
+    "won": "TONIGHT WE EAT AT",
+    "map": "On the map",
+    "share": "Share",
+    "invite": "🌯 Kebab slots picked our next stop. Let’s go to {{name}}!",
+    "copied": "Copied",
+    "again": "Spin again",
+    "empty": "Out of wraps",
+    "widen": "Try a larger search radius."
+  },
   "fab": {
     "review": "Leave a review"
   },

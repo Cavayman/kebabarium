@@ -3,7 +3,7 @@ import { LayoutStore } from './layout.store';
 
 function setWidth(px: number) {
   window.matchMedia = ((q: string) => ({
-    matches: /max-width:\s*560px/.test(q) && px <= 560,
+    matches: px <= Number(q.match(/max-width:\s*(\d+)px/)?.[1]),
     media: q,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -54,6 +54,11 @@ describe('LayoutStore', () => {
     s.open('feed');
     expect(s.isOpen('feed')).toBe(true);
     expect(s.isOpen('lb')).toBe(false);
+  });
+
+  it('keeps the map clear on narrow tablets', () => {
+    setWidth(768);
+    expect(TestBed.inject(LayoutStore).collapsedPills()).toEqual(['lb','feed','chat']);
   });
 
   it('keeps several windows open on desktop', () => {

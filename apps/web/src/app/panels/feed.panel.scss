@@ -7,8 +7,8 @@
 .feed {
   right: 12px;
   bottom: 84px;
-  width: 330px;
-  height: 380px;
+  width: clamp(286px, 25vw, 360px);
+  height: clamp(280px, 45dvh, 440px);
 }
 .live {
   display: flex;

@@ -49,7 +49,7 @@ import type { Radius } from './nearby.service';
   `,
   styles: `
     :host { display: contents; }
-    .near { right: 12px; top: 74px; width: 370px; }
+    .near { right: 12px; top: 74px; width: clamp(320px, 28vw, 380px); }
     .rads { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255,255,255,.06); margin-right: 4px; }
     .rads button { border: 0; background: none; color: var(--dim); font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
     .rads button.on { background: var(--acc2); color: #1a0a00; }

@@ -10,7 +10,7 @@ export interface Size {
   h: number;
 }
 
-const MOBILE_QUERY = '(max-width: 560px)';
+const MOBILE_QUERY = '(max-width: 800px)';
 const KEY = (id: string) => `kb.pos.${id}`;
 const SIZE_KEY = (id: string) => `kb.size.${id}`;
 const IDS = ['lb', 'feed', 'near', 'chat'];

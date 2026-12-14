@@ -15,7 +15,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
     :host { position: absolute; left: 12px; bottom: 14px; z-index: 3; }
     .legend { width: 200px; padding: 8px 12px; font-size: 11px; color: var(--dim); border-radius: 16px; }
     b { display: block; color: var(--acc2); margin-bottom: 4px; }
-    @media (max-width: 560px) { :host { display: none; } }
+    @media (max-width: 800px) { :host { display: none; } }
   `,
 })
 export class LegendComponent {}

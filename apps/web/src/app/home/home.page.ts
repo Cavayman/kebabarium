@@ -28,12 +28,13 @@ import { NearbyService } from '../nearby/nearby.service';
 import { DashboardView } from '../dashboard/dashboard.view';
 import { ChatPanel } from '../panels/chat.panel';
 import { ViewStore } from '../state/view.store';
+import { SlotsComponent } from './slots.component';
 
 const PLACES_REFRESH_MS = 120_000;
 
 @Component({
   selector: 'kb-home',
-  imports: [ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
+  imports: [SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
   providers: [NearbyService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.page.html',
@@ -72,6 +73,7 @@ export class HomePage {
   readonly places = signal<PlaceSummary[]>([]);
   readonly dimmed = signal<Set<number>>(new Set());
   readonly selectedId = signal<number | null>(null);
+  readonly slotsOpen = signal(false);
   readonly webgl = webglAvailable();
   readonly mapReady = signal(false);
 
@@ -88,6 +90,7 @@ export class HomePage {
     effect(() => {
       this.view.view();
       this.city();
+      this.slotsOpen.set(false);
       this.selectedId.set(null);
     });
     void this.cfg.load().then(() => {
@@ -95,6 +98,9 @@ export class HomePage {
     });
     effect((onCleanup) => {
       const slug = this.city();
+      untracked(() => {
+        if (this.nearby.phase() !== 'idle') this.closeNearby();
+      });
       this.places.set([]);
       this.statsLoaded = false;
       this.stats.set(null);

@@ -1,0 +1,84 @@
+<dialog #machine aria-labelledby="slots-title" (cancel)="closed.emit()" (click)="$event.target === machine && closed.emit()">
+  <section *transloco="let t" [class.rolling]="spinning()" [class.won]="!!winner()">
+    <button type="button" class="mini close" [attr.aria-label]="t('layout.close')" (click)="closed.emit()"><kb-icon name="close" /></button>
+    <svg class="defs" aria-hidden="true">
+      <defs>
+        <symbol id="slot-wrap" viewBox="0 0 80 80">
+          <g transform="rotate(19 40 40)" stroke="#50210d" stroke-linejoin="round" stroke-width="3">
+            <path fill="#ffcf72" d="M18 21Q34 13 62 20L53 69Q49 76 30 73Z"/>
+            <path fill="#86c838" d="M19 26Q8 18 20 14Q17 5 30 9Q39 0 48 9Q60 4 59 15Q73 15 61 28L46 24L31 29Z"/>
+            <path fill="#a95524" d="M23 21L31 12L45 16L57 11L61 23L48 29L35 26Z"/>
+            <circle fill="#ff4530" cx="43" cy="16" r="7"/>
+            <path fill="#fff2be" d="M18 23L62 31L56 52L25 55Z"/>
+            <path stroke="#bc6b30" stroke-linecap="round" d="M27 32L43 39M39 31L54 38M30 41L42 46"/>
+            <path fill="#ff7221" d="M23 44L59 40L53 71Q42 77 30 72Z"/>
+            <path fill="#fff3c1" stroke="none" d="M41 48L44 54L51 55L46 60L47 67L41 63L35 67L36 60L31 55L38 54Z"/>
+          </g>
+        </symbol>
+        <symbol id="slot-pepper" viewBox="0 0 80 80">
+          <g stroke="#53200e" stroke-width="3.5" stroke-linejoin="round">
+            <path fill="#e93621" d="M7 62Q33 60 38 32C43 8 74 18 67 39Q57 76 7 66Z"/>
+            <path fill="#78ae26" d="M37 23Q42 13 54 17Q62 14 63 5L71 8Q68 17 62 21Q71 23 70 35L58 29L51 34L49 25Z"/>
+            <path fill="none" stroke="#ffad70" stroke-linecap="round" d="M45 34Q42 49 32 54"/>
+          </g>
+        </symbol>
+        <symbol id="slot-fries" viewBox="0 0 80 80">
+          <g stroke="#592810" stroke-width="3" stroke-linejoin="round">
+            <path fill="#ffb125" d="M20 51L9 15L19 12L27 36L24 7L35 6L39 32L44 12L55 14L52 36L61 18L71 21L60 52Z"/>
+            <path fill="#ffdc58" d="M29 48L20 24L30 20L39 43L45 23L55 26L50 48Z"/>
+            <path fill="#ef4025" d="M14 32Q40 47 66 32L59 70Q40 76 21 70Z"/>
+            <path fill="#ffdb65" d="M36 48Q44 43 49 51Q54 59 43 64Q33 67 30 58Q28 51 36 48Z"/>
+          </g>
+        </symbol>
+        <symbol id="slot-seven" viewBox="0 0 80 80">
+          <path fill="#ff9d19" stroke="#531807" stroke-width="4" stroke-linejoin="round" d="M11 14H70V32Q48 50 46 73H20Q24 47 45 34H11Z"/>
+          <path fill="#ea3317" stroke="#531807" stroke-width="3" stroke-linejoin="round" d="M8 9H66V26Q45 44 42 68H18Q22 44 43 29H8Z"/>
+          <path fill="none" stroke="#fff1bf" stroke-width="4" stroke-linecap="round" d="M15 16H54M28 55Q31 47 36 43"/>
+        </symbol>
+      </defs>
+    </svg>
+    <div class="brand" aria-hidden="true">✦ &nbsp; KEBABARIUM &nbsp; ✦</div>
+    <h2 id="slots-title">{{ t('slots.title') }}</h2>
+    <div class="scope">{{ scope() }} · {{ t('slots.count',{n:available().length}) }}</div>
+    <div class="cabinet">
+      <div class="reels" aria-hidden="true">
+        @for (strip of reels(); track strip) {
+          <div class="window">
+            <div class="strip">
+              @for (symbol of strip; track $index) {
+                <svg viewBox="0 0 80 80"><use [attr.href]="'#slot-' + symbol" /></svg>
+              }
+            </div>
+          </div>
+        }
+      </div>
+      <button type="button" class="lever" [disabled]="spinning() || sharing() || !available().length" (click)="spin()" [attr.aria-label]="t('slots.pull')">
+        <i></i>
+      </button>
+    </div>
+    <div class="result" aria-live="polite">
+      @if (winner(); as p) {
+        <small>{{ t('slots.won') }}</small>
+        <strong>{{ p.name }}</strong>
+        <span>@if (p.score != null) { <b>★ {{ p.score.toFixed(1) }}</b> } {{ p.address }}</span>
+      } @else {
+        <strong>{{ t(!available().length ? 'slots.empty' : spinning() ? 'slots.rolling' : 'slots.question') }}</strong>
+        <span>{{ t(!available().length ? 'slots.widen' : spinning() ? 'slots.drum' : 'slots.hint') }}</span>
+      }
+    </div>
+    @if (winner(); as p) {
+      <div class="actions">
+        <button class="chip acc" (click)="pick.emit(p.id)"><kb-icon name="pin" />{{ t('slots.map') }}</button>
+        <button class="chip" [disabled]="sharing()" (click)="share(p)"><kb-icon name="share" />{{ t(copied() ? 'slots.copied' : 'slots.share') }}</button>
+      </div>
+      @if (fallback()) { <textarea readonly [attr.aria-label]="t('slots.share')" (focus)="$any($event.target).select()" [value]="fallback()"></textarea> }
+      @if (available().length > 1) {
+        <button class="chip again" [disabled]="sharing()" (click)="spin()"><kb-icon name="reset" />{{ t('slots.again') }}</button>
+      }
+    } @else if (available().length) {
+      <button class="chip acc spin" [disabled]="spinning()" (click)="spin()">{{ t(spinning() ? 'slots.wait' : 'slots.spin') }}</button>
+    } @else {
+      <button class="chip spin" (click)="closed.emit()">{{ t('slots.map') }}</button>
+    }
+  </section>
+</dialog>

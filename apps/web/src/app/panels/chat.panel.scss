@@ -4,8 +4,8 @@
 .chat {
   left: 12px;
   bottom: 84px;
-  width: 330px;
-  height: 420px;
+  width: clamp(280px, 25vw, 350px);
+  height: clamp(310px, 50dvh, 480px);
 }
 .live {
   display: flex;

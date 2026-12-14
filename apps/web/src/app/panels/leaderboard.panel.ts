@@ -41,7 +41,7 @@ import { IconComponent } from '../ui/icon.component';
   `,
   styles: `
     :host { display: contents; }
-    .lb { left: 12px; top: 74px; width: 290px; }
+    .lb { left: 12px; top: 74px; width: clamp(266px, 23vw, 316px); }
     .seg { margin-bottom: 8px; }
     .rows { list-style: none; margin: 0; padding: 0; }
     .row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-radius: 12px; font-size: 13px; }

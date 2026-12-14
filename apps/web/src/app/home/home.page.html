@@ -34,7 +34,7 @@
     </section>
   }
 
-  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()"><kb-account /></kb-navbar>
+  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()" (chatToggled)="selectedId.set(null)"><kb-account /></kb-navbar>
 
   @if (dash()) {
     <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="selectedId.set($event)" />
@@ -43,10 +43,10 @@
       <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
     }
 
-    @if (layout.isOpen('lb')) {
+    @if (layout.isOpen('lb') && !layout.isOpen('chat')) {
       <kb-leaderboard-panel [city]="city()" [cityName]="title()" (pick)="focusPlace($event)" />
     }
-    <kb-feed-panel [class.off]="!layout.isOpen('feed')" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
+    <kb-feed-panel [class.off]="!layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
     @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
       <kb-nearby-panel [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" />
     }
@@ -59,7 +59,14 @@
     <kb-chat-panel [city]="city()" />
   }
   @if (!layout.mobile() || !selectedId()) {
-    <kb-dock [only]="dash() ? [] : null" (near)="startNearby($event)" />
+    <kb-dock [only]="dash() || selectedId() ? [] : null" (near)="startNearby($event)"
+      [showSlots]="!dash() && (nearby.phase() === 'idle' || nearby.phase() === 'done') && places().length > 0"
+      (slots)="slotsOpen.set(true)" />
+  }
+  @if (slotsOpen()) {
+    <kb-slots [city]="city()" [places]="nearby.result()?.items ?? places()"
+      [scope]="nearby.result() ? t('near.km', {n: nearby.result()!.radiusKm}) : (currentCity()?.name ?? city())"
+      (closed)="slotsOpen.set(false)" (pick)="slotsOpen.set(false); focusPlace($event)" />
   }
 
   @if (selectedId(); as id) {
