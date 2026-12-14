@@ -66,3 +66,85 @@ h2 {
   display: flex;
   flex-direction: column;
 }
+:host(.sized) {
+  max-width: none;
+  max-height: none;
+}
+// resize: thin invisible strips on every edge, corners slightly larger; the two bottom corners show a grip
+.rs {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.rs-n,
+.rs-s {
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.rs-n {
+  top: -3px;
+}
+.rs-s {
+  bottom: -3px;
+}
+.rs-e,
+.rs-w {
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.rs-e {
+  right: -3px;
+}
+.rs-w {
+  left: -3px;
+}
+.rs-ne,
+.rs-nw,
+.rs-se,
+.rs-sw {
+  width: 16px;
+  height: 16px;
+}
+.rs-ne {
+  top: -3px;
+  right: -3px;
+  cursor: nesw-resize;
+}
+.rs-nw {
+  top: -3px;
+  left: -3px;
+  cursor: nwse-resize;
+}
+.rs-se,
+.rs-sw {
+  bottom: 0;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+  --stroke: var(--muted);
+}
+.rs-se {
+  right: 0;
+  cursor: nwse-resize;
+  border-bottom-right-radius: var(--radius);
+  background: linear-gradient(135deg, transparent 0 55%, var(--stroke) 55% 61%, transparent 61% 72%, var(--stroke) 72% 78%, transparent 78%);
+}
+.rs-sw {
+  left: 0;
+  cursor: nesw-resize;
+  border-bottom-left-radius: var(--radius);
+  background: linear-gradient(225deg, transparent 0 55%, var(--stroke) 55% 61%, transparent 61% 72%, var(--stroke) 72% 78%, transparent 78%);
+}
+:host(:hover) .rs-se,
+:host(:hover) .rs-sw {
+  opacity: 0.7;
+}
+.rs-se:hover,
+.rs-sw:hover,
+:host(.dragging) .rs-se,
+:host(.dragging) .rs-sw {
+  opacity: 1;
+}

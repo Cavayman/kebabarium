@@ -5,9 +5,15 @@ export interface Pos {
   x: number;
   y: number;
 }
+export interface Size {
+  w: number;
+  h: number;
+}
 
 const MOBILE_QUERY = '(max-width: 560px)';
 const KEY = (id: string) => `kb.pos.${id}`;
+const SIZE_KEY = (id: string) => `kb.size.${id}`;
+const IDS = ['lb', 'feed', 'near', 'chat'];
 const DOCKABLE: PanelId[] = ['lb', 'feed', 'chat'];
 /** Open on desktop at start; the chat waits in the dock as a pill. */
 const OPEN_AT_START: PanelId[] = ['lb', 'feed'];
@@ -20,9 +26,10 @@ const OPEN_AT_START: PanelId[] = ['lb', 'feed'];
 export class LayoutStore {
   readonly mobile = signal(matchMedia(MOBILE_QUERY).matches);
   private readonly positions = signal<Record<string, Pos>>(this.load());
+  private readonly sizes = signal<Record<string, Size>>(this.loadSizes());
   private readonly openSet = signal<Set<PanelId>>(new Set(this.mobile() ? [] : OPEN_AT_START));
 
-  readonly hasCustomLayout = computed(() => Object.keys(this.positions()).length > 0);
+  readonly hasCustomLayout = computed(() => Object.keys(this.positions()).length + Object.keys(this.sizes()).length > 0);
   readonly collapsedPills = computed(() => DOCKABLE.filter((id) => !this.openSet().has(id)));
   /** Phones: a bottom sheet is up (pills would sit on top of it). */
   readonly sheetOpen = computed(() => this.mobile() && this.openSet().size > 0);
@@ -37,7 +44,7 @@ export class LayoutStore {
 
   private load(): Record<string, Pos> {
     const out: Record<string, Pos> = {};
-    for (const id of ['lb', 'feed', 'near', 'chat']) {
+    for (const id of IDS) {
       try {
         const v = JSON.parse(localStorage.getItem(KEY(id)) ?? 'null');
         if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) out[id] = { x: v.x, y: v.y };
@@ -46,6 +53,29 @@ export class LayoutStore {
       }
     }
     return out;
+  }
+
+  private loadSizes(): Record<string, Size> {
+    const out: Record<string, Size> = {};
+    for (const id of IDS) {
+      try {
+        const v = JSON.parse(localStorage.getItem(SIZE_KEY(id)) ?? 'null');
+        if (v && Number.isFinite(v.w) && Number.isFinite(v.h)) out[id] = { w: v.w, h: v.h };
+      } catch {
+        /* ignore corrupt values */
+      }
+    }
+    return out;
+  }
+
+  /** Width/height the user dragged a desktop panel to; null on phones (bottom sheets) or when never resized. */
+  size(id: PanelId): Size | null {
+    return this.mobile() ? null : (this.sizes()[id] ?? null);
+  }
+
+  saveSize(id: PanelId, s: Size): void {
+    localStorage.setItem(SIZE_KEY(id), JSON.stringify(s));
+    this.sizes.update((all) => ({ ...all, [id]: s }));
   }
 
   position(id: PanelId): Pos | null {
@@ -58,8 +88,12 @@ export class LayoutStore {
   }
 
   reset(): void {
-    for (const id of Object.keys(this.positions())) localStorage.removeItem(KEY(id));
+    for (const id of IDS) {
+      localStorage.removeItem(KEY(id));
+      localStorage.removeItem(SIZE_KEY(id));
+    }
     this.positions.set({});
+    this.sizes.set({});
   }
 
   isOpen(id: PanelId): boolean {

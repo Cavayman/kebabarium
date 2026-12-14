@@ -25,6 +25,26 @@ describe('LayoutStore', () => {
     expect(localStorage.getItem('kb.pos.lb')).toBeNull();
   });
 
+  it('remembers resized panels and resets the size with the layout', () => {
+    setWidth(1280);
+    const s = TestBed.inject(LayoutStore);
+    expect(s.size('feed')).toBeNull();
+    s.saveSize('feed', { w: 420, h: 560 });
+    expect(TestBed.runInInjectionContext(() => new LayoutStore()).size('feed')).toEqual({ w: 420, h: 560 });
+    expect(s.hasCustomLayout()).toBe(true);
+    s.reset();
+    expect(s.size('feed')).toBeNull();
+    expect(localStorage.getItem('kb.size.feed')).toBeNull();
+    expect(s.hasCustomLayout()).toBe(false);
+  });
+
+  it('ignores sizes on phones, where panels are bottom sheets', () => {
+    setWidth(1280);
+    TestBed.inject(LayoutStore).saveSize('feed', { w: 420, h: 560 });
+    setWidth(375);
+    expect(TestBed.runInInjectionContext(() => new LayoutStore()).size('feed')).toBeNull();
+  });
+
   it('starts with panels collapsed on phones and opens one sheet at a time', () => {
     setWidth(375);
     const s = TestBed.inject(LayoutStore);

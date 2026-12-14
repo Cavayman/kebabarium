@@ -2,7 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input
 import { LayoutStore, type PanelId } from '../state/layout.store';
 import { IconComponent, type IconName } from './icon.component';
 
-/** Frosted-glass window: drag by the header on desktop (position remembered), collapse with "−", bottom sheet on phones. */
+const MIN_W = 240;
+const MIN_H = 180;
+/** Edges and corners that resize, like an ordinary window: n/s/e/w and their combinations. */
+const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const;
+
+/** Frosted-glass window: drag by the header and resize by the corner on desktop (both remembered), collapse with "−", bottom sheet on phones. */
 @Component({
   selector: 'kb-glass-panel',
   imports: [IconComponent],
@@ -11,6 +16,9 @@ import { IconComponent, type IconName } from './icon.component';
     class: 'glass',
     '[class.sheet]': 'layout.mobile()',
     '[class.dragged]': '!!pos()',
+    '[class.sized]': '!!size()',
+    '[style.width.px]': 'size()?.w',
+    '[style.height.px]': 'size()?.h',
     '[style.left.px]': 'pos()?.x',
     '[style.top.px]': 'pos()?.y',
     '[attr.role]': '"region"',
@@ -30,6 +38,11 @@ import { IconComponent, type IconName } from './icon.component';
       }
     </header>
     <div class="pb"><ng-content /></div>
+    @if (!layout.mobile()) {
+      @for (d of edges; track d) {
+        <span class="rs" [class]="'rs rs-' + d" [attr.data-resize]="d" aria-hidden="true" (pointerdown)="resizeStart($event, d)"></span>
+      }
+    }
   `,
   styleUrl: './glass-panel.component.scss',
 })
@@ -44,6 +57,54 @@ export class GlassPanelComponent {
   protected readonly layout = inject(LayoutStore);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly pos = computed(() => this.layout.position(this.panelId()));
+  readonly size = computed(() => this.layout.size(this.panelId()));
+
+  readonly edges = EDGES;
+
+  /** Drag an edge or corner; the opposite edge stays put, so a panel at the screen edge can still grow inwards. */
+  resizeStart(e: PointerEvent, dir: string): void {
+    if (this.layout.mobile()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const host = this.el.nativeElement;
+    const r = host.getBoundingClientRect();
+    const parent = host.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const x0 = Math.round(r.left - parent.left);
+    const y0 = Math.round(r.top - parent.top);
+    const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
+    const grip = e.currentTarget as HTMLElement;
+    grip.setPointerCapture?.(e.pointerId);
+    host.classList.add('dragging');
+    let box = { x: x0, y: y0, w: Math.round(r.width), h: Math.round(r.height) };
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - e.clientX;
+      const dy = ev.clientY - e.clientY;
+      const b = { ...box, x: x0, y: y0, w: Math.round(r.width), h: Math.round(r.height) };
+      if (dir.includes('e')) b.w = clamp(r.width + dx, MIN_W, parent.width - x0 - 6);
+      if (dir.includes('w')) {
+        b.w = clamp(r.width - dx, MIN_W, x0 + r.width - 6);
+        b.x = Math.round(x0 + r.width - b.w);
+      }
+      if (dir.includes('s')) b.h = clamp(r.height + dy, MIN_H, parent.height - y0 - 6);
+      if (dir.includes('n')) {
+        b.h = clamp(r.height - dy, MIN_H, y0 + r.height - 6);
+        b.y = Math.round(y0 + r.height - b.h);
+      }
+      box = b;
+      Object.assign(host.style, { left: `${b.x}px`, top: `${b.y}px`, right: 'auto', bottom: 'auto', width: `${b.w}px`, height: `${b.h}px` });
+    };
+    const up = () => {
+      host.classList.remove('dragging');
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      this.layout.savePosition(this.panelId(), { x: box.x, y: box.y });
+      this.layout.saveSize(this.panelId(), { w: box.w, h: box.h });
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  }
 
   dragStart(e: PointerEvent): void {
     if (this.layout.mobile() || (e.target as HTMLElement).closest('button,a,input,select,[data-nodrag],.seg')) return;
