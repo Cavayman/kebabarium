@@ -48,8 +48,7 @@ export class GoogleMapProvider implements MapProvider {
       mapId: this.config.mapId ?? undefined,
       center: city.center,
       zoom: city.zoom + 1, // Google zoom levels are one step "closer" than MapLibre's 512px tiles
-      // no tilt here: a tilt above the zoom's maximum (~43° at z13.4) is dropped to 0 at construction; setTilt() below clamps instead
-      heading: -18,
+      heading: 0,
       renderingType: RenderingType.VECTOR,
       colorScheme: google.maps.ColorScheme.DARK, // the Map ID's dark-mode slot holds our style
       disableDefaultUI: true,
@@ -72,7 +71,7 @@ export class GoogleMapProvider implements MapProvider {
       }, 0);
     });
     await new Promise<void>((resolve) => google.maps.event.addListenerOnce(this.map, 'idle', () => resolve()));
-    this.map.setTilt(58); // clamped by Google to the most this zoom allows
+    this.map.addListener('idle', fire);
     this.render();
   }
 
@@ -129,6 +128,11 @@ export class GoogleMapProvider implements MapProvider {
     this.dimmed = new Set(opts.dimmedIds ?? []);
     this.plates = opts.plates ?? [];
     this.render();
+  }
+
+  setPerspective(columns: boolean): void {
+    this.map.setHeading(columns ? -18 : 0);
+    this.map.setTilt(columns ? 58 : 0);
   }
 
   growColumns(): void {

@@ -22,6 +22,7 @@ export interface MapProvider {
   init(el: HTMLElement, city: City): Promise<void>;
   /** Columns start flat; `growColumns()` animates them up (after the boot screen fades). */
   setPlaces(places: PlaceSummary[], opts?: PlacesOptions): void;
+  setPerspective(columns: boolean): void;
   growColumns(): void;
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void>;
   onPlaceClick(cb: (id: number) => void): void;

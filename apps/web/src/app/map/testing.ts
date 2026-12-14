@@ -21,6 +21,7 @@ export class FakeMapProvider implements MapProvider {
     this.dimmed = opts.dimmedIds ?? new Set();
     this.plates = opts.plates ?? [];
   }
+  setPerspective(columns: boolean): void { this.p = columns ? 58 : 0; }
   growColumns(): void {
     this.grown = true;
   }

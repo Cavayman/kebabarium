@@ -1,5 +1,27 @@
 <div class="kb-map">
   <div #mapEl class="kb-map-canvas"></div>
+  <div class="kb-markers">
+    @for (m of markers(); track m.place.id) {
+      @let grouped = m.ids.length > 1 && selected() !== m.place.id;
+      @let score = m.place.score?.toFixed(1) ?? '—';
+      @let title = grouped ? clusterLabel()(m.ids.length) : m.place.name + ' · ' + score;
+      <button type="button" class="kb-pin" [class.cluster]="grouped" [class.active]="selected() === m.place.id"
+        [class.muted]="dimmed().has(m.place.id)" [class.dead]="!grouped && m.place.status === 'dead'"
+        [class.best]="!grouped && (m.place.rank ?? 4) <= 3"
+        [attr.aria-label]="title" [attr.title]="title"
+        [style.transform]="'translate(' + m.x + 'px,' + m.y + 'px) translate(-50%, -100%)'"
+        (click)="selected() === m.place.id ? choose(m.place.id) : activateMarker(m)">
+        <span class="face">
+          @if (grouped) {
+            <i aria-hidden="true"></i>{{ m.ids.length }}
+          } @else {
+            <b aria-hidden="true">{{ m.place.status === 'dead' ? '×' : '★' }}</b>{{ score }}
+            @if (m.named) { <span>{{ m.place.name }}</span> }
+          }
+        </span>
+      </button>
+    }
+  </div>
   <div #overlay class="kb-map-overlay" aria-hidden="true">
     @for (l of labels(); track l.id) {
       <div class="tag" [class.dead]="l.dead" [style.transform]="'translate(' + l.x + 'px,' + l.y + 'px) translate(-50%, -130%)'">

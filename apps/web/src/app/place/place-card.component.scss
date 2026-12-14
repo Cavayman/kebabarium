@@ -3,7 +3,12 @@
 }
 .card {
   position: relative;
-  width: 300px;
+  width: 344px;
+  &:not(.full) {
+    max-height: min(460px, calc(100dvh - 90px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   max-width: calc(100vw - 24px);
   padding: 14px;
   border-radius: var(--radius);
@@ -15,6 +20,8 @@
   }
 }
 .close {
+  width: 34px;
+  height: 34px;
   position: absolute;
   right: 10px;
   top: 10px;
@@ -23,15 +30,20 @@
   display: flex;
   gap: 10px;
   align-items: center;
-  padding-right: 28px;
+  padding-right: 36px;
 }
 .hd {
   min-width: 0;
 }
 h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.address {
+  font-size: 13px;
+  margin: 3px 0;
   overflow-wrap: anywhere;
 }
 .sub {
@@ -59,7 +71,9 @@ h3 {
     color: var(--dim);
   }
   &.main {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 130, 20, 0.12);
+    color: var(--acc2);
+    border: 1px solid #ff952433;
   }
 }
 .revs {
@@ -146,8 +160,19 @@ div.status {
   flex-wrap: wrap;
   .chip {
     flex: 1;
+    min-height: 40px;
   }
   .more {
     flex-basis: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .card:not(.full) {
+    max-height: min(68dvh, 540px);
+    padding: 16px;
+    border-radius: 24px;
+    .revs { max-height: 18dvh; }
+    .close { width: 40px; height: 40px; }
+    .chip { min-height: 44px; }
   }
 }

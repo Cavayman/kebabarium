@@ -23,7 +23,7 @@ import { IconComponent } from '../ui/icon.component';
           }
         </div>
       }
-      <button type="button" class="fab" (click)="review.emit()"><kb-icon name="pen" [size]="17" />{{ t('fab.review') }}</button>
+      <button type="button" class="fab" (click)="review.emit()" [attr.aria-label]="t('fab.review')"><kb-icon name="pen" [size]="17" /><span>{{ t('fab.review') }}</span></button>
     </ng-container>
   `,
   styles: `
@@ -36,7 +36,25 @@ import { IconComponent } from '../ui/icon.component';
     .fab:hover { background: var(--acc-hover); transform: translateY(-1px); }
     .fab:active { transform: scale(.97); }
     .fab:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-    @media (max-width: 560px) { :host { bottom: 12px; } .fab { height: 46px; } }
+    @media (max-width: 560px) {
+      :host { bottom: var(--map-clearance, 38px); }
+      :host(:has(.pills)) {
+        flex-direction: row;
+        padding: 5px;
+        border-radius: 32px;
+        gap: 4px;
+        background: var(--glass-strong);
+        border: 1px solid var(--edge);
+        box-shadow: 0 6px 24px #0006;
+      }
+      .pills { display: contents; }
+      .pills .chip { width: clamp(98px, 31vw, 130px); height: 46px; padding: 0 4px; border: none; background: transparent; font-size: 12px; }
+      .pills .chip:last-child { order: 2; }
+      .dot { display: none; }
+      .fab { height: 46px; }
+      .pills + .fab { width: 46px; justify-content: center; padding: 0; color: #231000; }
+      .pills + .fab span { display: none; }
+    }
   `,
 })
 export class DockComponent {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { ratingColor, type PlaceDetail } from '@kebabarium/shared';
+import type { PlaceDetail } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
 import { IconComponent } from '../ui/icon.component';
 import { asTimeLang, reviewTime } from '../ui/time';
@@ -43,10 +43,6 @@ export class PlaceCardComponent {
       });
       onCleanup(() => sub.unsubscribe());
     });
-  }
-
-  color(v: number | null): string {
-    return ratingColor(v);
   }
 
   stars(n: number | null): string {

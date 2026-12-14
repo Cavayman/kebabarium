@@ -1,16 +1,19 @@
-<div class="app" *transloco="let t">
+<div class="app" [class.maplibre]="cfg.config()?.mapProvider === 'maplibre'" *transloco="let t">
   @if (!boot.shown()) {
     <kb-boot [stats]="stats()" [ready]="mapReady() || !webgl" [city]="city()" (done)="onBootDone()" />
   }
   @if (webgl && currentCity(); as c) {
     <kb-map
       [city]="c"
+      [columns]="view.view() === '3d'"
+      [selected]="selectedId()"
       [places]="places()"
       [dimmed]="dimmed()"
       [providerKind]="cfg.config()?.mapProvider ?? 'google'"
       [config]="cfg.config()"
       [movedLabel]="movedLabel()"
       (ready)="onMapReady()"
+      [clusterLabel]="clusterLabel()"
       [groupLabel]="groupLabel()"
       (placeClick)="onPlaceClick($event)"
       (mapClick)="onMapClick($event)"
@@ -50,12 +53,14 @@
     @if (nearby.phase() === 'pick') {
       <div class="pick-hint chip glass">{{ t('near.pickHint') }}</div>
     }
-    <kb-legend />
+    @if (view.view() === '3d') { <kb-legend /> }
   }
   @if (layout.isOpen('chat')) {
     <kb-chat-panel [city]="city()" />
   }
-  <kb-dock [only]="dash() ? [] : null" (review)="openReview()" />
+  @if (!layout.mobile() || !selectedId()) {
+    <kb-dock [only]="dash() ? [] : null" (review)="openReview()" />
+  }
 
   @if (selectedId(); as id) {
     <kb-place-card

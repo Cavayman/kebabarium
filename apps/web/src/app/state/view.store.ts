@@ -1,9 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 
-export type View = 'map' | 'dash';
+export type View = 'map' | '3d' | 'dash';
 const KEY = 'kb.view';
 
-/** Main view: the 3D map (default) or the dashboard for people who'd rather read than fly. Remembered per browser. */
+/** Remember the preferred view, defaulting to the marker map. */
 @Injectable({ providedIn: 'root' })
 export class ViewStore {
   readonly view = signal<View>(read());
@@ -20,7 +20,8 @@ export class ViewStore {
 
 function read(): View {
   try {
-    return localStorage.getItem(KEY) === 'dash' ? 'dash' : 'map';
+    const saved = localStorage.getItem(KEY);
+    return saved === 'dash' || saved === '3d' ? saved : 'map';
   } catch {
     return 'map';
   }

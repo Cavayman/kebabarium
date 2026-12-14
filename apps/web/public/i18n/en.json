@@ -35,7 +35,8 @@
     "login": "Log in",
     "city": "City",
     "spots": "{{n}} spots",
-    "viewMap": "3D map",
+    "viewMap": "Map",
+    "view3d": "3D map",
     "viewDash": "Dashboard"
   },
   "fab": {
@@ -308,6 +309,7 @@
   },
   "map": {
     "moved": "moved → {{name}}",
+    "cluster": "Show nearby places ({{n}})",
     "group": "{{n}} places here — pick one:"
   },
   "chat": {

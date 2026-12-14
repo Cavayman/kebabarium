@@ -59,6 +59,10 @@ export class HomePage {
     this.lang();
     return (name: string) => this.transloco.translate('map.moved', { name });
   });
+  readonly clusterLabel = computed(() => {
+    this.lang();
+    return (n: number) => this.transloco.translate('map.cluster', { n });
+  });
   readonly groupLabel = computed(() => {
     this.lang();
     return (n: number) => this.transloco.translate('map.group', { n });
@@ -81,6 +85,11 @@ export class HomePage {
   );
 
   constructor() {
+    effect(() => {
+      this.view.view();
+      this.city();
+      this.selectedId.set(null);
+    });
     void this.cfg.load().then(() => {
       if (!this.currentCity() && this.cfg.cities().length) void this.router.navigate(['/not-found'], { skipLocationChange: true });
     });
@@ -121,6 +130,9 @@ export class HomePage {
   }
 
   onPlaceClick(id: number): void {
+    const place = this.places().find(p => p.id === id);
+    if (place && this.nearby.mapClicked(place)) return;
+    this.layout.closeSheets();
     this.selectedId.set(id);
     this.anchorCard();
   }
@@ -140,9 +152,10 @@ export class HomePage {
     const xy = p && m ? m.projectPlace(p) : null;
     if (!p || !m || !xy) return this.cardPos.set(null);
     const top = xy.y - m.columnTopPx(p);
-    const w = 300;
-    const x = Math.min(Math.max(12, xy.x + 18), innerWidth - w - 12);
-    const y = Math.min(Math.max(70, top - 60), innerHeight - 440);
+    const w = 344;
+    const side = xy.x + 100 + w + 12 <= innerWidth ? xy.x + 100 : xy.x - w - 100;
+    const x = Math.max(12, Math.min(side, innerWidth - w - 12));
+    const y = Math.max(70, Math.min(top - 85, innerHeight - 476));
     this.cardPos.set({ x, y });
   }
 
@@ -170,7 +183,7 @@ export class HomePage {
   focusPlace(id: number): void {
     const p = this.places().find((x) => x.id === id);
     if (!p) return;
-    this.selectedId.set(id);
+    this.onPlaceClick(id);
     void this.map()?.flyTo(p, 15, 55).then(() => this.anchorCard());
   }
 

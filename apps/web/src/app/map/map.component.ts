@@ -18,6 +18,7 @@ import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { Radar } from './radar';
+import { layoutMarkers, type Marker } from './markers';
 import { SPACING_M, spreadPlaces, type PlaceGroup, type Spread } from './spread';
 
 /** Below this on-screen gap between neighbouring columns of a group, a click asks which place was meant. */
@@ -48,6 +49,9 @@ interface Label {
 })
 export class MapComponent {
   readonly city = input.required<City>();
+  readonly columns = input(false);
+  readonly selected = input<number | null>(null);
+  readonly markers = signal<Marker[]>([]);
   readonly places = input<PlaceSummary[]>([]);
   readonly dimmed = input<Set<number>>(new Set());
   readonly providerKind = input<RuntimeConfig['mapProvider']>('google');
@@ -56,6 +60,7 @@ export class MapComponent {
   readonly movedLabel = input<(name: string) => string>((n) => `→ ${n}`);
   /** Heading of the list shown when a click lands on several places at one spot. */
   readonly groupLabel = input<(n: number) => string>((n) => `${n}`);
+  readonly clusterLabel = input<(n: number) => string>((n) => `${n}`);
 
   readonly placeClick = output<number>();
   readonly mapClick = output<LngLat>();
@@ -78,6 +83,7 @@ export class MapComponent {
   private readonly providerReady = signal(false);
   private cityId: number | null = null;
   private frame = 0;
+  private bootDone = false;
   private offMove?: () => void;
   radar: Radar | null = null;
 
@@ -88,6 +94,7 @@ export class MapComponent {
     effect(() => {
       const places = this.places();
       const dimmedIds = this.dimmed();
+      this.columns();
       if (!this.providerReady()) return;
       untracked(() => {
         this.applyPlaces(places, dimmedIds);
@@ -95,10 +102,22 @@ export class MapComponent {
       });
     });
     effect(() => {
+      const columns = this.columns();
+      if (!this.providerReady()) return;
+      this.picker.set(null);
+      this.provider!.setPerspective(columns);
+      if (columns && this.bootDone) this.provider!.growColumns();
+      this.scheduleLabels();
+    });
+    effect(() => {
+      this.selected();
+      if (this.providerReady()) untracked(() => this.refreshLabels());
+    });
+    effect(() => {
       const c = this.city();
       if (!this.providerReady() || c.id === this.cityId) return;
       this.cityId = c.id;
-      void untracked(() => this.provider!.flyTo(c.center, c.zoom, 58));
+      void untracked(() => this.flyTo(c.center, c.zoom, 58));
     });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && this.picker.set(null);
     document.addEventListener('keydown', onKey);
@@ -135,6 +154,12 @@ export class MapComponent {
   }
 
   private applyPlaces(places: PlaceSummary[], dimmedIds: Set<number>): void {
+    if (!this.columns()) {
+      this.shownById.clear();
+      this.provider!.setPlaces([]);
+      this.picker.set(null);
+      return;
+    }
     this.spread = spreadPlaces(places);
     this.shownById = new Map(this.spread.shown.map((p) => [p.id, p]));
     this.provider!.setPlaces(this.spread.shown, { dimmedIds, plates: this.spread.groups.map((g) => ({ center: g.center, radiusM: g.plateM })) });
@@ -157,6 +182,21 @@ export class MapComponent {
     this.placeClick.emit(id);
   }
 
+  activateMarker(m: Marker): void {
+    this.picker.set(null);
+    if (m.ids.length === 1) return this.choose(m.place.id);
+    const zoom = this.mapZoom();
+    if (zoom < 16) {
+      void this.flyTo(m.place, Math.min(zoom + 2, 16));
+    } else {
+      this.openPicker({ ids: m.ids, center: m.place, ringM: 0, plateM: 0 });
+    }
+  }
+
+  private mapZoom(): number {
+    return this.provider!.zoom() - (this.providerKind() === 'google' ? 1 : 0);
+  }
+
   private openPicker(group: PlaceGroup): void {
     const byId = new Map(this.places().map((p) => [p.id, p]));
     const items = group.ids.map((id) => byId.get(id)).filter((p): p is PlaceSummary => !!p);
@@ -172,7 +212,13 @@ export class MapComponent {
       const d = this.shownById.get(id);
       if (d) y = Math.min(y, p.project(d).y - p.columnHeightPx(d));
     }
-    return { x, y };
+    // Keep all choices reachable even at the top or sides of the screen.
+    const { clientWidth: w, clientHeight: h } = this.mapEl().nativeElement;
+    const edge = Math.min(152, w / 2);
+    return {
+      x: Math.min(w - edge, Math.max(edge, x)),
+      y: Math.min(h - 74, Math.max(88 + Math.min(h * .46, 44 * group.ids.length + 46), y - 28)),
+    };
   }
 
   choose(id: number): void {
@@ -196,11 +242,13 @@ export class MapComponent {
 
   /** Grows the columns (called when the boot screen fades out). */
   grow(): void {
-    this.provider?.growColumns();
+    this.bootDone = true;
+    if (this.columns()) this.provider?.growColumns();
+    else this.scheduleLabels();
   }
 
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
-    return this.provider ? this.provider.flyTo(c, zoom, pitch) : Promise.resolve();
+    return this.provider ? this.provider.flyTo(c, zoom, this.columns() ? pitch : 0) : Promise.resolve();
   }
 
   /** Plays the review-drop animation over a place's column. */
@@ -234,6 +282,14 @@ export class MapComponent {
     const p = this.provider;
     if (!p) return;
     const all = this.places();
+    if (!this.columns()) {
+      this.labels.set([]);
+      const el = this.mapEl().nativeElement;
+      this.markers.set(layoutMarkers(all, spot => p.project(spot), el.clientWidth, el.clientHeight,
+        this.mapZoom() >= 15, this.selected(), this.dimmed()));
+      return;
+    }
+    this.markers.set([]);
     const top = all
       .filter((x) => x.status !== 'dead' && x.score != null)
       .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.score! - a.score!)

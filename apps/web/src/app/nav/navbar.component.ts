@@ -30,8 +30,9 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
           </ul>
         }
       </div>
-      <div class="views" role="group" [attr.aria-label]="t('nav.viewMap') + ' / ' + t('nav.viewDash')">
-        <button type="button" data-view="map" [class.on]="view.view() === 'map'" [attr.aria-pressed]="view.view() === 'map'" [attr.title]="t('nav.viewMap')" [attr.aria-label]="t('nav.viewMap')" (click)="view.set('map')"><kb-icon name="cube" [size]="15" /></button>
+      <div class="views" role="group" [attr.aria-label]="t('nav.viewMap') + ' / ' + t('nav.view3d') + ' / ' + t('nav.viewDash')">
+        <button type="button" data-view="map" [class.on]="view.view() === 'map'" [attr.aria-pressed]="view.view() === 'map'" [attr.title]="t('nav.viewMap')" [attr.aria-label]="t('nav.viewMap')" (click)="view.set('map')"><kb-icon name="pin" [size]="15" /></button>
+        <button type="button" data-view="3d" [class.on]="view.view() === '3d'" [attr.aria-pressed]="view.view() === '3d'" [attr.title]="t('nav.view3d')" [attr.aria-label]="t('nav.view3d')" (click)="view.set('3d')"><kb-icon name="cube" [size]="15" /></button>
         <button type="button" data-view="dash" [class.on]="view.view() === 'dash'" [attr.aria-pressed]="view.view() === 'dash'" [attr.title]="t('nav.viewDash')" [attr.aria-label]="t('nav.viewDash')" (click)="view.set('dash')"><kb-icon name="chart" [size]="15" /></button>
       </div>
       <button class="chip" type="button" [attr.aria-label]="t('nav.near')" (click)="near.emit()"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
@@ -58,7 +59,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     .views button:focus-visible { outline: 2px solid var(--acc2); outline-offset: 1px; }
     .chip.chat.on { background: var(--acc); color: #1a0a00; }
     /* phones: the bar must fit 375px — icon-only buttons, tighter gaps */
-    @media (max-width: 560px) {
+    @media (max-width: 640px) {
       .pill { gap: 4px; padding: 5px; }
       .word, .lbl { display: none; }
       .logo { padding: 0 4px; }
@@ -66,8 +67,10 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
       .views button { width: 28px; height: 28px; }
     }
     /* the narrowest phones (320px): drop the logo mark and the city chevron, keep every button */
-    @media (max-width: 360px) {
+    @media (max-width: 395px) {
       .logo, .car { display: none; }
+      .chip { padding: 0 6px; }
+      .city span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; }
     }
   `,
 })

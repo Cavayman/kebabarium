@@ -1,6 +1,6 @@
 # Кебабаріум
 
-Fan site for rating shawarma/kebab spots: a dark 3D map of Lviv where the best spots stand tallest and greenest, a live review feed, leaderboards and anonymous-but-protected reviews.
+Fan site for rating shawarma/kebab spots. The default map groups nearby places into clusters and shows ratings on individual markers. Switch to the 3D view for rating columns or open the dashboard for city statistics. The browser remembers your choice.
 
 - `apps/worker` — Cloudflare Worker (Hono API, D1, hourly cron sync with Google Places + Threads), also serves the web app.
 - `apps/web` — Angular app.

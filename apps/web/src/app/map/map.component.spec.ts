@@ -19,6 +19,7 @@ describe('MapComponent', () => {
     fake = new FakeMapProvider();
     TestBed.configureTestingModule({ providers: [{ provide: MAP_PROVIDER_FACTORY, useValue: async () => fake }] });
     fixture = TestBed.createComponent(MapComponent);
+    fixture.componentRef.setInput('columns', true);
     fixture.componentRef.setInput('city', city);
     fixture.componentRef.setInput('places', [place(1, 4.8), place(2, 3.1), place(3, null)]);
     fixture.componentRef.setInput('providerKind', 'maplibre');
@@ -129,6 +130,38 @@ describe('MapComponent', () => {
       const drawn = fake.places.find((p) => p.id === 10)!;
       expect(fixture.componentInstance.projectPlace(real)).toEqual(fake.project(drawn));
     });
+  });
+
+  it('switches to clickable markers at true coordinates and back to columns', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, { clientWidth: { value: 800 }, clientHeight: { value: 2000 } });
+    fixture.componentRef.setInput('columns', false);
+    fixture.detectChanges();
+    expect(fake.places).toEqual([]);
+    expect(fake.pitch()).toBe(0);
+    const pick = vi.fn();
+    fixture.componentInstance.placeClick.subscribe(pick);
+    fixture.nativeElement.querySelector('.kb-pin').click();
+    expect(pick).toHaveBeenCalledWith(1);
+    fixture.componentRef.setInput('columns', true);
+    fixture.detectChanges();
+    expect(fake.places.length).toBe(3);
+    expect(fixture.nativeElement.querySelector('.kb-pin')).toBeNull();
+  });
+
+  it('zooms into a cluster then lists coincident places at street level', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, { clientWidth: { value: 400 }, clientHeight: { value: 2000 } });
+    fixture.componentRef.setInput('columns', false);
+    fixture.componentRef.setInput('places', [place(1, 4), place(2, null, { lat: 49.84 })]);
+    fixture.detectChanges();
+    const cluster = fixture.nativeElement.querySelector('.kb-pin.cluster');
+    cluster.click();
+    expect(fake.flights[0]?.zoom).toBeCloseTo(14.4);
+    fake.z = 16;
+    cluster.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.kb-pick button').length).toBe(2);
   });
 
   it('starts columns only when asked to grow', () => {

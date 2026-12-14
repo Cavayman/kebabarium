@@ -22,8 +22,8 @@ export class MapLibreMapProvider implements MapProvider {
       container: el,
       center: [city.center.lng, city.center.lat],
       zoom: city.zoom,
-      pitch: 58,
-      bearing: -18,
+      pitch: 0,
+      bearing: 0,
       attributionControl: { compact: true },
       style: {
         version: 8,
@@ -132,6 +132,10 @@ export class MapLibreMapProvider implements MapProvider {
     this.dimmed = opts.dimmedIds ?? new Set();
     this.plates = opts.plates ?? [];
     this.push();
+  }
+
+  setPerspective(columns: boolean): void {
+    this.map.jumpTo({ pitch: columns ? 58 : 0, bearing: columns ? -18 : 0 });
   }
 
   growColumns(): void {

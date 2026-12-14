@@ -20,7 +20,7 @@
   left: 8px !important;
   right: 8px !important;
   top: auto !important;
-  bottom: 70px !important;
+  bottom: calc(54px + var(--map-clearance, 38px)) !important;
   width: auto !important;
   max-width: none;
   max-height: 62vh;
