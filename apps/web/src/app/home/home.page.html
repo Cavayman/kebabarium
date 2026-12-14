@@ -1,8 +1,8 @@
 <div class="app" [class.maplibre]="cfg.config()?.mapProvider === 'maplibre'" *transloco="let t">
   @if (!boot.shown()) {
-    <kb-boot [stats]="stats()" [ready]="mapReady() || !webgl" [city]="city()" (done)="onBootDone()" />
+    <kb-boot [stats]="stats()" [ready]="mapReady() || !canShowMap()" [city]="city()" (done)="onBootDone()" />
   }
-  @if (webgl && currentCity(); as c) {
+  @if (canShowMap() && currentCity(); as c) {
     <kb-map
       [championTitle]="t('lb.champion')"
       [city]="c"
@@ -14,13 +14,14 @@
       [config]="cfg.config()"
       [movedLabel]="movedLabel()"
       (ready)="onMapReady()"
+      (unavailable)="mapFailed.set(true)"
       [clusterLabel]="clusterLabel()"
       [groupLabel]="groupLabel()"
       (placeClick)="onPlaceClick($event)"
       (mapClick)="onMapClick($event)"
       (moved)="anchorCard()"
     />
-  } @else if (!webgl) {
+  } @else if (!canShowMap()) {
     <section class="fallback glass">
       <p>{{ t('fallback.noWebgl') }}</p>
       <ol>

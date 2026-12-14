@@ -5,6 +5,7 @@ import { MAP_PROVIDER_FACTORY } from './map-provider';
 import { FakeMapProvider } from './testing';
 import { wrapBase, wrapScale, wrapWidth } from './wrap-layer';
 import { wrapMesh } from './wrap-mesh';
+import { atlasHeight, atlasInstances, atlasLeader, atlasWidth, useOverview } from './wrap-overview';
 import { layoutMarkers, markerOrder } from './markers';
 
 const city: City = { id: 1, slug: 'lviv', name: 'Львів', nameEn: 'Lviv', center: { lat: 49.832, lng: 24.022 }, zoom: 12.4, bbox: [23.9, 49.76, 24.13, 49.9], spots: 2 };
@@ -15,6 +16,28 @@ const place = (id: number, score: number | null, extra: Partial<PlaceSummary> = 
 });
 
 describe('3D wraps and compact markers', () => {
+  it('keeps the cached models inside the texture and preserves all rating states', () => {
+    const instances = atlasInstances();
+    expect(instances.length).toBe(20*8);
+    const scores = new Set<number>();
+    for (let i = 0; i < instances.length; i += 8) {
+      expect(instances[i]).toBeGreaterThan(0);
+      expect(instances[i]).toBeLessThan(atlasWidth);
+      expect(instances[i+1]).toBeGreaterThan(0);
+      expect(instances[i+1]).toBeLessThan(atlasHeight);
+      scores.add(instances[i+4]!);
+    }
+    expect([...scores]).toEqual([4.5, 2, -1, -2]);
+    expect(instances[atlasLeader*8+4]).toBe(4.5);
+  });
+
+  it('uses cheaper drawing during movement and restores detail up close', () => {
+    expect(useOverview(300,false,false)).toBe(true);
+    expect(useOverview(30,false,true)).toBe(true);
+    expect(useOverview(15,true,true)).toBe(true);
+    expect(useOverview(15,false,true)).toBe(false);
+    expect(useOverview(4,true,true)).toBe(false);
+  });
   it('builds complete triangles with finite positions, colors and material IDs', () => {
     const mesh = wrapMesh();
     expect(mesh.length).toBeGreaterThan(0);
@@ -83,6 +106,20 @@ describe('MapComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect([...fake.dimmed]).toEqual([2]);
+  });
+
+  it('keeps places clickable when the WebGL canvas loses its context', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, { clientWidth: { value: 800 }, clientHeight: { value: 2000 } });
+    const event = new Event('webglcontextlost', {cancelable:true});
+    fixture.nativeElement.querySelector('.kb-wraps').dispatchEvent(event);
+    fixture.detectChanges();
+    expect(event.defaultPrevented).toBe(true);
+    expect(fake.places).toEqual([]);
+    const picked = vi.fn();
+    fixture.componentInstance.placeClick.subscribe(picked);
+    fixture.nativeElement.querySelector('.kb-pin').click();
+    expect(picked).toHaveBeenCalledWith(1);
   });
 
   it('emits placeClick and mapClick', () => {

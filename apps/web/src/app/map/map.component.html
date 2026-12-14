@@ -1,6 +1,6 @@
 <div class="kb-map">
   <div #mapEl class="kb-map-canvas"></div>
-  <canvas #wrapCanvas class="kb-wraps" aria-hidden="true"></canvas>
+  <canvas #wrapCanvas class="kb-wraps" aria-hidden="true" (webglcontextlost)="onContextLost($event)" (webglcontextrestored)="initWraps()"></canvas>
   <div class="kb-markers">
     @for (m of markers(); track m.place.id) {
       @let grouped = m.ids.length > 1 && selected() !== m.place.id;

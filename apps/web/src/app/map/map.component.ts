@@ -52,6 +52,8 @@ interface Label {
 export class MapComponent {
   readonly city = input.required<City>();
   readonly columns = input(false);
+  private readonly pinsOnly = signal(false);
+  private readonly useColumns = computed(() => this.columns() && !this.pinsOnly());
   readonly selected = input<number | null>(null);
   readonly markers = signal<Marker[]>([]);
   private readonly ordered = computed(() => markerOrder(this.places(),this.selected(),this.dimmed()));
@@ -74,7 +76,7 @@ export class MapComponent {
   readonly labels = signal<Label[]>([]);
   readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
   readonly championTitle = input('№1');
-  readonly failed = signal(false);
+  readonly unavailable = output<void>();
   readonly picker = signal<Picker | null>(null);
   /** Places with grouped ones moved apart; recomputed when the places change. */
   private spread: Spread = { shown: [], groups: [], groupOf: new Map() };
@@ -106,7 +108,7 @@ export class MapComponent {
     effect(() => {
       const places = this.places();
       const dimmedIds = this.dimmed();
-      this.columns();
+      this.useColumns();
       if (!this.providerReady()) return;
       untracked(() => {
         this.applyPlaces(places, dimmedIds);
@@ -114,7 +116,7 @@ export class MapComponent {
       });
     });
     effect(() => {
-      const columns = this.columns();
+      const columns = this.useColumns();
       if (!this.providerReady()) return;
       this.picker.set(null);
       this.provider!.setPerspective(columns);
@@ -125,7 +127,7 @@ export class MapComponent {
       const id = this.selected();
       if (this.providerReady()) untracked(() => {
         this.refreshLabels();
-        if (id != null && this.columns()) this.wraps?.react(id);
+        if (id != null && this.useColumns()) this.wraps?.react(id);
       });
     });
     effect(() => {
@@ -149,24 +151,37 @@ export class MapComponent {
     });
   }
 
+  onContextLost(event: Event): void {
+    event.preventDefault();
+    this.wraps?.destroy();
+    this.wraps = undefined;
+    this.pinsOnly.set(true);
+  }
+
+  initWraps(): void {
+    if (typeof WebGL2RenderingContext !== 'undefined') {
+      try {
+        const gl = this.wrapCanvas().nativeElement.getContext('webgl2', {
+          antialias: !matchMedia('(pointer: coarse)').matches, alpha: true,
+        });
+        if (gl) this.wraps = new WrapLayer(this.wrapCanvas().nativeElement,gl);
+      } catch (error) {
+        console.warn('Falling back to map markers', error);
+      }
+    }
+    this.pinsOnly.set(!this.wraps && this.providerKind() === 'google');
+  }
+
   private async init(): Promise<void> {
     try {
       const p = await this.factory(this.providerKind(), this.config());
       await p.init(this.mapEl().nativeElement, this.city());
       this.provider = p;
-      if (typeof WebGL2RenderingContext !== 'undefined') {
-        const canvas = this.wrapCanvas().nativeElement;
-        try {
-          const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
-          if (gl) this.wraps = new WrapLayer(canvas,gl);
-        } catch (error) {
-          console.warn('Using native 3D columns', error);
-        }
-      }
+      this.initWraps();
       this.cityId = this.city().id;
       p.onPlaceClick((id) => this.columnClicked(id));
       p.onMapClick((c) => {
-        if (this.columns() && this.wraps) {
+        if (this.useColumns() && this.wraps) {
           const {x,y} = p.project(c);
           const id = this.wraps.pick(x,y);
           if (id != null) return this.columnClicked(id);
@@ -190,12 +205,12 @@ export class MapComponent {
       this.ready.emit();
     } catch (e) {
       console.error('map init failed', e);
-      this.failed.set(true);
+      this.unavailable.emit();
     }
   }
 
   private applyPlaces(places: PlaceSummary[], dimmedIds: Set<number>): void {
-    if (!this.columns()) {
+    if (!this.useColumns()) {
       this.wraps?.clear();
       this.shownById.clear();
       this.provider!.setPlaces([]);
@@ -285,17 +300,17 @@ export class MapComponent {
   /** Grows the columns (called when the boot screen fades out). */
   grow(): void {
     this.bootDone = true;
-    if (this.columns() && this.wraps) this.wraps.grow();
-    else if (this.columns()) this.provider?.growColumns();
+    if (this.useColumns() && this.wraps) this.wraps.grow();
+    else if (this.useColumns()) this.provider?.growColumns();
     else this.scheduleLabels();
   }
 
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
-    return this.provider ? this.provider.flyTo(c, zoom, this.columns() ? pitch : 0) : Promise.resolve();
+    return this.provider ? this.provider.flyTo(c, zoom, this.useColumns() ? pitch : 0) : Promise.resolve();
   }
 
   celebrateNearby(id: number): void {
-    if (this.columns()) this.wraps?.react(id);
+    if (this.useColumns()) this.wraps?.react(id);
   }
 
   /** Plays the review-drop animation over a place's column. */
@@ -304,7 +319,7 @@ export class MapComponent {
     const p = this.places().find((x) => x.id === placeId);
     if (!p || !this.provider) return;
     const d = this.drawn(p);
-    if (this.columns()) this.wraps?.react(placeId);
+    if (this.useColumns()) this.wraps?.react(placeId);
     dropEmoji(this.provider, this.overlayEl().nativeElement, { lat: d.lat, lng: d.lng, heightPx: () => this.columnTopPx(d) }, stars, caption);
   }
 
@@ -313,7 +328,7 @@ export class MapComponent {
   }
 
   columnTopPx(p: PlaceSummary): number {
-    if (!this.columns()) return 32;
+    if (!this.useColumns()) return 32;
     if (this.wraps) return this.wraps.height(p.id);
     return this.provider?.columnHeightPx(this.drawn(p)) ?? 0;
   }
@@ -322,7 +337,7 @@ export class MapComponent {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.refreshLabels();
+      this.refreshLabels(true);
       const open = this.picker();
       if (open && this.provider) this.picker.set({ ...open, ...this.pickerAnchor(open.group) });
       this.moved.emit();
@@ -330,11 +345,11 @@ export class MapComponent {
   }
 
   /** Pills over the top three spots of the city ranking (same order as the top list) and over dead spots that moved. */
-  refreshLabels(): void {
+  refreshLabels(moving = false): void {
     const p = this.provider;
     if (!p) return;
     const all = this.places();
-    if (!this.columns()) {
+    if (!this.useColumns()) {
       if (this.labels().length) this.labels.set([]);
       this.crown.set(null);
       const el = this.mapEl().nativeElement;
@@ -343,7 +358,7 @@ export class MapComponent {
       return;
     }
     if (this.markers().length) this.markers.set([]);
-    this.wraps?.update(p,this.spread.shown,this.mapZoom(),this.dimmed(),this.selected());
+    this.wraps?.update(p,this.spread.shown,this.mapZoom(),this.dimmed(),this.selected(),moving);
     const top = this.top();
     const moved = this.movedPlaces();
     const label = (x: PlaceSummary, dead: boolean): Label => {

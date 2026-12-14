@@ -1,6 +1,7 @@
 import type { PlaceSummary } from '@kebabarium/shared';
 import type { MapProvider } from './map-provider';
 import { wrapMesh } from './wrap-mesh';
+import { atlasHeight, atlasInstances, atlasLeader, atlasPitch, atlasWidth, overviewFragment, overviewVertex, useOverview } from './wrap-overview';
 
 const vertex = `#version 300 es
 layout(location=0) in vec3 pos;
@@ -502,6 +503,24 @@ interface Hit {
   h: number;
 }
 
+function linkProgram(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+  const program = gl.createProgram()!;
+  for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const error = gl.getProgramInfoLog(program);
+    gl.deleteProgram(program);
+    throw Error(error ?? 'Shader link failed');
+  }
+  return program;
+}
+
 /** One static mesh and one streamed buffer for every visible place.
  * Independent of the tile engine. Only camera changes reproject the pins. */
 export class WrapLayer {
@@ -528,25 +547,22 @@ export class WrapLayer {
   private readonly reactionAge: WebGLUniformLocation | null;
   private readonly size: WebGLUniformLocation | null;
   private readonly pitch: WebGLUniformLocation | null;
+  private readonly coarse = matchMedia('(pointer: coarse)').matches;
+  private readonly overview: WebGLProgram;
+  private readonly atlas: WebGLTexture;
+  private readonly uniforms: Record<string, WebGLUniformLocation | null>;
+  private leader = -1;
+  private movingUntil = 0;
+  private selected: number | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
     private gl: WebGL2RenderingContext,
   ) {
-    this.program = gl.createProgram()!;
-    for (const [type, source] of [
-      [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment],
-    ] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader) ?? 'shader');
-      gl.attachShader(this.program, shader);
-      gl.deleteShader(shader);
-    }
-    gl.linkProgram(this.program);
-    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(this.program) ?? 'link');
+    this.program = linkProgram(gl,vertex,fragment);
+    this.overview = linkProgram(gl,overviewVertex,overviewFragment);
+    this.uniforms = Object.fromEntries(['size','pitch','time','growth','appa','skip']
+      .map(name => [name, gl.getUniformLocation(this.overview,name)]));
     gl.useProgram(this.program);
     this.clock = gl.getUniformLocation(this.program, 'time');
     this.growth = gl.getUniformLocation(this.program, 'growth');
@@ -566,7 +582,12 @@ export class WrapLayer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.mesh);
     const mesh = wrapMesh();
     this.vertices = mesh.length / 7;
-    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    // Both programs need an active per-vertex attribute for WebGL instancing.
+    const geometry = new Float32Array(mesh.length + 6 * 7);
+    geometry.set(mesh);
+    [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].forEach((xy, i) =>
+      geometry.set(xy, mesh.length + i * 7));
+    gl.bufferData(gl.ARRAY_BUFFER, geometry, gl.STATIC_DRAW);
     attr(0, 3, 7, 0);
     attr(1, 3, 7, 3);
     attr(2, 1, 7, 6);
@@ -574,20 +595,47 @@ export class WrapLayer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
     attr(3, 4, 8, 0, 1);
     attr(4, 4, 8, 4, 1);
+    // Bake all variants before the canvas is presented, then reuse the same
+    // instance buffer and camera projection for both drawing paths.
+    canvas.width = atlasWidth;
+    canvas.height = atlasHeight;
+    gl.viewport(0,0,atlasWidth,atlasHeight);
+    gl.uniform2f(this.size,atlasWidth,atlasHeight);
+    gl.uniform1f(this.pitch,atlasPitch);
+    gl.uniform1f(this.growth,1);
+    gl.uniform1i(this.appa,atlasLeader);
+    gl.uniform1i(this.reacting,-1);
+    const variants = atlasInstances();
+    gl.bufferData(gl.ARRAY_BUFFER,variants,gl.DYNAMIC_DRAW);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,this.vertices,variants.length/8);
+    this.atlas = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D,this.atlas);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGBA,0,0,atlasWidth,atlasHeight,0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   }
 
-  update(map: MapProvider, places: PlaceSummary[], zoom: number, dimmed: Set<number>, selected: number | null): void {
+  update(map: MapProvider, places: PlaceSummary[], zoom: number, dimmed: Set<number>, selected: number | null, moving = false): void {
     const { canvas, gl } = this;
+    if (moving) this.movingUntil = performance.now() + 150;
+    this.selected = selected;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio, 1.75);
+    const dpr = Math.min(devicePixelRatio, this.coarse ? 1.35 : 1.75, Math.sqrt(3_000_000 / (w*h)));
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
     const pitch = (Math.max(32, map.pitch()) * Math.PI) / 180;
+    gl.useProgram(this.overview);
+    gl.uniform2f(this.uniforms['size']!,w,h);
+    gl.uniform1f(this.uniforms['pitch']!,pitch);
+    gl.useProgram(this.program);
     gl.uniform2f(this.size, w, h);
     gl.uniform1f(this.pitch, pitch);
     const bearing = (map.bearing() * Math.PI) / 180;
@@ -622,8 +670,8 @@ export class WrapLayer {
       this.hits.push({ id: p.id, x, y, w: rating !== -2 && width >= 12 ? width * 1.36 : width, h: height });
       this.heights.set(p.id, height);
     }
-    gl.uniform1i(this.appa, leader);
-    gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW);
+    this.leader = leader;
+    gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0,this.hits.length*8), gl.DYNAMIC_DRAW);
     this.paint();
   }
 
@@ -672,20 +720,52 @@ export class WrapLayer {
     clearTimeout(this.timer);
     const now = performance.now();
     const t = this.reduced.matches ? 1 : Math.min(1, (now - this.reaction) / 850);
-    gl.uniform1i(this.reacting, t < 1 ? this.hits.findIndex((h) => h.id === this.activeId) : -1);
-    gl.uniform1f(this.bounce, Math.sin(t * 3 * Math.PI) * (1 - t));
-    gl.uniform1f(this.reactionAge, t);
     const k = this.reduced.matches ? 1 : Math.min(1, (now - this.start) / 540);
-    gl.uniform1f(this.clock, this.reduced.matches ? 0 : now / 1000);
-    gl.uniform1f(this.growth, 1 - (1 - k) ** 3);
+    const growth = 1 - (1 - k) ** 3;
+    const time = this.reduced.matches ? 0 : now / 1000;
+    const moving = now < this.movingUntil;
+    const overview = useOverview(this.hits.length,moving,this.coarse);
+    const active = t < 1 ? this.hits.findIndex(h => h.id === this.activeId) : -1;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vertices, this.hits.length);
-    if (k < 1 || t < 1) this.frame = requestAnimationFrame(this.paint);
-    else if ((this.flies || this.awake) && !this.reduced.matches && !document.hidden)
+    let hero = -1;
+    if (overview) {
+      hero = active >= 0 ? active : this.selected != null ? this.hits.findIndex(h => h.id === this.selected) : this.leader;
+      gl.useProgram(this.overview);
+      gl.uniform1i(this.uniforms['appa']!,this.leader);
+      gl.uniform1i(this.uniforms['skip']!,hero);
+      gl.uniform1f(this.uniforms['time']!,time);
+      gl.uniform1f(this.uniforms['growth']!,growth);
+      gl.drawArraysInstanced(gl.TRIANGLES,this.vertices,6,this.hits.length);
+      gl.useProgram(this.program);
+    }
+    if (!overview || hero >= 0) {
+      gl.uniform1i(this.appa,overview ? (hero === this.leader ? 0 : -1) : this.leader);
+      gl.uniform1i(this.reacting,overview && active >= 0 ? 0 : active);
+      gl.uniform1f(this.bounce,Math.sin(t*3*Math.PI)*(1-t));
+      gl.uniform1f(this.reactionAge,t);
+      gl.uniform1f(this.clock,time);
+      gl.uniform1f(this.growth,growth);
+      if (overview) this.instanceOffset(hero);
+      gl.drawArraysInstanced(gl.TRIANGLES,0,this.vertices,overview ? 1 : this.hits.length);
+      if (overview) this.instanceOffset(0);
+    }
+    if (document.hidden) return;
+    if (moving) {
+      // Camera events own the animation loop until the gesture settles.
+      this.timer = window.setTimeout(this.paint, Math.ceil(this.movingUntil-now)+1);
+    } else if (k < 1 || t < 1) this.frame = requestAnimationFrame(this.paint);
+    else if ((this.flies || this.awake) && !this.reduced.matches) {
       this.timer = window.setTimeout(() => {
         this.frame = requestAnimationFrame(this.paint);
-      }, this.flies ? 50 : 80);
+      }, overview || this.hits.length <= 12 ? 26 : 42);
+    }
   };
+
+  private instanceOffset(index: number): void {
+    const gl = this.gl;
+    gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,index*32);
+    gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,index*32+16);
+  }
 
   clear(): void {
     cancelAnimationFrame(this.frame);
@@ -702,5 +782,7 @@ export class WrapLayer {
     this.gl.deleteBuffer(this.mesh);
     this.gl.deleteBuffer(this.instances);
     this.gl.deleteProgram(this.program);
+    this.gl.deleteTexture(this.atlas);
+    this.gl.deleteProgram(this.overview);
   }
 }

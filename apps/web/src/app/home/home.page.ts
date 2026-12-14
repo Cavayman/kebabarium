@@ -75,7 +75,9 @@ export class HomePage {
   readonly dimmed = signal<Set<number>>(new Set());
   readonly selectedId = signal<number | null>(null);
   readonly slotsOpen = signal(false);
-  readonly webgl = webglAvailable();
+  readonly mapFailed = signal(false);
+  readonly canShowMap = computed(() => !this.mapFailed() &&
+    (this.cfg.config()?.mapProvider === 'google' || webglAvailable()));
   readonly mapReady = signal(false);
 
   readonly currentCity = computed(() => this.cfg.cities().find((c) => c.slug === this.city()) ?? null);
