@@ -38,13 +38,13 @@ export function wrapMesh(): Float32Array {
     }
   }
 
-  // Toasted flatbread, folded paper sleeve, checker trim and rolled rim.
+  // Toasted flatbread, printed paper kimono, obi and rolled rim.
   band(0, 0.29, 0.09, 0.34, 0xdf9948);
   band(0.09, 0.34, 1.84, 0.5, 0xffd28b, 1);
-  band(0.05, 0.35, 0.94, 0.447, 0xff751c, 2);
-  band(0.14, 0.367, 0.31, 0.388, 0xffedcd, 3);
-  band(0.94, 0.45, 1.06, 0.46, 0xfff1d2);
-  band(1.06, 0.46, 1.08, 0.43, 0xffb450);
+  band(0.05, 0.35, 0.95, 0.46, 0xffffff, 2);
+  band(0.24, 0.389, 0.45, 0.415, 0xffffff, 3);
+  band(0.95, 0.46, 1.01, 0.47, 0xfff1d2);
+  band(1.01, 0.47, 1.03, 0.43, 0xffb450);
   band(1.64, 0.5, 1.94, 0.523, 0xffdf99, 0, 0.16);
   band(1.94, 0.523, 1.96, 0.417, 0xffefc2, 0, 0.16);
   band(1.96, 0.417, 1.89, 0, 0x803a1c, 0, 0.16);

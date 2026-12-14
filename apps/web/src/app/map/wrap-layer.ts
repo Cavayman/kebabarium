@@ -15,11 +15,15 @@ uniform float bounce;
 out vec3 rgb;
 out vec3 local;
 out vec2 facing;
+flat out float palette;
+flat out float pixel;
 flat out vec4 expression; // face visibility, blink, wink, brightness
 flat out float material;
 flat out float rating;
 void main() {
   rating = style.x;
+  palette = mod(floor(style.w / 2.4 + .5), 4.);
+  pixel = 1. / anchor.z;
   material = part;
   local = pos;
   vec3 p = pos;
@@ -35,11 +39,12 @@ void main() {
       p.x += .25*p.z*p.z/4.;
     }
     if (part == 4. && rating >= 0. && rating < 4.) p.z = 1.92 + .55*(p.z-1.92);
-    if (part == 2. && rating >= 4.6) rgb = tint * vec3(1.15,1.52,1.15);
   }
   float c = cos(style.y), s = sin(style.y);
   p.xy = mat2(c,s,-s,c) * p.xy;
   facing = p.xy;
+  // Rounder head, tapered sleeve. Keep the rolled rim and toppings together.
+  if (part < 5. && rating != -2.) p.xy *= 1. + .14*smoothstep(.65,1.48,p.z);
   float pulse = gl_InstanceID == reacting ? bounce : 0.;
   float visible = rating == -2. ? 0. : smoothstep(11.,18.,anchor.z);
   float blink = 0., lean = 0., breath = 0.;
@@ -68,10 +73,45 @@ precision highp float;
 in vec3 rgb;
 in vec3 local;
 in vec2 facing;
+flat in float palette;
+flat in float pixel;
 flat in vec4 expression;
 flat in float material;
 flat in float rating;
 out vec4 color;
+
+float paint(float distanceToEdge) {
+  return 1. - smoothstep(-.58*pixel, .58*pixel, distanceToEdge);
+}
+
+// The paper folds into a V above the sash. A repeating four-point star
+// print fades out before the individual details become subpixel.
+vec3 paper(vec3 light) {
+  vec3 dye = palette < 1. ? vec3(1.,.43,.10) : palette < 2. ? vec3(.98,.29,.45)
+           : palette < 3. ? vec3(.15,.72,.67) : vec3(.61,.43,.95);
+  vec3 ivory = vec3(1.,.96,.82);
+  vec3 plum = vec3(.21,.095,.22);
+  float x = abs(facing.x);
+  float z = local.z;
+  if (material == 3.) {
+    vec3 sash = mix(plum,ivory,paint(.078-abs(z-.345)));
+    if (facing.y < 0.) {
+      float diamond = x + abs(z-.345);
+      sash = mix(sash,vec3(1.,.77,.19),paint(diamond-.114));
+      sash = mix(sash,ivory,paint(diamond-.057));
+    }
+    return light*sash;
+  }
+  float fold = z - .54 - x*1.22;
+  vec3 cloth = mix(dye, dye*.68, paint(-fold));
+  vec2 tile = fract(vec2(facing.x*3.4,z*3.6)+.5)-.5;
+  float star = min(abs(tile.x),abs(tile.y))*1.9 + max(abs(tile.x),abs(tile.y));
+  cloth = mix(cloth,ivory,.8*paint((star-.27)*.22)*smoothstep(.0,.9,expression.x));
+  cloth = mix(cloth,ivory,paint(abs(fold)-.065));
+  cloth = mix(cloth,plum,paint(abs(fold+.092)-.018));
+  return light*cloth;
+}
+
 void main() {
   vec3 col = rgb;
   if (material == 1.) {
@@ -80,30 +120,35 @@ void main() {
     col *= mix(.54,1.,smoothstep(.02,.15,grill));
     // Draw on the front of the flatbread, independent of the camera bearing.
     if (expression.x > 0. && facing.y < 0.) {
-      vec2 f = vec2(facing.x, local.z - 1.38);
-      float aa = clamp(fwidth(f.x)*.65,.01,.055);
-      float mask = expression.x * (1. - smoothstep(.17,.29,abs(f.y)));
-      vec3 skin = mix(col, rgb, .9);
-      vec3 ink = vec3(.14,.055,.045)*expression.w;
+      vec2 f = vec2(facing.x, local.z - 1.35);
+      float mask = expression.x * (1. - smoothstep(.225,.30,abs(f.y)));
+      vec3 skin = mix(col, rgb*vec3(1.06,1.09,1.19), .94);
+      vec3 ink = vec3(.125,.045,.105)*expression.w;
       bool sad = rating >= 0. && rating < 3.;
-      vec2 cheek = vec2(abs(f.x)-.30,(f.y+.052)*1.6);
-      skin = mix(skin, vec3(1.,.27,.24)*expression.w, .76*(1.-smoothstep(.04,.11,length(cheek))));
+      vec2 cheek = vec2(abs(f.x)-.301,(f.y+.088)*1.62);
+      float blush = 1.-smoothstep(.025,.135,length(cheek));
+      skin = mix(skin, vec3(1.,.18,.34)*expression.w, .84*blush);
+      skin = mix(skin, vec3(1.,.8,.73)*expression.w, blush*paint(abs(abs(cheek.x-.22*cheek.y)-.028)-.009));
       float shut = max(expression.y, f.x > 0. ? expression.z : 0.);
-      vec2 eye = vec2(abs(f.x)-.194,f.y-.054);
-      float openEye = length(eye*vec2(1.,.79))-.077;
-      float lid = length(vec2(eye.x,eye.y-.025+abs(eye.x)*.53)*vec2(.48,1.))-.036;
-      skin = mix(skin,ink,1.-smoothstep(-aa,aa,mix(openEye,lid,shut)));
-      float shine = length(eye-vec2(-.018,.032));
-      skin = mix(skin,vec3(expression.w),(1.-shut)*(1.-smoothstep(.009,.027+aa*.4,shine)));
-      float curve = (sad ? -1. : 1.) * (5.*f.x*f.x-.021);
-      float smile = max(abs(f.y+.092-curve)-.026,abs(f.x)-.092);
-      skin = mix(skin,ink,1.-smoothstep(-aa,aa,smile));
+      vec2 eye = vec2(abs(f.x)-.199,f.y-.046);
+      float radius = length(eye*vec2(1.,.76));
+      float lid = length(vec2(eye.x,eye.y-.036+abs(eye.x)*.64)*vec2(.35,1.))-.034;
+      skin = mix(skin,ink,paint(mix(radius-.108,lid,shut)));
+      vec3 iris = palette == 2. ? vec3(.16,.86,.82) : vec3(1.,.49,.15);
+      float glow = paint(radius-.087)*smoothstep(.012,.108,-eye.y);
+      skin = mix(skin,iris*expression.w,glow*(1.-shut));
+      eye.x *= sign(f.x);
+      float shine = min(length(eye-vec2(-.033,.057))-.038,length(eye-vec2(.044,-.037))-.016);
+      skin = mix(skin,vec3(expression.w),(1.-shut)*paint(shine));
+      // Cat smile, or a little frown for a poorly rated wrap.
+      float curve = sad ? .026-5.*f.x*f.x : 13.*pow(abs(abs(f.x)-.049),2.)-.012;
+      float smile = max(abs(f.y+.106-curve)-.022,abs(f.x)-.098);
+      skin = mix(skin,ink,paint(smile));
       col = mix(col,skin,mask);
     }
   }
-  if (material == 3.) {
-    float ix = floor(atan(local.y,local.x)*3.1831);
-    if (mod(ix+step(.225,local.z),2.) == 0.) col *= vec3(.46,.19,.09);
+  if (material == 2. || material == 3.) {
+    col = rating == -2. ? rgb*.55 : paper(rgb);
   }
   color = vec4(col,1.);
 }`;
