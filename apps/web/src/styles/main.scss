@@ -11,11 +11,14 @@
   --acc2: #ffb347;
   --ok: #3ee07a;
   --bad: #ff6b6b;
-  --glass: rgba(19, 19, 24, 0.44);
+  --glass: rgba(18, 18, 26, .26);
+  --glass-filter: blur(8px) saturate(145%) brightness(.8);
+  --glass-surface: linear-gradient(133deg, #ffffff1c, #ffffff03 24%, transparent 64%, #ffffff0c), var(--glass);
+  --veil: rgba(6, 6, 14, .29);
   --glass-strong: rgba(22, 22, 26, 0.82);
   --edge: rgba(255, 255, 255, 0.17);
   --hover: rgba(255, 255, 255, 0.08);
-  --shadow: inset 0 1px 0 #ffffff18, inset 0 -1px 0 #0002, 0 10px 32px #0005;
+  --shadow: inset 0 1px 0 #ffffff36, inset 1px 0 1px #ffffff14, inset -1px -1px 1px #ffffff12, 0 14px 38px #0005;
   --radius: 22px;
   --chip-h: 34px;
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -70,9 +73,9 @@ select {
 }
 
 .glass {
-  background: linear-gradient(140deg, #ffffff10, transparent 44%, #ffffff04), var(--glass);
-  -webkit-backdrop-filter: blur(15px) saturate(145%) brightness(.82);
-  backdrop-filter: blur(15px) saturate(145%) brightness(.82);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border: 1px solid var(--edge);
   box-shadow: var(--shadow);
 }
@@ -81,10 +84,16 @@ select {
 kb-home .app:has(.place-card) kb-glass-panel,
 kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
 
+.glass[role="dialog"], dialog.glass {
+  --glass-filter: blur(9px) saturate(155%) brightness(.68);
+  border-color: #ffffff40;
+  text-shadow: 0 1px 3px #0008;
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass {
-    background: var(--glass-strong);
-  }
+  :root { --glass-surface: var(--glass-strong); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-surface: #19191f; }
 }
 
 .chip {

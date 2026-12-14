@@ -21,6 +21,12 @@ describe('Radar overlay', () => {
       radar.reveal([]);
       expect(host.querySelector('.radar.empty')).not.toBeNull();
       expect(host.querySelector('.radar-hit')).toBeNull();
+      radar.finish();
+      radar.setRadius(5);
+      vi.advanceTimersByTime(1200);
+      expect(host.querySelector('.radar.found, .radar.done, .radar.empty')).toBeNull();
+      expect(host.querySelector('.radar-seal')).not.toBeNull();
+      expect(host.querySelector('.sniffer')?.getAttribute('src')).toBe('/ninja.svg');
       radar.hide();
       expect(host.childElementCount).toBe(0);
       expect(vi.getTimerCount()).toBe(0);

@@ -10,7 +10,7 @@ layout(location=3) in vec4 anchor; // x, y, width, height multiplier
 layout(location=4) in vec4 style; // rating, rotation, brightness, phase
 uniform vec2 size;
 uniform float pitch, time, growth;
-uniform int reacting;
+uniform int reacting, appa;
 uniform float bounce, reactionAge;
 out vec3 rgb;
 out vec3 local;
@@ -22,7 +22,7 @@ flat out float material;
 flat out float rating;
 void main() {
   rating = style.x;
-  palette = mod(floor(style.w / 2.4 + .5), 4.);
+  palette = gl_InstanceID == appa ? 4. : mod(floor(style.w / 2.4 + .5), 4.);
   pixel = 1. / anchor.z;
   material = part;
   local = pos;
@@ -31,6 +31,33 @@ void main() {
   if (part == 15.) p = vec3(.37*sign(pos.x),-.49,.971);
   rgb = tint;
   bool zombie = rating >= 0. && rating < 3.;
+  bool reactingNow = gl_InstanceID == reacting;
+  float cycle = mod(time + style.w,10.8);
+  // The bow charges a spell, then the right paw releases it. Taps cast immediately.
+  bool awake = time > 0. && style.z > .5 && !zombie && rating != -2.;
+  float castAge = reactingNow ? reactionAge : (cycle-3.05)/1.8;
+  float spell = awake && (anchor.z >= 23. || reactingNow)
+    ? smoothstep(0.,.22,castAge)*(1.-smoothstep(.76,1.,castAge)) : 0.;
+  if (part == 19.) {
+    if (spell <= .01) { gl_Position = vec4(2.,2.,0.,1.); return; }
+    local.z = castAge;
+    vec2 center = vec2(.96,-1.48*anchor.w*sin(pitch));
+    vec2 xy = anchor.xy + anchor.z*(center + .68*sqrt(spell)*pos.xy);
+    gl_Position = vec4(xy/size*vec2(2.,-2.)+vec2(-1.,1.),-.74,1.);
+    return;
+  }
+  if (part == 17. || part == 18.) {
+    if (spell <= .01) { gl_Position = vec4(2.,2.,0.,1.); return; }
+    float a = castAge*8. + style.w;
+    p.xy = mat2(cos(a),sin(a),-sin(a),cos(a))*p.xy;
+    p *= spell*smoothstep(.15,.39,castAge);
+    p.x += .99 + .1*sin(a);
+    p.z += (1.55+.14*castAge)*anchor.w + .08*sin(a*2.);
+    vec2 xy = anchor.xy + anchor.z*vec2(p.x,-p.z*sin(pitch)-p.y*cos(pitch));
+    gl_Position = vec4(xy/size*vec2(2.,-2.)+vec2(-1.,1.),-.78-p.z*.025,1.);
+    rgb = part == 18. ? vec3(1.,.91,.42) : tint*1.22;
+    return;
+  }
   if (part == 16.) {
     if (gl_InstanceID != reacting || rating == -2. || reactionAge >= .7) {
       gl_Position = vec4(2.,2.,0.,1.);
@@ -47,10 +74,7 @@ void main() {
     float age = mod(time + style.w, 5.4) - 3.;
     float kiss = rating >= 4.6 && anchor.z > 26. && time > 0. && style.z >= 1.
       ? sin(3.14159*clamp(age/.92,0.,1.)) : 0.;
-    if (gl_InstanceID == reacting && rating != -2. && !zombie) {
-      kiss = max(0.,bounce);
-      age = 1. - kiss;
-    }
+    if (reactingNow || cycle < 5.4) kiss = 0.;
     if (kiss < .01) { gl_Position = vec4(2.,2.,0.,1.); return; }
     vec2 center = vec2(.90+.12*age, -1.33*anchor.w*sin(pitch)-age*.74);
     vec2 xy = anchor.xy + anchor.z*(center + vec2(pos.x,-pos.z)*sqrt(kiss));
@@ -89,6 +113,10 @@ void main() {
   if (part == 1.) facing.x *= .79;
   // Rounder head, tapered sleeve. Keep the rolled rim and toppings together.
   if (part < 5. && rating != -2.) p.xy *= 1. + .14*smoothstep(.65,1.48,p.z);
+  if (palette == 4.) {
+    if (part == 1.) p.x *= 1. + .12*smoothstep(.98,1.23,p.z)*(1.-smoothstep(1.42,1.69,p.z));
+    if (part == 7. || part == 8.) p.z = 1.72 + .84*(p.z-1.72);
+  }
   if (zombie && part != 5. && part != 6. && part != 14.) {
     p.z += .12;
     if (arm) {
@@ -133,7 +161,6 @@ void main() {
       }
     } else {
       // Alternate a paws-together bow with a left or right ninja stance.
-      float cycle = mod(time+style.w,10.8);
       float pose = (1.-smoothstep(.28,.80,abs(mod(cycle,5.4)-2.65)))*visible;
       float side = palette < 2. ? 1. : -1.;
       if (cycle < 5.4) {
@@ -151,9 +178,20 @@ void main() {
           p.z += (pos.x*side > 0. ? .57 : -.17)*pose;
         }
       }
-      if (arm && pos.x > 0.) {
-        float wave = max(pulse,0.) + .32*max(0.,1.-abs(phase-3.2)*2.);
-        p += wave*vec3(.21,-.10,.31);
+      // Two quick training squats with alternating paw raises, feet on the pin.
+      float training = max(0.,1.-abs(cycle-5.76)*3.2) + max(0.,1.-abs(cycle-6.51)*3.2);
+      training = smoothstep(0.,1.,training)*visible;
+      float lead = cycle < 6.1 ? -1. : 1.;
+      breath -= .20*training;
+      lean += .12*lead*training;
+      if (arm) {
+        if (pos.x*lead > 0.) p += vec3(.38*lead,-.12,.51)*training;
+        if (pos.x > 0.) {
+          p = mix(p,vec3(.88,-.33,1.29) + (part == 9. ? pos-vec3(.37,-.49,.971) : vec3(0.)),spell);
+        } else {
+          p.x += .18*spell;
+          p.y -= .22*spell;
+        }
       }
     }
   }
@@ -194,6 +232,7 @@ float paint(float distanceToEdge) {
 }
 
 vec3 scarf() {
+  if (palette == 4.) return vec3(.23,.63,1.);
   return palette < 1. ? vec3(1.,.45,.045) : palette < 2. ? vec3(1.,.19,.40)
        : palette < 3. ? vec3(.08,.91,.79) : vec3(.67,.42,1.);
 }
@@ -232,6 +271,7 @@ vec3 paper(vec3 light) {
     return light*sash;
   }
   float fold = z - .54 - x*1.22;
+  if (palette == 4. && fold > .055) return light*vec3(.96,.96,1.);
   vec3 cloth = mix(plum, plum*.54, paint(-fold));
   vec2 tile = fract(vec2(facing.x*3.4,z*3.6)+.5)-.5;
   float star = min(abs(tile.x),abs(tile.y))*1.9 + max(abs(tile.x),abs(tile.y));
@@ -241,8 +281,54 @@ vec3 paper(vec3 light) {
   return light*cloth;
 }
 
+// Appa's smoky mask, plush cream chin and very unimpressed blue eyes.
+vec3 appaFace(vec2 f) {
+  vec2 q = vec2(abs(f.x), f.y);
+  vec3 fur = mix(vec3(.43,.415,.45),vec3(.82,.81,.80),smoothstep(.18,.52,length(q)));
+  fur = mix(fur,vec3(.96,.94,.90),1.-smoothstep(-.31,-.16,f.y));
+  vec3 ink = vec3(.085,.075,.12);
+  float muzzle = length((q-vec2(.082,-.112))*vec2(.73,1.));
+  fur = mix(fur,vec3(.69,.67,.68),.7*(1.-smoothstep(.04,.13,muzzle)));
+  vec2 eye = q-vec2(.212,.054);
+  eye.y -= .23*eye.x;
+  float shut = max(expression.y, f.x > 0. ? expression.z : 0.);
+  float lid = .036-.068*shut;
+  float outline = max(length(eye*vec2(.79,1.))-.105,eye.y-lid);
+  fur = mix(fur,ink,paint(outline));
+  float iris = max(length(eye+vec2(.0,.015))-.074,eye.y-lid+.022);
+  vec3 blue = mix(vec3(.49,.83,1.),ink,paint(abs(eye.x)-.028));
+  blue = mix(blue,vec3(1.),paint(length(eye-vec2(.039,-.014))-.018));
+  fur = mix(fur,blue,paint(iris)*(1.-shut));
+  float nose = max(q.y+.039,q.x-.82*(q.y+.118));
+  float mouth = max(abs(q.y+.14-.19*abs(q.x-.075))-.013,q.x-.131);
+  fur = mix(fur,ink,paint(min(nose,mouth)));
+  float whiskers = abs(abs(q.y+.124)-.027-.13*(q.x-.24));
+  fur = mix(fur,vec3(.97),.8*paint(max(whiskers-.009,abs(q.x-.32)-.104)));
+  return fur*expression.w;
+}
+
 void main() {
   vec3 col = rgb;
+  if (material == 19.) {
+    vec2 q = local.xy;
+    float t = local.z;
+    float ring = length(vec2(q.x, q.y*3.4));
+    float jag = .046*sin(29.*q.y+39.*t)+.038*sin(51.*q.y-31.*t);
+    float arc = abs(abs(q.x+jag)-(.32+.24*q.y+.09*sin(t*21.)));
+    float bolt = max(arc,abs(q.y+.36)-.35);
+    float d = min(abs(ring-.81-jag*.5)*.54,min(abs(ring-.47),bolt));
+    float orb = length(q-vec2(0.,-.36))-.26*(1.-smoothstep(.16,.36,t));
+    if (t < .36) d = min(d,orb);
+    if (d > .058) discard;
+    color = vec4(mix(vec3(.91,1.,1.),vec3(.08,.5,1.),smoothstep(.008,.058,d)),1.);
+    return;
+  }
+  if (palette == 4.) {
+    if (material == 7.) col = vec3(.36,.34,.38)*expression.w;
+    if (material == 8.) col = vec3(.56,.46,.51)*expression.w;
+    if (material == 9.) col = vec3(.84,.83,.86)*expression.w;
+    if (material == 0. && local.z < 1.94) col = vec3(.84,.82,.8)*expression.w;
+  }
   if (material == 16.) {
     // Tapered ink strokes race outwards behind the silhouette.
     float r = length(local.xy);
@@ -307,7 +393,14 @@ void main() {
       vec2 whisker = vec2(abs(f.x)-.376,f.y+.059);
       float stripes = abs(abs(whisker.y)-.039-.25*whisker.x);
       skin = mix(skin,ink,.8*paint(max(stripes-.013,abs(whisker.x)-.061)));
-      col = mix(col,skin,mask);
+      if (palette == 0. && !sad) {
+        // The tabby takes this extremely seriously.
+        vec2 tab = vec2(abs(f.x),f.y);
+        float brow = max(abs(tab.y-.075-.48*(tab.x-.12))-.026,abs(tab.x-.20)-.123);
+        float stripes = abs(abs(tab.y+.01-.49*(tab.x-.37))-.045)-.018;
+        skin = mix(skin,ink,paint(min(brow,max(stripes,.324-tab.x))));
+      }
+      col = palette == 4. ? appaFace(f) : mix(col,skin,mask);
     }
   }
   if (material == 2. || material == 3.) {
@@ -379,6 +472,7 @@ export class WrapLayer {
   private readonly clock: WebGLUniformLocation | null;
   private readonly growth: WebGLUniformLocation | null;
   private readonly reacting: WebGLUniformLocation | null;
+  private readonly appa: WebGLUniformLocation | null;
   private readonly bounce: WebGLUniformLocation | null;
   private readonly reactionAge: WebGLUniformLocation | null;
   private readonly size: WebGLUniformLocation | null;
@@ -406,6 +500,7 @@ export class WrapLayer {
     this.clock = gl.getUniformLocation(this.program, 'time');
     this.growth = gl.getUniformLocation(this.program, 'growth');
     this.reacting = gl.getUniformLocation(this.program, 'reacting');
+    this.appa = gl.getUniformLocation(this.program, 'appa');
     this.bounce = gl.getUniformLocation(this.program, 'bounce');
     this.reactionAge = gl.getUniformLocation(this.program, 'reactionAge');
     this.size = gl.getUniformLocation(this.program, 'size');
@@ -446,6 +541,7 @@ export class WrapLayer {
     gl.uniform1f(this.pitch, pitch);
     const bearing = (map.bearing() * Math.PI) / 180;
     const base = wrapBase(zoom, places.length);
+    let leader = -1;
     this.hits.length = 0;
     this.heights.clear();
     this.flies = false;
@@ -463,6 +559,7 @@ export class WrapLayer {
       if (width > 11 && light >= 1 && rating !== -2) this.awake = true;
       const angle = p.id * 2.4;
       const offset = this.hits.length * 8;
+      if (p.rank === 1 && p.status === 'open') leader = this.hits.length;
       this.data[offset] = x;
       this.data[offset + 1] = y;
       this.data[offset + 2] = width;
@@ -474,6 +571,7 @@ export class WrapLayer {
       this.hits.push({ id: p.id, x, y, w: rating !== -2 && width >= 12 ? width * 1.36 : width, h: height });
       this.heights.set(p.id, height);
     }
+    gl.uniform1i(this.appa, leader);
     gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW);
     this.paint();
   }

@@ -3,7 +3,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { IconComponent } from '../ui/icon.component';
 
-const symbols = ['wrap', 'seven', 'pepper', 'fries'] as const;
+const symbols = ['wrap', 'seven', 'pepper', 'fries', 'ninja'] as const;
 type SymbolId = typeof symbols[number];
 const randomIndex = (count: number) => Math.floor(Math.random() * count);
 
@@ -33,7 +33,8 @@ export class SlotsComponent {
   readonly sharing = signal(false);
   readonly copied = signal(false);
   readonly fallback = signal('');
-  readonly reels = signal<SymbolId[][]>([['pepper'], ['wrap'], ['seven']]);
+  readonly reels = signal<SymbolId[][]>([['wrap'], ['ninja'], ['seven']]);
+  readonly mission = computed(() => 'slots.missions.' + this.reels()[0]![0]);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('machine');
   private readonly t = inject(TranslocoService);
   private timer?: ReturnType<typeof setTimeout>;

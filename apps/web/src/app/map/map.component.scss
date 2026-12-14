@@ -300,38 +300,48 @@ kb-map {
     border: 4px solid var(--acc);
     box-shadow: 0 0 0 4px #15151580;
   }
+  .radar-seal {
+    position: absolute;
+    width: 148px;
+    aspect-ratio: 1;
+    top: -41px;
+    border: 1px solid #ffca7777;
+    border-radius: 50%;
+    background: repeating-conic-gradient(#ffdd8e 0deg 2deg, transparent 2deg 15deg);
+    mask-image: radial-gradient(circle closest-side, transparent 86%, #000 87%);
+    transform: translate(-50%,-50%);
+    animation: kb-spin 5s linear infinite;
+  }
+  .radar.done .radar-seal { display: none; }
   .radar-scout {
     position: absolute;
-    left: -27px;
-    top: -66px;
-    width: 54px;
-    height: 54px;
+    left: -37px;
+    top: -88px;
+    width: 74px;
+    height: 74px;
     transform-origin: 50% 115%;
     animation: kb-sniff 1s ease-in-out infinite;
-    .sniffer { width: 100%; height: 100%; }
-    .happy, .sad { display: none; }
-    .eyes { animation: kb-look 1s ease-in-out infinite; }
+    .sniffer { width: 100%; height: 100%; filter: drop-shadow(0 3px 5px #000b); }
+    .signal { position: absolute; right: -7px; top: -6px; color: #ffe397; font: 900 23px var(--font-display); }
     i {
       position: absolute;
-      top: 2px;
-      left: 8px;
-      width: 7px;
-      height: 16px;
-      border-left: 2px solid #ffebc9;
-      border-radius: 50%;
+      top: 12px;
+      left: 12px;
+      color: #ffe199;
       animation: kb-aroma 1s ease-out infinite backwards;
-      &:nth-of-type(2) { left: 24px; animation-delay: .2s; }
-      &:nth-of-type(3) { left: 39px; animation-delay: .4s; }
+      &::after { content: '✦'; }
+      &:nth-of-type(2) { left: 32px; animation-delay: .2s; }
+      &:nth-of-type(3) { left: 55px; animation-delay: .4s; }
     }
   }
   .radar.found .radar-scout {
     animation: kb-got-it 1.1s ease both;
-    .happy { display: block; }
-    .eyes, i { display: none; }
+    .signal::after { content: '!'; }
+    i { display: none; }
   }
   .radar.empty .radar-scout {
-    .happy, .mouth { display: none; }
-    .sad, .eyes { display: block; animation: none; }
+    .signal::after { content: '?'; }
+    .sniffer { filter: saturate(.45); }
   }
   .radar-hit {
     position: absolute;
@@ -370,10 +380,6 @@ kb-map {
   0%, 100% { transform: rotate(-10deg); }
   25%, 75% { transform: translateY(-6px) scale(1.05); }
   50% { transform: rotate(10deg); }
-}
-@keyframes kb-look {
-  0%, 100% { transform: translateX(-3px); }
-  50% { transform: translateX(3px); }
 }
 @keyframes kb-aroma {
   0% { opacity: 0; transform: translateY(0) scale(.4); }

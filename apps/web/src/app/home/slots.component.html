@@ -1,4 +1,4 @@
-<dialog #machine aria-labelledby="slots-title" (cancel)="closed.emit()" (click)="$event.target === machine && closed.emit()">
+<dialog #machine class="glass" aria-labelledby="slots-title" (cancel)="closed.emit()" (click)="$event.target === machine && closed.emit()">
   <section *transloco="let t" [class.rolling]="spinning()" [class.won]="!!winner()">
     <button type="button" class="mini close" [attr.aria-label]="t('layout.close')" (click)="closed.emit()"><kb-icon name="close" /></button>
     <svg class="defs" aria-hidden="true">
@@ -37,7 +37,7 @@
         </symbol>
       </defs>
     </svg>
-    <div class="brand" aria-hidden="true">✦ &nbsp; KEBABARIUM &nbsp; ✦</div>
+    <div class="brand" aria-hidden="true">✦ &nbsp; KEBABARIUM · NINJA &nbsp; ✦</div>
     <h2 id="slots-title">{{ t('slots.title') }}</h2>
     <div class="scope">{{ scope() }} · {{ t('slots.count',{n:available().length}) }}</div>
     <div class="cabinet">
@@ -46,7 +46,11 @@
           <div class="window">
             <div class="strip">
               @for (symbol of strip; track $index) {
-                <svg viewBox="0 0 80 80"><use [attr.href]="'#slot-' + symbol" /></svg>
+                @if (symbol === 'ninja') {
+                  <img src="/ninja.svg" alt="">
+                } @else {
+                  <svg viewBox="0 0 80 80"><use [attr.href]="'#slot-' + symbol" /></svg>
+                }
               }
             </div>
           </div>
@@ -58,7 +62,7 @@
     </div>
     <div class="result" aria-live="polite">
       @if (winner(); as p) {
-        <small>{{ t('slots.won') }}</small>
+        <small>{{ t(mission()) }}</small>
         <strong>{{ p.name }}</strong>
         <span>@if (p.score != null) { <b>★ {{ p.score.toFixed(1) }}</b> } {{ p.address }}</span>
       } @else {

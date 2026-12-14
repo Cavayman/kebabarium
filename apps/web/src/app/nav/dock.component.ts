@@ -54,8 +54,9 @@ import { IconComponent } from '../ui/icon.component';
         padding: 5px;
         border-radius: 32px;
         gap: 4px;
-        background: linear-gradient(140deg,#ffffff10,transparent), var(--glass);
-        backdrop-filter: blur(15px) saturate(145%) brightness(.82);
+        background: var(--glass-surface);
+        -webkit-backdrop-filter: var(--glass-filter);
+        backdrop-filter: var(--glass-filter);
         border: 1px solid var(--edge);
         box-shadow: var(--shadow);
       }

@@ -3,25 +3,7 @@ import type { NearItem } from '@kebabarium/shared';
 
 type Match = Pick<NearItem,'id' | 'lat' | 'lng' | 'distanceM' | 'score'>;
 
-// Static SVG only. Scores and translated labels stay in text nodes.
-const scout = `<svg class="sniffer" viewBox="0 0 64 64" aria-hidden="true">
-  <circle cx="32" cy="33" r="29" fill="#1d1614" stroke="#ffbc69" stroke-width="2"/>
-  <circle cx="32" cy="32" r="25" fill="#ff821c"/>
-  <path d="M10 33A23 23 0 0 1 54 24Q33 15 10 33" fill="#ffb347"/>
-  <g fill="#27170f" class="eyes">
-    <ellipse cx="22" cy="28" rx="3.3" ry="5.4"/><ellipse cx="42" cy="28" rx="3.3" ry="5.4"/>
-  </g>
-  <g stroke="#2c190e" stroke-linecap="round" stroke-width="3" fill="none">
-    <path class="happy" d="M17 29q5-8 10 0m10 0q5-8 10 0"/>
-    <path class="sad" d="M24 45q8-9 16 0"/>
-  </g>
-  <g class="mouth">
-    <path d="M19 37Q32 40 45 37C42 54 22 54 19 37" fill="#411f1c"/>
-    <path d="M30 43q6-2 12 0v6a6 6 0 0 1-12 0" fill="#ff5863"/>
-    <path d="M36 44v5" stroke="#bc293e" stroke-width="1.6"/>
-  </g>
-  <path d="M15 21Q21 11 32 11" fill="none" stroke="#ffe0a4" stroke-width="3" stroke-linecap="round"/>
-</svg>`;
+const scout = '<img class="sniffer" src="/ninja.svg" alt="" /><span class="signal"></span>';
 
 /**
  * Nearby radar: orange disc of the search radius, rotating sweep, expanding rings and a "you" dot.
@@ -51,7 +33,7 @@ export class Radar {
         <div class="radar-disc radar-area"></div>
         <div class="radar-disc radar-sweep"></div>
         <div class="radar-disc radar-ring"></div><div class="radar-disc radar-ring r2"></div><div class="radar-disc radar-ring r3"></div>
-      </div><div class="radar-me"></div>
+      </div><div class="radar-me"></div><div class="radar-seal" aria-hidden="true"></div>
       <div class="radar-scout">${scout}<i></i><i></i><i></i></div>`;
     this.host.appendChild(root);
     this.root = root;
@@ -61,7 +43,8 @@ export class Radar {
 
   setRadius(km: number): void {
     this.km = km;
-    this.root?.classList.remove('done');
+    this.clearHits();
+    this.root?.classList.remove('done','found','empty');
     this.layout();
   }
 

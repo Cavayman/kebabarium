@@ -147,6 +147,21 @@ export function wrapMesh(): Float32Array {
   // Screen-aligned frame for the selected ninja's manga speed lines.
   triangle([-1,-1,0],[1,-1,0],[1,1,0],0xffffff,16);
   triangle([1,1,0],[-1,1,0],[-1,-1,0],0xffffff,16);
+  // A separate screen-space quad for the summoning seal above the paw.
+  triangle([-1,-1,0],[1,-1,0],[1,1,0],0xffffff,19);
+  triangle([-1,-1,0],[1,1,0],[-1,1,0],0xffffff,19);
+  // A tiny shawarma and its orbiting sparks, only drawn during the summon.
+  band(0,.11,.29,.16,0xff7622,17);
+  band(.29,.16,.64,.19,0xffdf94,17);
+  for (let i=0; i<6; i++) {
+    const a = i*tau/6;
+    chunk(.105*Math.cos(a),.105*Math.sin(a),.66,.11,.105,.12,
+      [0x99dd3e,0xff4635,0xc67128][i%3]!,17);
+  }
+  for (let i=0; i<4; i++) {
+    const a = i*tau/4;
+    chunk(.35*Math.cos(a),.35*Math.sin(a),.12+i*.16,.041,.041,.092,0xffdf57,18);
+  }
   // Fly bodies and pale wings have their own orbit indices.
   for (const part of [5, 6]) {
     chunk(0, 0, 0, 0.088, 0.077, 0.082, 0x171418, part);
