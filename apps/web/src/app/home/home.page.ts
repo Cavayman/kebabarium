@@ -71,6 +71,7 @@ export class HomePage {
 
   readonly map = viewChild(MapComponent);
   readonly places = signal<PlaceSummary[]>([]);
+  readonly championId = computed(() => this.places().find(p => p.rank === 1)?.id);
   readonly dimmed = signal<Set<number>>(new Set());
   readonly selectedId = signal<number | null>(null);
   readonly slotsOpen = signal(false);

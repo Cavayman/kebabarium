@@ -4,6 +4,7 @@
   }
   @if (webgl && currentCity(); as c) {
     <kb-map
+      [championTitle]="t('lb.champion')"
       [city]="c"
       [columns]="view.view() === '3d'"
       [selected]="selectedId()"
@@ -44,7 +45,7 @@
     }
 
     @if (layout.isOpen('lb') && !layout.isOpen('chat')) {
-      <kb-leaderboard-panel [city]="city()" [cityName]="title()" (pick)="focusPlace($event)" />
+      <kb-leaderboard-panel [city]="city()" [cityName]="title()" [places]="places()" (pick)="focusPlace($event)" />
     }
     <kb-feed-panel [class.off]="!layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
     @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
@@ -76,6 +77,7 @@
       [style.left.px]="layout.mobile() || dash() ? null : cardPos()?.x"
       [style.top.px]="layout.mobile() || dash() ? null : cardPos()?.y"
       [placeId]="id"
+      [champion]="id === championId()"
       [city]="city()"
       (closed)="selectedId.set(null)"
       (rate)="openReview($event)"

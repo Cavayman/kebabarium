@@ -1,3 +1,12 @@
+.royal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffda76;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 :host {
   display: block;
 }

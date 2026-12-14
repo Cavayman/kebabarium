@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { ratingColor, type LeaderboardKind, type LeaderboardRow } from '@kebabarium/shared';
+import { ratingColor, type LeaderboardKind, type LeaderboardRow, type PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
 import { formatCount, reviewsText } from '../ui/count';
 import { GlassPanelComponent } from '../ui/glass-panel.component';
@@ -21,7 +21,11 @@ import { IconComponent } from '../ui/icon.component';
         <ol class="rows">
           @for (r of rows(); track r.id) {
             <li class="row" [class.clickable]="r.kind === 'spots'" (click)="r.kind === 'spots' && pick.emit(+r.id)">
-              <span class="rank" [class]="'rank rank-' + r.rank">{{ r.rank }}</span>
+              @if (r.kind === 'spots' && r.rank === 1) {
+                <img class="rank-1" src="/crown.svg" width="22" [alt]="t('lb.champion')" [title]="t('lb.champion')">
+              } @else {
+                <span class="rank" [class]="'rank rank-' + r.rank">{{ r.rank }}</span>
+              }
               <span class="nm" [attr.title]="r.name">{{ r.name }}</span>
               @if (r.kind === 'spots' && r.extra) {
                 <span class="n" [attr.title]="reviews(r.extra)"><kb-icon name="chat" [size]="10" />{{ count(r.extra) }}</span>
@@ -46,9 +50,10 @@ import { IconComponent } from '../ui/icon.component';
     .rows { list-style: none; margin: 0; padding: 0; }
     .row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-radius: 12px; font-size: 13px; }
     .row.clickable { cursor: pointer; }
+    .row.clickable:first-child { background: linear-gradient(100deg, #ffb11b25, transparent); color: #ffe2a0; }
     .row:hover { background: var(--hover); }
     .rank { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--dim); background: rgba(255,255,255,.06); }
-    .rank-1 { background: linear-gradient(135deg, #ffe08a, #e0a800); color: #2a1d00; }
+    .rank.rank-1 { background: linear-gradient(135deg, #ffe08a, #e0a800); color: #2a1d00; }
     .rank-2 { background: linear-gradient(135deg, #f2f2f2, #a8a8a8); color: #222; }
     .rank-3 { background: linear-gradient(135deg, #f0b27a, #a8601f); color: #2a1300; }
     .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -60,6 +65,7 @@ import { IconComponent } from '../ui/icon.component';
 })
 export class LeaderboardPanel {
   readonly city = input.required<string>();
+  readonly places = input<PlaceSummary[]>();
   readonly cityName = input.required<string>();
   readonly pick = output<number>();
 
@@ -70,6 +76,14 @@ export class LeaderboardPanel {
 
   constructor() {
     effect((onCleanup) => {
+      const places = this.kind() === 'spots' ? this.places() : undefined;
+      if (places) {
+        this.rows.set(places.filter(p => p.rank != null && p.rank <= 10 && p.score != null)
+          .sort((a, b) => a.rank! - b.rank!)
+          .map(p => ({ id: p.id, kind: 'spots', rank: p.rank!, name: p.name, value: p.score!, extra: String(p.reviewCount) })));
+        return;
+      }
+      this.rows.set([]);
       const sub = this.api.leaderboard(this.city(), this.kind()).subscribe({ next: (r) => this.rows.set(r), error: () => this.rows.set([]) });
       onCleanup(() => sub.unsubscribe());
     });

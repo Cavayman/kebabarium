@@ -6,6 +6,9 @@
     <header class="row">
       <kb-logo-tile [id]="d.id" [name]="d.name" [url]="d.logoUrl" [dead]="d.status === 'dead'" />
       <div class="hd">
+        @if (champion()) {
+          <div class="royal"><img src="/crown.svg" width="20" alt="">{{ t('lb.champion') }}</div>
+        }
         <h3>{{ d.name }}</h3>
         @if (d.address) { <div class="address">{{ d.address }}</div> }
         <div class="sub">

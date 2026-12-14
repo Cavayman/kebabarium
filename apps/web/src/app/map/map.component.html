@@ -5,7 +5,8 @@
     @for (m of markers(); track m.place.id) {
       @let grouped = m.ids.length > 1 && selected() !== m.place.id;
       @let score = m.place.score?.toFixed(1) ?? '—';
-      @let title = grouped ? clusterLabel()(m.ids.length) : m.place.name + ' · ' + score;
+      @let first = !grouped && m.place.rank === 1;
+      @let title = grouped ? clusterLabel()(m.ids.length) : (first ? championTitle() + ' · ' : '') + m.place.name + ' · ' + score;
       <button type="button" class="kb-pin" [class.cluster]="grouped" [class.active]="selected() === m.place.id"
         [class.muted]="dimmed().has(m.place.id)" [class.dead]="!grouped && m.place.status === 'dead'"
         [class.best]="!grouped && (m.place.rank ?? 4) <= 3"
@@ -16,7 +17,8 @@
           @if (grouped) {
             <i aria-hidden="true"></i>{{ m.ids.length }}
           } @else {
-            <b aria-hidden="true">{{ m.place.status === 'dead' ? '×' : '★' }}</b>{{ score }}
+            @if (first) { <img src="/crown.svg" width="17" alt=""> }
+            @else { <b aria-hidden="true">{{ m.place.status === 'dead' ? '×' : '★' }}</b> }{{ score }}
             @if (m.named) { <span>{{ m.place.name }}</span> }
           }
         </span>
@@ -25,11 +27,18 @@
   </div>
   <div #overlay class="kb-map-overlay" aria-hidden="true">
     @for (l of labels(); track l.id) {
-      <div class="tag" [class.dead]="l.dead" [style.transform]="'translate(' + l.x + 'px,' + l.y + 'px) translate(-50%, -130%)'">
+      <div class="tag" [class.champion]="l.id === crown()?.id" [class.dead]="l.dead" [style.transform]="'translate(' + l.x + 'px,' + l.y + 'px) translate(-50%, -130%)'">
         @if (l.score) {<b>{{ l.score }}</b>{{ ' ' }}}{{ l.text }}
       </div>
     }
   </div>
+  @if (crown(); as leader) {
+    <button class="kb-crown" type="button" [title]="championTitle()" [attr.aria-label]="championTitle() + ' · ' + leader.name"
+      [style.transform]="'translate(' + leader.x + 'px,' + leader.y + 'px) translate(-50%, -100%)'"
+      (click)="choose(leader.id)">
+      <img src="/crown.svg" width="32" alt="">
+    </button>
+  }
   @if (picker(); as pk) {
     <div class="kb-pick" role="dialog" [attr.aria-label]="groupLabel()(pk.items.length)" [style.left.px]="pk.x" [style.top.px]="pk.y">
       <div class="kb-pick-h">{{ groupLabel()(pk.items.length) }}</div>

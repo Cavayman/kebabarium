@@ -17,6 +17,7 @@ import { LogoTileComponent } from './logo-tile.component';
 })
 export class PlaceCardComponent {
   readonly placeId = input.required<number>();
+  readonly champion = input(false);
   readonly city = input('lviv');
   /** Full page mode: more reviews, no close button. */
   readonly full = input(false);

@@ -93,6 +93,19 @@ describe('MapComponent', () => {
     fixture.detectChanges();
     const labels = [...fixture.nativeElement.querySelectorAll('.tag')].map((e: HTMLElement) => e.textContent?.trim());
     expect(labels).toEqual(['4.7 P2', '4.8 P4', '5.0 P1']);
+    const clicked = vi.fn();
+    fixture.componentInstance.placeClick.subscribe(clicked);
+    fixture.nativeElement.querySelector('.kb-crown').click();
+    expect(clicked).toHaveBeenCalledWith(2);
+
+    fixture.componentRef.setInput('places', [place(4, 4.8, { rank: 1 }), place(2, 4.7, { rank: 2 })]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.refreshLabels();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.kb-crown')).toHaveLength(1);
+    fixture.nativeElement.querySelector('.kb-crown').click();
+    expect(clicked).toHaveBeenLastCalledWith(4);
   });
 
   describe('places at one spot', () => {

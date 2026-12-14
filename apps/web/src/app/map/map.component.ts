@@ -72,6 +72,8 @@ export class MapComponent {
   readonly moved = output<void>();
 
   readonly labels = signal<Label[]>([]);
+  readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
+  readonly championTitle = input('№1');
   readonly failed = signal(false);
   readonly picker = signal<Picker | null>(null);
   /** Places with grouped ones moved apart; recomputed when the places change. */
@@ -331,6 +333,7 @@ export class MapComponent {
     const all = this.places();
     if (!this.columns()) {
       if (this.labels().length) this.labels.set([]);
+      this.crown.set(null);
       const el = this.mapEl().nativeElement;
       this.markers.set(layoutMarkers(this.ordered(), spot => p.project(spot), el.clientWidth, el.clientHeight,
         this.mapZoom() >= 15));
@@ -354,9 +357,25 @@ export class MapComponent {
       };
     };
     const visible: Label[] = [];
+    const first = top[0];
+    const leader = first?.rank === 1 && !this.dimmed().has(first.id) ? label(first, false) : null;
+    const crown = leader ? { id: leader.id, name: leader.text, x: leader.x, y: leader.y } : null;
+    if (crown && this.wraps) {
+      // A neighbour can sit just behind the champion. Lift the crown slightly
+      // without losing its visual connection to the winning wrap.
+      for (const lift of [0, 8, 16, 24]) {
+        if (this.wraps.labelSpace(crown.id, crown.x, crown.y - lift, 32)) {
+          crown.y -= lift;
+          break;
+        }
+      }
+    }
+    this.crown.set(crown);
     for (const item of [...top.map(x => label(x,false)), ...moved.map(x => label(x,true))]) {
+      if (crown && item.id === crown.id) item.y = crown.y - 30;
       if (this.wraps) {
         const fits = (width: number) => this.wraps!.labelSpace(item.id,item.x,item.y,width) &&
+          (!crown || crown.id === item.id || Math.abs(item.y-crown.y) >= 30 || Math.abs(item.x-crown.x) > width/2 + 18) &&
           !visible.some(other => Math.abs(item.y-other.y) < 27 && Math.abs(item.x-other.x) < width/2 + (other.text ? 110 : 23));
         if (!fits(Math.min(220,56 + item.text.length*7))) {
           if (!item.score || !fits(46)) continue;
