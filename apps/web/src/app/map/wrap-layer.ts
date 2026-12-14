@@ -14,6 +14,8 @@ uniform int reacting;
 uniform float bounce;
 out vec3 rgb;
 out vec3 local;
+out vec2 facing;
+flat out vec4 expression; // face visibility, blink, wink, brightness
 flat out float material;
 flat out float rating;
 void main() {
@@ -37,8 +39,22 @@ void main() {
   }
   float c = cos(style.y), s = sin(style.y);
   p.xy = mat2(c,s,-s,c) * p.xy;
+  facing = p.xy;
   float pulse = gl_InstanceID == reacting ? bounce : 0.;
-  p.z *= anchor.w * growth * (1. + pulse*.16);
+  float visible = rating == -2. ? 0. : smoothstep(11.,18.,anchor.z);
+  float blink = 0., lean = 0., breath = 0.;
+  if (visible > 0. && time > 0. && style.z > .5) {
+    float phase = mod(time + style.w, 5.4);
+    blink = 1. - smoothstep(.04,.18,abs(phase - .5));
+    float beat = sin(phase * 2.3271);
+    breath = .018 * beat * visible;
+    lean = .05 * visible * (1. - smoothstep(.0,.8,abs(phase-.6)));
+    if (sin(style.w) < 0.) lean *= -1.;
+  }
+  expression = vec4(visible,blink,smoothstep(.08,.55,pulse),style.z);
+  // Bend around the base so the pin stays on its geographic position.
+  p.x += (lean + .085*pulse)*p.z;
+  p.z *= anchor.w * growth * (1. + pulse*.13 + breath);
   p.xy *= 1. - .08*pulse;
   rgb *= 1. + .2*pulse;
   vec2 xy = anchor.xy + anchor.z*vec2(p.x, -p.z*sin(pitch) - p.y*cos(pitch));
@@ -51,6 +67,8 @@ const fragment = `#version 300 es
 precision highp float;
 in vec3 rgb;
 in vec3 local;
+in vec2 facing;
+flat in vec4 expression;
 flat in float material;
 flat in float rating;
 out vec4 color;
@@ -60,6 +78,28 @@ void main() {
     float u = atan(local.y,local.x);
     float grill = abs(fract(local.z*4. + .86*sin(u))-.5);
     col *= mix(.54,1.,smoothstep(.02,.15,grill));
+    // Draw on the front of the flatbread, independent of the camera bearing.
+    if (expression.x > 0. && facing.y < 0.) {
+      vec2 f = vec2(facing.x, local.z - 1.38);
+      float aa = clamp(fwidth(f.x)*.65,.01,.055);
+      float mask = expression.x * (1. - smoothstep(.17,.29,abs(f.y)));
+      vec3 skin = mix(col, rgb, .9);
+      vec3 ink = vec3(.14,.055,.045)*expression.w;
+      bool sad = rating >= 0. && rating < 3.;
+      vec2 cheek = vec2(abs(f.x)-.30,(f.y+.052)*1.6);
+      skin = mix(skin, vec3(1.,.27,.24)*expression.w, .76*(1.-smoothstep(.04,.11,length(cheek))));
+      float shut = max(expression.y, f.x > 0. ? expression.z : 0.);
+      vec2 eye = vec2(abs(f.x)-.194,f.y-.054);
+      float openEye = length(eye*vec2(1.,.79))-.077;
+      float lid = length(vec2(eye.x,eye.y-.025+abs(eye.x)*.53)*vec2(.48,1.))-.036;
+      skin = mix(skin,ink,1.-smoothstep(-aa,aa,mix(openEye,lid,shut)));
+      float shine = length(eye-vec2(-.018,.032));
+      skin = mix(skin,vec3(expression.w),(1.-shut)*(1.-smoothstep(.009,.027+aa*.4,shine)));
+      float curve = (sad ? -1. : 1.) * (5.*f.x*f.x-.021);
+      float smile = max(abs(f.y+.092-curve)-.026,abs(f.x)-.092);
+      skin = mix(skin,ink,1.-smoothstep(-aa,aa,smile));
+      col = mix(col,skin,mask);
+    }
   }
   if (material == 3.) {
     float ix = floor(atan(local.y,local.x)*3.1831);
@@ -98,6 +138,7 @@ export class WrapLayer {
   private reaction = -Infinity;
   private activeId = -1;
   private flies = false;
+  private awake = false;
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly clock: WebGLUniformLocation | null;
   private readonly growth: WebGLUniformLocation | null;
@@ -170,6 +211,7 @@ export class WrapLayer {
     this.hits.length = 0;
     this.heights.clear();
     this.flies = false;
+    this.awake = false;
     if (this.data.length < places.length * 8) this.data = new Float32Array(places.length * 8);
     for (const p of places) {
       const { x, y } = map.project(p);
@@ -180,6 +222,7 @@ export class WrapLayer {
       const rating = p.status === 'dead' ? -2 : (p.score ?? -1);
       if (rating >= 0 && rating < 3) this.flies = true;
       const light = dimmed.has(p.id) ? 0.32 : p.status === 'dead' ? 0.52 : p.id === selected ? 1.25 : 1;
+      if (width > 11 && light >= 1 && rating !== -2) this.awake = true;
       const angle = p.id * 2.4;
       const offset = this.hits.length * 8;
       this.data[offset] = x;
@@ -241,7 +284,7 @@ export class WrapLayer {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.timer);
     const now = performance.now();
-    const t = Math.min(1, (now - this.reaction) / 850);
+    const t = this.reduced.matches ? 1 : Math.min(1, (now - this.reaction) / 850);
     gl.uniform1i(this.reacting, t < 1 ? this.hits.findIndex((h) => h.id === this.activeId) : -1);
     gl.uniform1f(this.bounce, Math.sin(t * 3 * Math.PI) * (1 - t));
     const k = this.reduced.matches ? 1 : Math.min(1, (now - this.start) / 540);
@@ -250,10 +293,10 @@ export class WrapLayer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vertices, this.hits.length);
     if (k < 1 || t < 1) this.frame = requestAnimationFrame(this.paint);
-    else if (this.flies && !this.reduced.matches && !document.hidden)
+    else if ((this.flies || this.awake) && !this.reduced.matches && !document.hidden)
       this.timer = window.setTimeout(() => {
         this.frame = requestAnimationFrame(this.paint);
-      }, 50);
+      }, this.flies ? 50 : 80);
   };
 
   clear(): void {
@@ -262,6 +305,7 @@ export class WrapLayer {
     this.hits.length = 0;
     this.heights.clear();
     this.flies = false;
+    this.awake = false;
     this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
   }
 

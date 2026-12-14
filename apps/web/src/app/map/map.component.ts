@@ -122,8 +122,11 @@ export class MapComponent {
       this.scheduleLabels();
     });
     effect(() => {
-      this.selected();
-      if (this.providerReady()) untracked(() => this.refreshLabels());
+      const id = this.selected();
+      if (this.providerReady()) untracked(() => {
+        this.refreshLabels();
+        if (id != null && this.columns()) this.wraps?.react(id);
+      });
     });
     effect(() => {
       const c = this.city();
