@@ -15,6 +15,7 @@ uniform float bounce, reactionAge;
 out vec3 rgb;
 out vec3 local;
 out vec2 facing;
+out vec3 viewPos;
 flat out float palette;
 flat out float pixel;
 flat out vec4 expression; // face visibility, blink, wink, brightness
@@ -27,6 +28,7 @@ void main() {
   material = part;
   local = pos;
   vec3 p = pos;
+  viewPos = pos;
   bool arm = part == 9. || part == 15.;
   if (part == 15.) p = vec3(.37*sign(pos.x),-.49,.971);
   rgb = tint;
@@ -211,6 +213,7 @@ void main() {
   rgb *= 1. + .2*pulse;
   vec2 xy = anchor.xy + anchor.z*vec2(p.x, -p.z*sin(pitch) - p.y*cos(pitch));
   float depth = anchor.y + anchor.z * (p.z*cos(pitch)-p.y*sin(pitch));
+  viewPos = vec3(p.x, p.z*sin(pitch)+p.y*cos(pitch), p.z*cos(pitch)-p.y*sin(pitch));
   gl_Position = vec4(xy/size*vec2(2.,-2.)+vec2(-1.,1.), .5-depth/size.y*.65, 1.);
   rgb *= style.z;
 }`;
@@ -220,6 +223,7 @@ precision highp float;
 in vec3 rgb;
 in vec3 local;
 in vec2 facing;
+in vec3 viewPos;
 flat in float palette;
 flat in float pixel;
 flat in vec4 expression;
@@ -307,8 +311,52 @@ vec3 appaFace(vec2 f) {
   return fur*expression.w;
 }
 
+// Cel lighting in camera space. Round surfaces use continuous normals so
+// the shadow boundary doesn't jump between facets when the camera turns.
+vec3 celShade(vec3 base, vec3 normal) {
+  float detail = 1.-smoothstep(.024,.060,pixel);
+  bool face = material == 1.;
+  bool band = material == 11.;
+  bool sleeve = material == 2. || material == 3.;
+  bool roundPart = face || band || sleeve || material == 9.;
+  if (face || band || sleeve) {
+    vec2 radial = facing;
+    if (face) radial.x /= .79;
+    float lift = face ? (local.z-1.38)*1.45 : 0.;
+    normal = normalize(vec3(radial.x, lift, max(.02,-radial.y)));
+  } else if (material == 9.) {
+    normal = normalize(vec3(local.x-sign(local.x)*.37,local.z-.971,-local.y-.49));
+  }
+  float light = dot(normal,vec3(-.62,.57,.54));
+  float aa = min(.12,pixel*1.65);
+  float mid = smoothstep(.04-aa,.04+aa,light);
+  float bright = smoothstep(.74-aa,.74+aa,light);
+  vec3 tint = mix(vec3(.66,.63,.81),vec3(1.,.98,1.),mid);
+  vec3 shaded = base * (tint + bright*vec3(.10,.075,.045));
+  // Cool reflected edge opposite the warm key light.
+  float rim = (1.-smoothstep(.18,.46,normal.z))*smoothstep(.42,.84,normal.x);
+  shaded += rim*vec3(.20,.25,.34)*expression.w;
+  if (face) {
+    float brim = 1.584 + .065*abs(normal.x) + .029*normal.x;
+    shaded *= mix(vec3(1.),vec3(.70,.65,.82),smoothstep(brim-pixel,brim+pixel,local.z));
+    float cheek = length(vec2(abs(facing.x)-.34,(local.z-1.34)*1.85));
+    shaded += vec3(.26,.17,.14)*paint(cheek-.039)*detail*expression.w;
+  }
+  if (band) {
+    float shine = abs(local.x+.08-.47*(local.z-1.79));
+    shaded += vec3(.30,.33,.38)*paint(shine-.023)*detail*expression.w;
+  }
+  if (sleeve) shaded *= 1.-.36*smoothstep(.74,.94,local.z);
+  // Ink along silhouettes and the edge of the forehead protector.
+  float ink = (1.-smoothstep(.12,.33,normal.z))*(roundPart ? 1. : .45);
+  if (band) ink = max(ink,paint(.125-abs(local.z-1.79)));
+  shaded = mix(shaded,vec3(.095,.055,.16)*expression.w,ink*.88*detail);
+  return mix(base,shaded,.40+.60*detail);
+}
+
 void main() {
   vec3 col = rgb;
+  vec3 geometric = cross(dFdx(viewPos),dFdy(viewPos));
   if (material == 19.) {
     vec2 q = local.xy;
     float t = local.z;
@@ -419,6 +467,9 @@ void main() {
   if (material == 11.) col = headband();
   if (material == 12. || material == 13.) col = scarf()*expression.w*(material == 12. ? 1. : .74);
   if (material == 15.) col = mix(vec3(.21,.19,.35),scarf(),smoothstep(.58,.68,local.z))*expression.w;
+  if (material <= 15. && material != 5. && material != 6. && material != 10. && rating != -2.) {
+    col = celShade(col,normalize(geometric));
+  }
   color = vec4(col,1.);
 }`;
 
