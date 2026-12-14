@@ -4,7 +4,7 @@ import type { NearResponse } from '@kebabarium/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { ConfigStore } from '../core/config.store';
-import type { LngLat } from '../map/map-provider';
+import { metersPerPixel, type LngLat } from '../map/map-provider';
 import type { Radar } from '../map/radar';
 import { ToastService } from '../ui/toast';
 
@@ -15,13 +15,20 @@ export type NearPhase = 'idle' | 'locating' | 'pick' | 'scanning' | 'done';
 export interface NearbyHost {
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void>;
   radar(): Radar | null;
+  celebrate?(id: number): void;
   /** Only these columns stay lit; null = all lit. */
   setLit(ids: Set<number> | null): void;
 }
 
 const ZOOM: Record<Radius, number> = { 1: 14.2, 2: 13.4, 5: 12.2 };
-const SCAN_MS = 2500;
+const REVEAL_MS = 620;
 const GPS_TIMEOUT_MS = 8000;
+
+/** Leave room at the edges for the score bubbles, especially in portrait. */
+function scanZoom(c: LngLat, km: Radius): number {
+  const radiusPx = .41 * Math.min(innerWidth, innerHeight);
+  return Math.min(ZOOM[km], Math.log2(radiusPx * metersPerPixel(c.lat, 0) / (km * 1000)));
+}
 
 /** "Поруч": GPS → fly → radar scan → nearby list; manual point when GPS is unavailable (spec §2). */
 @Injectable()
@@ -41,11 +48,17 @@ export class NearbyService {
     this.host = host;
   }
 
-  async start(): Promise<void> {
+  async start(manual = false): Promise<void> {
     this.close();
+    if (manual) {
+      this.phase.set('pick');
+      return;
+    }
+    const run = this.run;
     this.phase.set('locating');
     this.toast.show(this.t.translate('near.locating'), 2500);
     const pos = await this.locate();
+    if (run !== this.run) return;
     if (!pos || !this.inSomeCity(pos)) {
       this.phase.set('pick');
       this.toast.show(this.t.translate('near.noGps'), 6000);
@@ -69,6 +82,7 @@ export class NearbyService {
   close(): void {
     this.run++;
     this.host?.radar()?.hide();
+    this.center.set(null);
     this.host?.setLit(null);
     this.result.set(null);
     this.phase.set('idle');
@@ -77,21 +91,31 @@ export class NearbyService {
   private async scan(c: LngLat, r?: Radius): Promise<void> {
     const run = ++this.run;
     this.center.set(c);
+    if (this.result()) this.host?.setLit(null);
     this.phase.set('scanning');
-    const started = Date.now();
-    const [res] = await Promise.all([
-      firstValueFrom(this.api.near(c.lat, c.lng, r)).catch(() => null),
-      this.host?.flyTo(c, ZOOM[r ?? 1], 45),
-    ]);
+    this.host?.radar()?.show(c, r ?? 1);
+    this.toast.show(this.t.translate('near.scanning'), 1800);
+    const request = firstValueFrom(this.api.near(c.lat, c.lng, r)).catch(() => null);
+    // A quick response can widen the first flight. Don't stall the camera on a slow network.
+    const early = r ? null : await Promise.race([request, new Promise<null>(ok => setTimeout(() => ok(null), 150))]);
+    if (run !== this.run) return;
+    const initial = r ?? early?.radiusKm ?? 1;
+    if (initial !== (r ?? 1)) this.host?.radar()?.setRadius(initial);
+    const [res] = await Promise.all([request, this.host?.flyTo(c, scanZoom(c,initial), 45)]);
     if (run !== this.run) return;
     const km = (res?.radiusKm ?? r ?? 1) as Radius;
-    if (!r && km !== 1) await this.host?.flyTo(c, ZOOM[km], 45);
-    this.host?.radar()?.show(c, km);
-    const rest = SCAN_MS - (Date.now() - started);
-    if (rest > 0) await new Promise((ok) => setTimeout(ok, rest));
+    if (km !== initial) {
+      this.host?.radar()?.setRadius(km);
+      await this.host?.flyTo(c, scanZoom(c,km), 45);
+      if (run !== this.run) return;
+    }
+    const result = res ?? { radiusKm: km, autoWidened: false, items: [] };
+    this.host?.radar()?.reveal(result.items);
+    if (result.items[0]) this.host?.celebrate?.(result.items[0].id);
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      await new Promise(ok => setTimeout(ok, REVEAL_MS));
     if (run !== this.run) return;
     this.host?.radar()?.finish();
-    const result = res ?? { radiusKm: km, autoWidened: false, items: [] };
     this.host?.setLit(new Set(result.items.map((i) => i.id)));
     this.result.set(result);
     this.phase.set('done');

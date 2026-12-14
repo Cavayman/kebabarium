@@ -176,7 +176,11 @@ export class MapComponent {
         this.mapClick.emit(c);
       });
       this.offMove = p.onMove(() => this.scheduleLabels());
-      this.radar = new Radar(p, this.overlayEl().nativeElement);
+      this.radar = new Radar(p, this.overlayEl().nativeElement, item => {
+        const spot = this.shownById.get(item.id);
+        const {x,y} = p.project(spot ?? item);
+        return { x, y: y - (spot ? this.columnTopPx(spot) : 32) };
+      });
       this.providerReady.set(true);
       this.ready.emit();
     } catch (e) {
@@ -283,6 +287,10 @@ export class MapComponent {
 
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
     return this.provider ? this.provider.flyTo(c, zoom, this.columns() ? pitch : 0) : Promise.resolve();
+  }
+
+  celebrateNearby(id: number): void {
+    if (this.columns()) this.wraps?.react(id);
   }
 
   /** Plays the review-drop animation over a place's column. */

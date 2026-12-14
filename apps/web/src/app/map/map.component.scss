@@ -210,13 +210,29 @@ kb-map {
     transform: translate(-50%, -50%);
   }
   .radar-area {
-    background: radial-gradient(circle, rgba(255, 122, 0, 0.06) 0, rgba(255, 122, 0, 0.1) 60%, rgba(255, 122, 0, 0.18) 100%);
+    background: radial-gradient(circle closest-side, #ff9b2900 30%, #ff942012 82%, #ff801636);
     border: 1.5px solid rgba(255, 154, 51, 0.6);
+    &::before, &::after {
+      content: '';
+      position: absolute;
+      inset: 16.66%;
+      border: 1px dashed #ffb44d70;
+      border-radius: 50%;
+    }
+    &::after { inset: 33.33%; }
   }
   .radar-sweep {
     will-change: transform;
     background: conic-gradient(from 0deg, transparent 0deg, transparent 290deg, rgba(255, 122, 0, 0.3) 350deg, rgba(255, 179, 71, 0.6) 360deg);
-    animation: kb-spin 1.6s linear infinite;
+    animation: kb-spin 1.35s linear infinite;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      width: 2px;
+      height: 50%;
+      background: linear-gradient(#ffce88, #ff9a2950);
+    }
   }
   .radar-ring {
     border: 2px solid var(--acc2);
@@ -231,6 +247,8 @@ kb-map {
     }
   }
   .radar.done .radar-sweep,
+  .radar.done .radar-area::before,
+  .radar.done .radar-area::after,
   .radar.done .radar-ring {
     display: none;
   }
@@ -243,8 +261,99 @@ kb-map {
     border-radius: 50%;
     background: #fff;
     border: 4px solid var(--acc);
-    box-shadow: 0 0 0 5px rgba(255, 122, 0, 0.2);
+    box-shadow: 0 0 0 4px #15151580;
   }
+  .radar-scout {
+    position: absolute;
+    left: -27px;
+    top: -66px;
+    width: 54px;
+    height: 54px;
+    transform-origin: 50% 115%;
+    animation: kb-sniff 1s ease-in-out infinite;
+    .sniffer { width: 100%; height: 100%; }
+    .happy, .sad { display: none; }
+    .eyes { animation: kb-look 1s ease-in-out infinite; }
+    i {
+      position: absolute;
+      top: 2px;
+      left: 8px;
+      width: 7px;
+      height: 16px;
+      border-left: 2px solid #ffebc9;
+      border-radius: 50%;
+      animation: kb-aroma 1s ease-out infinite backwards;
+      &:nth-of-type(2) { left: 24px; animation-delay: .2s; }
+      &:nth-of-type(3) { left: 39px; animation-delay: .4s; }
+    }
+  }
+  .radar.found .radar-scout {
+    animation: kb-got-it 1.1s ease both;
+    .happy { display: block; }
+    .eyes, i { display: none; }
+  }
+  .radar.empty .radar-scout {
+    .happy, .mouth { display: none; }
+    .sad, .eyes { display: block; animation: none; }
+  }
+  .radar-hit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    b {
+      display: block;
+      width: max-content;
+      border-radius: 20px;
+      background: var(--acc2);
+      border: 1px solid #ffdda6;
+      color: #271504;
+      padding: 3px 9px;
+      font-size: 13px;
+      box-shadow: 0 3px 8px #0008;
+      animation: kb-spark 1.25s ease-out both;
+      &::before, &::after {
+        position: absolute;
+        content: '✦';
+        left: -12px;
+        top: -7px;
+        color: #ffce83;
+      }
+      &::after { left: auto; right: -12px; top: 8px; }
+    }
+  }
+  &:has(.radar:not(.done)) .tag,
+  &:has(.radar-hit) .tag { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .radar *, .radar-hit b { animation: none !important; }
+    .radar-sweep, .radar-hit, .radar-scout i, .radar.done .radar-scout { display: none; }
+  }
+}
+
+@keyframes kb-sniff {
+  0%, 100% { transform: rotate(-10deg); }
+  25%, 75% { transform: translateY(-6px) scale(1.05); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes kb-look {
+  0%, 100% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+}
+@keyframes kb-aroma {
+  0% { opacity: 0; transform: translateY(0) scale(.4); }
+  30% { opacity: .85; transform: translate(3px,-9px); }
+  100% { opacity: 0; transform: translate(-3px,-24px); }
+}
+@keyframes kb-got-it {
+  0% { transform: scale(.96); }
+  25% { transform: translateY(-12px) rotate(9deg) scale(1.18); }
+  45%, 75% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.25); opacity: 0; }
+}
+@keyframes kb-spark {
+  0% { transform: translate(-50%,-60%) scale(.3); opacity: 0; }
+  22% { transform: translate(-50%,-165%) scale(1.14); opacity: 1; }
+  40%, 73% { transform: translate(-50%,-145%); opacity: 1; }
+  100% { transform: translate(-50%,-210%) scale(.92); opacity: 0; }
 }
 
 @keyframes kb-fall {

@@ -3,6 +3,31 @@ import { dropEmoji } from './emoji-drop';
 import { FakeMapProvider } from './testing';
 
 describe('Radar overlay', () => {
+  it('reveals up to six real scores and clears them before another search', () => {
+    vi.useFakeTimers();
+    try {
+      const host = document.createElement('div');
+      const radar = new Radar(new FakeMapProvider(), host);
+      const center = {lat: 49.83, lng: 24.02};
+      radar.show(center, 1);
+      radar.reveal(Array.from({length: 8}, (_,id) => ({...center,id,score: id ? null : 4.8,distanceM: id*100})));
+      expect(host.querySelectorAll('.radar-hit').length).toBe(6);
+      expect(host.querySelector('.radar-hit b')?.textContent).toBe('★ 4.8');
+      radar.finish();
+      vi.advanceTimersByTime(1800);
+      expect(host.querySelector('.radar-hit')).toBeNull();
+      radar.show(center,2);
+      radar.reveal([]);
+      expect(host.querySelector('.radar.empty')).not.toBeNull();
+      expect(host.querySelector('.radar-hit')).toBeNull();
+      radar.hide();
+      expect(host.childElementCount).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('is drawn to the real radius and rescales when the map moves', async () => {
     const host = document.createElement('div');
     const map = new FakeMapProvider();

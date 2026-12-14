@@ -34,7 +34,7 @@
     </section>
   }
 
-  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (near)="startNearby()"><kb-account /></kb-navbar>
+  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (near)="startNearby($event)"><kb-account /></kb-navbar>
 
   @if (dash()) {
     <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="selectedId.set($event)" />
@@ -47,7 +47,7 @@
       <kb-leaderboard-panel [city]="city()" [cityName]="title()" (pick)="focusPlace($event)" />
     }
     <kb-feed-panel [class.off]="!layout.isOpen('feed')" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
-    @if (nearby.result() && layout.isOpen('near')) {
+    @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
       <kb-nearby-panel [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" />
     }
     @if (nearby.phase() === 'pick') {

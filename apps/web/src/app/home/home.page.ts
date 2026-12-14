@@ -105,6 +105,7 @@ export class HomePage {
     this.nearby.attach({
       flyTo: (c, zoom, pitch) => this.map()?.flyTo(c, zoom, pitch) ?? Promise.resolve(),
       radar: () => this.map()?.radar ?? null,
+      celebrate: id => this.map()?.celebrateNearby(id),
       setLit: (ids) => {
         this.dimmed.set(ids ? new Set(this.places().filter((p) => !ids.has(p.id)).map((p) => p.id)) : new Set());
         if (ids) this.layout.open('near');
@@ -201,11 +202,11 @@ export class HomePage {
     this.reviewFor.set(placeId);
   }
 
-  startNearby(): void {
+  startNearby(manual = false): void {
     if (this.dash()) this.view.set('map'); // the radar lives on the map
     this.selectedId.set(null);
     if (this.layout.mobile()) this.layout.closeSheets();
-    void this.nearby.start();
+    void this.nearby.start(manual);
   }
 
   closeNearby(): void {

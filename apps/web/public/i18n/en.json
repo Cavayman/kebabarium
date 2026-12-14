@@ -135,7 +135,8 @@
   "near": {
     "title": "Near you",
     "locating": "Finding you…",
-    "scanning": "Looking for shawarma nearby…",
+    "manual": "Shift + click to choose a point without GPS",
+    "scanning": "Sniffing out shawarma…",
     "widened": "Few spots right next to you — widened the search to {{km}} km",
     "best": "best nearby",
     "walk": "{{min}} min walk",

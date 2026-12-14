@@ -62,7 +62,24 @@ describe('NearbyService', () => {
     http.expectNone(() => true);
   });
 
+  it('supports manual scans and ignores a response after closing', async () => {
+    geolocation(lviv.center);
+    host.celebrate = vi.fn();
+    await svc.start(true);
+    expect(svc.phase()).toBe('pick');
+    http.expectNone(() => true);
+    svc.mapClicked(lviv.center);
+    const request = http.expectOne(() => true);
+    svc.close();
+    request.flush({...empty,items:[{id:3}]});
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(host.celebrate).not.toHaveBeenCalled();
+    expect(svc.phase()).toBe('idle');
+    expect(svc.result()).toBeNull();
+  });
+
   it('scans around the user, dims everything else and shows the result', async () => {
+    host.celebrate = vi.fn();
     geolocation({ lat: 49.8375, lng: 24.0245 });
     const started = svc.start();
     await vi.advanceTimersByTimeAsync(0);
@@ -72,6 +89,8 @@ describe('NearbyService', () => {
     await vi.advanceTimersByTimeAsync(2600);
     expect(svc.phase()).toBe('done');
     expect(svc.result()?.autoWidened).toBe(true);
+    expect(host.flights).toHaveLength(1);
+    expect(host.celebrate).toHaveBeenCalledWith(3);
     expect([...host.dimmed!]).toEqual([3, 10]);
     await started;
   });

@@ -35,7 +35,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
         <button type="button" data-view="3d" [class.on]="view.view() === '3d'" [attr.aria-pressed]="view.view() === '3d'" [attr.title]="t('nav.view3d')" [attr.aria-label]="t('nav.view3d')" (click)="view.set('3d')"><kb-icon name="cube" [size]="15" /></button>
         <button type="button" data-view="dash" [class.on]="view.view() === 'dash'" [attr.aria-pressed]="view.view() === 'dash'" [attr.title]="t('nav.viewDash')" [attr.aria-label]="t('nav.viewDash')" (click)="view.set('dash')"><kb-icon name="chart" [size]="15" /></button>
       </div>
-      <button class="chip" type="button" [attr.aria-label]="t('nav.near')" (click)="near.emit()"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
+      <button class="chip" type="button" [attr.aria-label]="t('nav.near')" [title]="t('near.manual')" (click)="near.emit($event.shiftKey)"><kb-icon name="nav" [size]="15" /><span class="lbl">{{ t('nav.near') }}</span></button>
       <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" [attr.aria-label]="t('chat.title')" (click)="toggleChat()">
         <kb-icon name="users" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
       </button>
@@ -77,7 +77,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
 export class NavbarComponent {
   readonly cities = input<City[]>([]);
   readonly current = input<City | null>(null);
-  readonly near = output<void>();
+  readonly near = output<boolean>();
   readonly cityOpen = signal(false);
   protected readonly view = inject(ViewStore);
   private readonly layout = inject(LayoutStore);
