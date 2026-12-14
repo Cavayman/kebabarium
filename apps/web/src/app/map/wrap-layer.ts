@@ -755,9 +755,14 @@ export class WrapLayer {
       this.timer = window.setTimeout(this.paint, Math.ceil(this.movingUntil-now)+1);
     } else if (k < 1 || t < 1) this.frame = requestAnimationFrame(this.paint);
     else if ((this.flies || this.awake) && !this.reduced.matches) {
-      this.timer = window.setTimeout(() => {
-        this.frame = requestAnimationFrame(this.paint);
-      }, overview || this.hits.length <= 12 ? 26 : 42);
+      // Align idle animation to display frames without stacking a timer
+      // and a frame delay. Camera updates still paint immediately.
+      const tick = (stamp: number) => {
+        if (document.hidden) return;
+        if (stamp - now >= 30) this.paint();
+        else this.frame = requestAnimationFrame(tick);
+      };
+      this.frame = requestAnimationFrame(tick);
     }
   };
 

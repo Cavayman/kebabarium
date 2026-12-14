@@ -35,7 +35,13 @@ describe('3D wraps and compact markers', () => {
     expect(useOverview(300,false,false)).toBe(true);
     expect(useOverview(30,false,true)).toBe(true);
     expect(useOverview(15,true,true)).toBe(true);
-    expect(useOverview(15,false,true)).toBe(false);
+    expect(useOverview(15,false,true)).toBe(true);
+    expect(useOverview(15,false,false)).toBe(true);
+    expect(useOverview(7,false,true)).toBe(true);
+    expect(useOverview(6,false,true)).toBe(false);
+    expect(useOverview(6,true,true)).toBe(true);
+    expect(useOverview(9,false,false)).toBe(false);
+    expect(useOverview(10,false,false)).toBe(true);
     expect(useOverview(4,true,true)).toBe(false);
   });
   it('builds complete triangles with finite positions, colors and material IDs', () => {

@@ -21,7 +21,7 @@ export function atlasInstances(): Float32Array {
 }
 
 export function useOverview(count: number, moving: boolean, coarse: boolean): boolean {
-  return count > (moving ? 10 : coarse ? 24 : 48);
+  return count > (moving ? 4 : coarse ? 6 : 9);
 }
 
 export const overviewVertex = `#version 300 es
