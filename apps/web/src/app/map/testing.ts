@@ -49,6 +49,7 @@ export class FakeMapProvider implements MapProvider {
   zoom(): number {
     return this.z;
   }
+  bearing(): number { return 0; }
   pitch(): number {
     return this.p;
   }

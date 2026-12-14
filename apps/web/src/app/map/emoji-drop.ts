@@ -7,7 +7,7 @@ const LIFETIME_MS = 2800;
 export function dropEmoji(
   map: MapProvider,
   host: HTMLElement,
-  at: LngLat & { heightPx: number },
+  at: LngLat & { heightPx: number | (() => number) },
   stars: number | null,
   caption: string,
 ): void {
@@ -26,7 +26,8 @@ export function dropEmoji(
 
   const place = () => {
     const { x, y } = map.project(at);
-    el.style.transform = `translate(${x}px, ${y - at.heightPx}px)`;
+    const height = typeof at.heightPx === 'function' ? at.heightPx() : at.heightPx;
+    el.style.transform = `translate(${x}px, ${y - height}px)`;
   };
   place();
   const off = map.onMove(place);

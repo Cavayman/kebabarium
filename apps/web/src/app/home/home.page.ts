@@ -95,8 +95,11 @@ export class HomePage {
     });
     effect((onCleanup) => {
       const slug = this.city();
+      this.places.set([]);
+      this.statsLoaded = false;
+      this.stats.set(null);
       untracked(() => this.loadPlaces(slug));
-      const t = setInterval(() => this.loadPlaces(slug), PLACES_REFRESH_MS);
+      const t = setInterval(() => { if (!document.hidden) this.loadPlaces(slug); }, PLACES_REFRESH_MS);
       onCleanup(() => clearInterval(t));
     });
     this.nearby.attach({
@@ -111,12 +114,19 @@ export class HomePage {
   }
 
   private statsLoaded = false;
-  loadPlaces(slug: string): void {
+  private request = 0;
+  loadPlaces(slug: string, fresh = false): void {
+    const request = ++this.request;
     if (!this.statsLoaded) {
       this.statsLoaded = true;
-      this.api.stats(slug).subscribe({ next: (s) => this.stats.set(s), error: () => undefined });
+      this.api.stats(slug).subscribe({ next: (s) => { if (this.city() === slug) this.stats.set(s); }, error: () => undefined });
     }
-    this.api.places(slug).subscribe({ next: (p) => this.places.set(p), error: () => this.places.set([]) });
+    this.api.places(slug, fresh).subscribe({
+      next: (places) => {
+        if (request === this.request && this.city() === slug) this.places.set(places);
+      },
+      error: () => { /* Keep the current map during a temporary outage. */ },
+    });
   }
 
   onMapReady(): void {
@@ -169,7 +179,7 @@ export class HomePage {
         status: this.transloco.translate(r.status === 'published' ? 'review.statusPublished' : 'review.statusPending'),
       }),
     );
-    this.loadPlaces(this.city());
+    this.loadPlaces(this.city(), true);
     if (r.status === 'published') {
       const me = this.auth.me();
       this.map()?.drop(r.placeId, null, me ? me.displayName : '✨');

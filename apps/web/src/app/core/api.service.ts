@@ -47,8 +47,8 @@ export class ApiService {
   cities(): Observable<City[]> {
     return this.http.get<City[]>('/api/cities');
   }
-  places(city: string): Observable<PlaceSummary[]> {
-    return this.http.get<PlaceSummary[]>(`/api/cities/${city}/places`);
+  places(city: string, fresh = false): Observable<PlaceSummary[]> {
+    return this.http.get<PlaceSummary[]>(`/api/cities/${city}/places`, { cache: fresh ? 'reload' : 'default' });
   }
   place(id: number, limit?: number): Observable<PlaceDetail> {
     return this.http.get<PlaceDetail>(`/api/places/${id}`, { params: params({ limit }) });

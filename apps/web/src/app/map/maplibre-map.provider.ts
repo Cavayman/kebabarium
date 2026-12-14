@@ -180,6 +180,7 @@ export class MapLibreMapProvider implements MapProvider {
   zoom(): number {
     return this.map.getZoom();
   }
+  bearing(): number { return this.map.getBearing(); }
   pitch(): number {
     return this.map.getPitch();
   }

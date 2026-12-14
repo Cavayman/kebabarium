@@ -3,12 +3,39 @@ import type { City, PlaceSummary } from '@kebabarium/shared';
 import { MapComponent } from './map.component';
 import { MAP_PROVIDER_FACTORY } from './map-provider';
 import { FakeMapProvider } from './testing';
+import { wrapScale } from './wrap-layer';
+import { wrapMesh } from './wrap-mesh';
+import { layoutMarkers, markerOrder } from './markers';
 
 const city: City = { id: 1, slug: 'lviv', name: 'Львів', nameEn: 'Lviv', center: { lat: 49.832, lng: 24.022 }, zoom: 12.4, bbox: [23.9, 49.76, 24.13, 49.9], spots: 2 };
 const place = (id: number, score: number | null, extra: Partial<PlaceSummary> = {}): PlaceSummary => ({
   id, name: `P${id}`, lat: 49.83 + id * 0.01, lng: 24.02, district: null, address: null, status: 'open', deadReason: null, movedToPlaceId: null,
   chainId: null, chainName: null, logoUrl: null, score, ourScore: null, ourCount: 0, googleRating: null, googleRatingCount: null,
   googleAttribution: false, reviewCount: 0, ...extra,
+});
+
+describe('3D wraps and compact markers', () => {
+  it('builds complete triangles with finite positions, colors and material IDs', () => {
+    const mesh = wrapMesh();
+    expect(mesh.length).toBeGreaterThan(0);
+    expect(mesh.length % 21).toBe(0);
+    expect(mesh.every(Number.isFinite)).toBe(true);
+  });
+
+  it('gives the best wraps more height and keeps closed spots small', () => {
+    expect(wrapScale(place(1,5))).toBeGreaterThan(wrapScale(place(2,4)));
+    expect(wrapScale(place(2,4))).toBeGreaterThan(wrapScale(place(3,3)));
+    expect(wrapScale(place(1,5,{status:'dead'}))).toBeLessThan(wrapScale(place(2,null)));
+  });
+
+  it('keeps all 300 spots across row boundaries without losing the selected one', () => {
+    const spots = Array.from({length:300},(_,i) => place(i+1,4));
+    const ordered = markerOrder(spots,300,new Set());
+    const markers = layoutMarkers(ordered,p => ({x:p.id%20*30,y:48+Math.floor(p.id/20)*23}),800,600,true);
+    expect(markers[0]?.place.id).toBe(300);
+    expect(markers.length).toBeLessThan(300);
+    expect(new Set(markers.flatMap(m => m.ids)).size).toBe(300);
+  });
 });
 
 describe('MapComponent', () => {

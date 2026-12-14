@@ -36,6 +36,7 @@ export interface MapProvider {
   columnHeightPx(place: PlaceSummary): number;
   zoom(): number;
   pitch(): number;
+  bearing(): number;
   destroy(): void;
 }
 

@@ -74,10 +74,13 @@ describe('panels', () => {
       id, source: 'ours', author: 'oleg', stars, text: 'смачно', placeId, placeName: 'P', createdAt: '2026-11-06T10:00:00.000Z', emoji: '🤤',
     });
     http.expectOne(() => true).flush({ items: [], threadsStatus: 'ok', now: '2026-11-06T09:00:00.000Z' });
-    vi.advanceTimersByTime(15000);
+    const changed = vi.fn();
+    f.componentInstance.ratingsChanged.subscribe(changed);
+    vi.advanceTimersByTime(8000);
     http.expectOne((r) => r.params.get('since') === '2026-11-06T09:00:00.000Z').flush({ items: [item('r2', 5, 1), item('r1', 2, null)], threadsStatus: 'ok', now: '' });
     f.detectChanges();
     expect(f.nativeElement.querySelector('.typing')).not.toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(1200);
     f.detectChanges();
     expect(f.nativeElement.querySelectorAll('.msg:not(.typing)').length).toBe(1);

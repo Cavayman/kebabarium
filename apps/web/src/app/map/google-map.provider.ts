@@ -62,7 +62,7 @@ export class GoogleMapProvider implements MapProvider {
 
     const fire = () => this.moveCbs.forEach((cb) => cb());
     for (const ev of ['bounds_changed', 'tilt_changed', 'heading_changed', 'zoom_changed']) this.map.addListener(ev, fire);
-    this.map.addListener('zoom_changed', () => this.render());
+    this.map.addListener('zoom_changed', () => { if (this.places.length) this.render(); });
     this.map.addListener('click', (e: google.maps.MapMouseEvent) => {
       // deck's pick handler runs in the same tick; let it win
       setTimeout(() => {
@@ -214,6 +214,7 @@ export class GoogleMapProvider implements MapProvider {
   zoom(): number {
     return this.map?.getZoom() ?? 13;
   }
+  bearing(): number { return this.map.getHeading() ?? 0; }
   pitch(): number {
     return this.map?.getTilt() ?? 58;
   }

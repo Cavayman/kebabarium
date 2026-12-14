@@ -22,7 +22,7 @@ describe('ViewStore', () => {
   it('starts on the 3D map and remembers the dashboard choice', () => {
     TestBed.configureTestingModule({});
     const v = TestBed.inject(ViewStore);
-    expect(v.view()).toBe('map');
+    expect(v.view()).toBe('3d');
     v.set('dash');
     expect(localStorage.getItem('kb.view')).toBe('dash');
     TestBed.resetTestingModule();
@@ -42,7 +42,7 @@ describe('navbar view switch', () => {
     const f = TestBed.createComponent(NavbarComponent);
     f.detectChanges();
     const btn = (v: string) => f.nativeElement.querySelector(`[data-view="${v}"]`) as HTMLButtonElement;
-    expect(btn('map').getAttribute('aria-pressed')).toBe('true');
+    expect(btn('3d').getAttribute('aria-pressed')).toBe('true');
     btn('dash').click();
     f.detectChanges();
     expect(TestBed.inject(ViewStore).view()).toBe('dash');

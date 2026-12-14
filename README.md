@@ -1,6 +1,8 @@
 # Кебабаріум
 
-Fan site for rating shawarma/kebab spots. The default map groups nearby places into clusters and shows ratings on individual markers. Switch to the 3D view for rating columns or open the dashboard for city statistics. The browser remembers your choice.
+Fan site for rating shawarma/kebab spots. The default 3D map uses taller wraps for higher scores and shared plates for neighbouring places. Tap a crowded plate to choose a spot. Switch to the compact rating map for clusters or open the dashboard for city statistics. The browser remembers your choice.
+
+The 3D overlay renders one instanced WebGL2 mesh and falls back to native columns if unavailable. The active feed polls every eight seconds while the tab is visible. Incoming published ratings trigger a map refresh, and the full list also refreshes every two minutes.
 
 - `apps/worker` — Cloudflare Worker (Hono API, D1, hourly cron sync with Google Places + Threads), also serves the web app.
 - `apps/web` — Angular app.

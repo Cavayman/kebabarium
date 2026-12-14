@@ -13,9 +13,9 @@ export interface DropEvent {
 }
 
 type Filter = 'all' | ReviewSource;
-const POLL_MS = 15_000;
-const TYPING_MS = 1_100;
-const GAP_MS = 2_600;
+const POLL_MS = 8_000;
+const TYPING_MS = 550;
+const GAP_MS = 1_600;
 const KEEP = 30;
 const AVATAR_COLORS = ['#ff7a00', '#4f8cff', '#3ee07a', '#b06bff', '#ffb347', '#ff6b8a'];
 
@@ -29,6 +29,7 @@ const AVATAR_COLORS = ['#ff7a00', '#4f8cff', '#3ee07a', '#b06bff', '#ffb347', '#
 export class FeedPanel {
   readonly city = input.required<string>();
   readonly drop = output<DropEvent>();
+  readonly ratingsChanged = output<void>();
   readonly pick = output<number>();
 
   readonly filters: Filter[] = ['all', 'ours', 'google', 'threads'];
@@ -43,7 +44,7 @@ export class FeedPanel {
   private since: string | null = null;
   private queue: FeedItem[] = [];
   private pumping = false;
-  private timers: ReturnType<typeof setTimeout>[] = [];
+  private timer?: ReturnType<typeof setTimeout>;
   private poll?: ReturnType<typeof setInterval>;
   private sub?: Subscription;
 
@@ -60,18 +61,23 @@ export class FeedPanel {
       const el = this.log()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;
     });
-    inject(DestroyRef).onDestroy(() => this.stop());
+    const resume = () => this.fetchNew(this.city(), this.filter());
+    document.addEventListener('visibilitychange', resume);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', resume);
+      this.stop();
+    });
   }
 
   private stop(): void {
     clearInterval(this.poll);
-    this.timers.forEach(clearTimeout);
-    this.timers = [];
+    clearTimeout(this.timer);
     this.sub?.unsubscribe();
   }
 
   private restart(city: string, filter: Filter): void {
     this.stop();
+    this.since = null;
     this.queue = [];
     this.pumping = false;
     this.typing.set(false);
@@ -88,7 +94,8 @@ export class FeedPanel {
 
   private fetchNew(city: string, filter: Filter): void {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    this.sub?.unsubscribe();
+    if (this.sub && !this.sub.closed) return;
+    if (!this.since) return this.restart(city,filter);
     this.sub = this.api.feed(city, { source: filter, since: this.since ?? undefined }).subscribe({
       next: (res) => {
         this.threadsDown.set(res.threadsStatus === 'unavailable');
@@ -96,9 +103,11 @@ export class FeedPanel {
         const fresh = res.items.filter((i) => !known.has(i.id));
         if (!fresh.length) return;
         this.since = fresh[0]!.createdAt > (this.since ?? '') ? fresh[0]!.createdAt : this.since;
+        if (fresh.some(i => i.placeId != null && i.stars != null && !i.ownPending)) this.ratingsChanged.emit();
         this.queue.push(...fresh.reverse());
         this.pump();
       },
+      error: () => { /* Keep the last successful cursor and retry on the next poll. */ },
     });
   }
 
@@ -109,19 +118,16 @@ export class FeedPanel {
     if (!next) return;
     this.pumping = true;
     this.typing.set(true);
-    this.timers.push(
-      setTimeout(() => {
-        this.typing.set(false);
-        this.items.update((all) => [...all, next].slice(-KEEP));
-        if (next.placeId != null) this.drop.emit({ placeId: next.placeId, stars: next.stars, caption: this.caption(next) });
-        this.timers.push(
-          setTimeout(() => {
-            this.pumping = false;
-            this.pump();
-          }, GAP_MS),
-        );
-      }, TYPING_MS),
-    );
+    this.timer = setTimeout(() => {
+      this.typing.set(false);
+      this.items.update((all) => [...all, next].slice(-KEEP));
+      if (next.placeId != null && !next.ownPending)
+        this.drop.emit({ placeId: next.placeId, stars: next.stars, caption: this.caption(next) });
+      this.timer = setTimeout(() => {
+        this.pumping = false;
+        this.pump();
+      }, GAP_MS);
+    }, TYPING_MS);
   }
 
   caption(i: FeedItem): string {
