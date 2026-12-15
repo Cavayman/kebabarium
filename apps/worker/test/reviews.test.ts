@@ -1,5 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
-import type { FeedResponse, PlaceDetail, ReviewResult } from '@kebabarium/shared';
+import type { FeedResponse, PlaceDetail, PlaceSummary, ReviewResult } from '@kebabarium/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { publishDue } from '../src/services/publisher';
 import { app } from '../src/index';
@@ -135,6 +135,40 @@ describe('anonymous reviews', () => {
 });
 
 describe('production review access', () => {
+  it('uses a Google session and immediately exposes published stars and edits to the map', async () => {
+    const session = await loginAs('map-reviewer');
+    await env.DB.prepare(`INSERT INTO places (id, city_id, name, norm_name, lat, lng, status, google_rating, google_rating_count)
+      VALUES (150, 1, 'Тест', 'тест', 49.84, 24.01, 'open', 4.4, 58)`).run();
+    expect(session).toBeTruthy();
+    const prod = { ...env, ENVIRONMENT: 'production' as const };
+    const marker = async () => {
+      const res = await app.request('/api/cities/lviv/places', {}, prod);
+      expect(res.status).toBe(200);
+      return (await res.json() as PlaceSummary[]).find(p => p.id === 150);
+    };
+    expect(await marker()).toMatchObject({ score: 4.4, ourCount: 0 });
+    for (const [stars, score] of [[5, 4.7], [1, 2.7]] as const) {
+      const res = await app.request('/api/places/150/reviews', {
+        method: 'POST', headers: { ...MUTATE_HEADERS, Cookie: session!, 'CF-Connecting-IP': '198.18.1.5' },
+        body: JSON.stringify({ stars, text: 'Тестовий відгук' }),
+      }, prod);
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ status: 'published' });
+      expect(await marker()).toMatchObject({ score, ourScore: stars, ourCount: 1, reviewCount: 59 });
+      const detail = await app.request('/api/places/150', {}, prod);
+      expect(await detail.json()).toMatchObject({ score, reviews: [{ stars, text: 'Тестовий відгук' }] });
+    }
+    for (const method of ['POST', 'PUT']) {
+      const route = method === 'POST' ? 'reviews' : 'rating';
+      const held = await app.request(`/api/places/150/${route}`, {
+        method, headers: { ...MUTATE_HEADERS, Cookie: session! },
+        body: JSON.stringify({ stars: 5, text: 'https://spam.example' }),
+      }, prod);
+      expect(await held.json()).toMatchObject({ status: 'pending' });
+      expect(await marker()).toMatchObject({ score: 4.4, ourCount: 0 });
+    }
+  });
+
   it('requires a session even if a guest provides a Turnstile token', async () => {
     const prod = { ...env, ENVIRONMENT: 'production' as const };
     const config = await app.request('/api/config', {}, prod);

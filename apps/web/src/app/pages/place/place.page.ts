@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, numberAttribute, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, numberAttribute, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -37,6 +37,7 @@ export class PlacePage {
   readonly city = input.required<string>();
   readonly id = input.required({ transform: numberAttribute });
   readonly reviewing = signal(false);
+  private readonly card = viewChild(PlaceCardComponent);
   readonly place = signal<PlaceSummary | null>(null);
   private readonly title = inject(Title);
   private readonly toast = inject(ToastService);
@@ -48,6 +49,7 @@ export class PlacePage {
   }
 
   onReviewed(status: 'published' | 'pending'): void {
+    this.card()?.refresh();
     this.toast.show(this.t.translate('review.sent', { status: this.t.translate(status === 'published' ? 'review.statusPublished' : 'review.statusPending') }));
   }
 }

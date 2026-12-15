@@ -70,6 +70,7 @@ export class HomePage {
   });
 
   readonly map = viewChild(MapComponent);
+  private readonly card = viewChild(PlaceCardComponent);
   readonly places = signal<PlaceSummary[]>([]);
   readonly championId = computed(() => this.places().find(p => p.rank === 1)?.id);
   readonly dimmed = signal<Set<number>>(new Set());
@@ -107,7 +108,8 @@ export class HomePage {
       this.places.set([]);
       this.statsLoaded = false;
       this.stats.set(null);
-      untracked(() => this.loadPlaces(slug));
+      // A review on the standalone place page may have changed the cached city scores.
+      untracked(() => this.loadPlaces(slug, true));
       const t = setInterval(() => { if (!document.hidden) this.loadPlaces(slug); }, PLACES_REFRESH_MS);
       onCleanup(() => clearInterval(t));
     });
@@ -196,7 +198,9 @@ export class HomePage {
         status: this.transloco.translate(r.status === 'published' ? 'review.statusPublished' : 'review.statusPending'),
       }),
     );
+    // A moderated edit can remove a previously published score.
     this.loadPlaces(this.city(), true);
+    if (this.selectedId() === r.placeId) this.card()?.refresh();
     if (r.status === 'published') {
       const me = this.auth.me();
       this.map()?.drop(r.placeId, null, me ? me.displayName : '✨');

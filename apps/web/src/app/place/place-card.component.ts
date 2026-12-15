@@ -30,6 +30,11 @@ export class PlaceCardComponent {
   readonly loadingNext = signal(false);
   readonly nextFailed = signal(false);
   private nextPage?: { unsubscribe(): void };
+  private readonly revision = signal(0);
+
+  refresh(): void {
+    this.revision.update(n => n + 1);
+  }
 
   loadNext(d: PlaceDetail): void {
     if (!d.hasMoreReviews || this.loadingNext()) return;
@@ -53,6 +58,7 @@ export class PlaceCardComponent {
   constructor() {
     effect((onCleanup) => {
       const id = this.placeId();
+      this.revision();
       this.detail.set(null);
       this.error.set(false);
       this.nextFailed.set(false);

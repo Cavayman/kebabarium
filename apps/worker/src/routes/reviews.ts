@@ -67,7 +67,7 @@ reviewRoutes.post('/places/:id/reviews', (c, next) =>
       const flags = contentFlags(input.text);
       const status = flags.length ? 'held' : own.status === 'held' ? 'held' : 'published';
       await updateRatingWithHistory(db, own, { stars: input.stars, text: input.text ?? null, status, holdReasons: flags });
-      return c.json<ReviewResult>({ id: own.id, status: 'published' }, 201);
+      return c.json<ReviewResult>({ id: own.id, status: status === 'held' ? 'pending' : 'published' }, 201);
     }
   }
 
@@ -116,13 +116,14 @@ reviewRoutes.put('/places/:id/rating', requireUser, async (c) => {
   if (!own) throw new ApiError(404, 'rating_not_found', 'You have not rated this place');
   if (await isBanned(c.env.DB, await identity(c))) throw new ApiError(403, 'banned', 'You cannot post reviews');
   const flags = contentFlags(input.text);
+  const held = flags.length > 0 || own.status === 'held';
   await updateRatingWithHistory(c.env.DB, own, {
     stars: input.stars,
     text: input.text ?? null,
-    status: flags.length || own.status === 'held' ? 'held' : 'published',
+    status: held ? 'held' : 'published',
     holdReasons: flags,
   });
-  return c.json<ReviewResult>({ id: own.id, status: 'published' });
+  return c.json<ReviewResult>({ id: own.id, status: held ? 'pending' : 'published' });
 });
 
 reviewRoutes.delete('/places/:id/rating', requireUser, async (c) => {
