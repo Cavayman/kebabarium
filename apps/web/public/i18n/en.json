@@ -1,5 +1,6 @@
 {
   "npc": {
+    "turn": "Turn figure around",
     "details": "Show place and reviews",
     "cast": "Show me your technique",
     "rate": "Leave a review",

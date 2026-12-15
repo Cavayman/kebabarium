@@ -8,6 +8,9 @@ dialog {
   margin:auto; padding:24px; pointer-events:none;
 }
 .art {
+  aspect-ratio:4/5; pointer-events:auto; cursor:grab; touch-action:pan-y; user-select:none;
+  &:active { cursor:grabbing }
+  .turn { position:absolute; bottom:7%; right:4%; width:42px; height:42px; text-align:center; padding:0; font-size:23px; border-radius:50% }
   position:relative; width:min(100%,68dvh); margin:auto;
   background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--accent) 40%,transparent),transparent);
 }
@@ -43,7 +46,7 @@ button {
 @keyframes enter { from { transform:translateY(24px); opacity:0 } }
 @media(max-width:730px) and (orientation:portrait) {
   .stage { grid-template-columns:1fr; align-content:center; padding:18px 6px }
-  .art { width:min(80vw,38dvh); margin-bottom:-5dvh }
+  .art { width:min(80vw,36dvh); margin-bottom:0 }
   section { padding:18px }
   p { min-height:0; margin:10px 0 14px }
   h2 { margin:8px 0 }
@@ -51,7 +54,7 @@ button {
 }
 @media(max-height:700px) and (orientation:portrait) {
   .stage { padding:8px 4px }
-  .art { width:31dvh }
+  .art { width:29dvh }
   section { padding:12px }
   button { padding:8px 12px; font-size:14px }
   p { font-size:14px; margin:6px 0 }

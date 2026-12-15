@@ -2,10 +2,11 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { costume, Ninja } from './ninja';
+import { StageComponent } from './stage.component';
 
 @Component({
   selector: 'kb-encounter',
-  imports: [Ninja, TranslocoDirective],
+  imports: [Ninja, StageComponent, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './encounter.scss',
   template: `
@@ -13,9 +14,14 @@ import { costume, Ninja } from './ninja';
       [style.--glow]="look().light" (cancel)="closed.emit()" (click)="backdrop($event)">
       <div class="stage" *transloco="let t">
         <button class="exit" type="button" (click)="closed.emit()" [attr.aria-label]="t('layout.close')">×</button>
-        <div class="art" #art>
+        <div class="art" #art (pointerdown)="begin($event)" (pointermove)="rotate($event)"
+          (pointerup)="drag=null" (pointercancel)="drag=null">
           <div class="seal"></div>
-          <kb-ninja [place]="place()" [casting]="casting()" />
+          <kb-stage [actors]="actors()" [portrait]="true" [casting]="casting()" [yaw]="yaw()" (active)="ready.set($event)" />
+          @if (!ready()) { <kb-ninja [place]="place()" [casting]="casting()" /> }
+          @if (ready()) {
+            <button class="turn" [attr.aria-label]="t('npc.turn')" (click)="yaw.update(halfTurn)">⟳</button>
+          }
         </div>
         <section>
           <div class="rank">✦ &nbsp; № {{ place().rank }} &nbsp; / &nbsp; {{ place().name }}</div>
@@ -38,6 +44,20 @@ export class Encounter {
   readonly place = input.required<PlaceSummary>();
   readonly origin = input<{ x:number; y:number } | null>(null);
   readonly look = computed(() => costume(this.place()));
+  readonly actors = computed(()=>[{place:this.place(), x:0,y:0,size:0}]);
+  readonly ready = signal(false);
+  readonly yaw = signal(0);
+  readonly halfTurn = (angle:number) => angle + Math.PI;
+  drag: {x:number; yaw:number} | null = null;
+
+  begin(e:PointerEvent):void {
+    if (!this.ready() || e.target instanceof HTMLButtonElement) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    this.drag={x:e.clientX,yaw:this.yaw()};
+  }
+  rotate(e:PointerEvent):void {
+    if(this.drag) this.yaw.set(this.drag.yaw+(e.clientX-this.drag.x)*.019);
+  }
   readonly closed = output<void>();
   readonly details = output<void>();
   readonly rate = output<void>();

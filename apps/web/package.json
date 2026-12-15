@@ -30,6 +30,7 @@
     "@kebabarium/shared": "*",
     "maplibre-gl": "^6.16.0",
     "rxjs": "~7.8.0",
+    "three": "^0.180.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "@angular/cli": "^22.2.6",
     "@angular/compiler-cli": "^22.2.0",
     "@types/google.maps": "^3.66.9",
+    "@types/three": "^0.180.0",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",

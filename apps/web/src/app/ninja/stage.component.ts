@@ -1,0 +1,52 @@
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import type { PlaceSummary } from '@kebabarium/shared';
+import type { stage } from './stage';
+
+export interface Actor { place:PlaceSummary; x:number; y:number; size:number }
+
+@Component({
+  selector:'kb-stage',
+  changeDetection:ChangeDetectionStrategy.OnPush,
+  template:`<canvas #canvas aria-hidden="true" (webglcontextlost)="lost($event)" (webglcontextrestored)="start()"></canvas>`,
+  styles:`:host,canvas { display:block; position:absolute; inset:0; width:100%; height:100%; pointer-events:none }`,
+})
+export class StageComponent {
+  readonly actors = input.required<Actor[]>();
+  readonly portrait = input(false);
+  readonly yaw = input(0);
+  readonly dimmed = input<Set<number>>(new Set());
+  readonly casting = input(false);
+  readonly active = output<boolean>();
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly engine = signal<ReturnType<typeof stage>|null>(null);
+  private readonly life=inject(DestroyRef);
+
+  constructor() {
+    afterNextRender(()=>void this.start());
+    effect(()=>{
+      const engine = this.engine();
+      if (engine) engine.update(this.actors(),this.yaw(),this.casting(),this.dimmed());
+    });
+    this.life.onDestroy(()=>this.engine()?.destroy());
+  }
+
+  async start() {
+    this.active.emit(false);
+    if(typeof WebGL2RenderingContext==='undefined') return;
+    try {
+      const {stage}=await import('./stage');
+      if(this.life.destroyed || this.engine()) return;
+      this.engine.set(stage(this.canvas().nativeElement,this.portrait()));
+      this.active.emit(true);
+    } catch(error) {
+      console.warn('3D figures unavailable',error);
+    }
+  }
+
+  lost(e:Event) {
+    e.preventDefault();
+    this.engine()?.destroy();
+    this.engine.set(null);
+    this.active.emit(false);
+  }
+}

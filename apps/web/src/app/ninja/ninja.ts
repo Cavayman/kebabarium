@@ -33,7 +33,7 @@ export function costume(p: PlaceSummary) {
   const [fur, patch, eye] = coats[variant]!;
   const hue = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
   return { fur, patch, eye, variant, skill: variant === 8 ? 3 : variant % 4,
-    color: clan?.[1] ?? `hsl(${hue} 90% 62%)`, light: clan?.[2] ?? '#aafaff',
+    color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }
 

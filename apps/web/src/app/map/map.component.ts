@@ -21,6 +21,7 @@ import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provi
 import { Radar } from './radar';
 import { WrapLayer, wrapBase } from './wrap-layer';
 import { isNinja, Ninja } from '../ninja/ninja';
+import { StageComponent } from '../ninja/stage.component';
 import { layoutMarkers, markerOrder, type Marker } from './markers';
 import { SPACING_M, spreadPlaces, type PlaceGroup, type Spread } from './spread';
 
@@ -53,7 +54,7 @@ interface Label {
 
 @Component({
   selector: 'kb-map',
-  imports: [Ninja],
+  imports: [Ninja,StageComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   templateUrl: './map.component.html',
@@ -85,6 +86,8 @@ export class MapComponent {
 
   readonly labels = signal<Label[]>([]);
   readonly ninjas = signal<NinjaMarker[]>([]);
+  readonly figuresReady = signal(false);
+  readonly hasNinjas = computed(()=>this.useColumns() && this.places().some(isNinja));
   private champions: PlaceSummary[] = [];
   private ordinary: PlaceSummary[] = [];
   readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
@@ -363,7 +366,7 @@ export class MapComponent {
   }
 
   private ninjaSize(): number {
-    return Math.min(132, Math.max(40, wrapBase(this.mapZoom(), this.places().length) * 2.75));
+    return Math.min(90, Math.max(30, wrapBase(this.mapZoom(), this.places().length) * 1.84));
   }
 
   private scheduleLabels(): void {
