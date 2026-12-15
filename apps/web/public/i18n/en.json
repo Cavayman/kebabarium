@@ -13,6 +13,9 @@
     "done": "Done"
   },
   "npc": {
+    "closed": "The grill has gone cold. The stories and reviews are still here. Want to read them?",
+    "new": "I’m the new wrap in town. First quest — earn a rating.",
+    "zombie": "Braaaains… I mean, saaauce. Want to see what people say about me?",
     "turn": "Turn figure around",
     "details": "Show place and reviews",
     "cast": "Show me your technique",

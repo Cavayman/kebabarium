@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { toastedWrap } from './lavash';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { costume } from './ninja';
 import { profiles, type Quality } from './graphics';
@@ -16,15 +18,17 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
     g.position.set(...at);
     return g;
   };
-  const torso = joint(root,0,2.15,0), head = joint(torso,0,1.93,0);
-  const tail = joint(root,0,2.18,-.32), hand = joint(torso,1.05,.72,.22);
-  const eyes = joint(head,0,.62,.64), magic = joint(hand,.15,.92,.02);
-  const scarf = joint(torso,-.24,1.79,-.24);
+  const torso = joint(root,0,2.15,0), head = joint(torso,0,1.24,0);
+  const hand = joint(torso,1.35,.08,.32);
+  const eyes = joint(head,0,.11,1.02), magic = joint(hand,.18,1.32,.02);
+  const scarf = joint(torso,-.78,.65,-.27);
   const segments = close ? profiles[quality].portrait : profiles[quality].segments;
   const fabric = new T.MeshStandardMaterial({vertexColors:true, roughness:.62, metalness:.11});
   const shine = new T.MeshBasicMaterial({vertexColors:true});
   let parts: T.BufferGeometry[] = [];
   function paint(g:T.BufferGeometry, color:string, at:XYZ) {
+    // Polyhedra have no index. All pieces in a merged draw need the same layout.
+    if(!g.index) g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i));
     g.translate(...at);
     const col = new T.Color(color);
     const values = new Float32Array(g.attributes['position']!.count * 3);
@@ -55,120 +59,169 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
   function ring(y:number,r:number,w:number,col:string,depth=1) {
     paint(new T.TorusGeometry(r,w,close?8:4,close?48:16).rotateX(Math.PI/2).scale(1,1,depth),col,[0,y,0]);
   }
-  // Curved striped tail and windblown scarf.
-  arc([[0,0,0],[-.67,-.45,-.08],[-1.37,-.37,.04],[-1.52,.26,.23],[-1.26,.53,.24]],.143,c.patch);
-  oval([-1.27,.53,.24],[.22,.17,.17],c.fur,.42);
-  for (const h of [-.12,.09,.28]) oval([-1.52,h,.16+h*.29],[.162,.065,.17],c.fur);
-  flush(tail);
-  arc([[0,0,0],[-.49,.12,-.15],[-1.02,-.06,-.13],[-1.43,.18,-.08]],.098,c.color);
-  rod([-.41,.07,-.06],[-1.27,-.54,-.1],.145,.02,c.color);
-  flush(scarf);
-
-  // Weight on the straighter leg. Fitted doublet, riding leggings, split-toe boots.
-  for (const s of [-1,1]) {
-    const hip:XYZ=[s*.277,2.07,-.025], knee:XYZ=[s*.43,1.18,s===1?.26:.015];
-    const ankle:XYZ=[s*.55,.27,s===1?.07:-.16];
-    oval(hip,[.343,.395,.374],suit);
-    rod(hip,knee,.315,.182,suit);
-    oval([s*.324,1.805,.005+knee[2]*.285],[.294,.416,.298],suit,s*.15);
-    rod([s*.397,1.40,knee[2]*.75],[s*.411,1.32,knee[2]*.84],.248,.227,c.color);
-    oval(knee,[.19,.205,.2],ink);
-    rod(knee,ankle,.2,.142,ink);
-    oval([s*.48,.85,knee[2]-.095],[.203,.35,.212],suit,s*.13);
-    rod([s*.44,1.07,knee[2]-.02],[s*.45,1,knee[2]-.04],.231,.229,gold);
-    oval(ankle,[.177,.23,.18],ink);
-    oval([ankle[0],.156,ankle[2]+.106],[.22,.167,.36],ink);
-    oval([ankle[0],.082,ankle[2]+.106],[.232,.077,.37],c.color);
-    arc([[s*.535,.33,ankle[2]+.15],[s*.5,.7,ankle[2]+.28],[s*.45,1.04,knee[2]+.18]],.024,c.color);
+  // A tapered wrap with a crimped rim. All food and fabric coordinates are relative to the obi.
+  scarf.position.set(-.78,.65,-.27);
+  const toast='#e2913c', brass='#bd6828';
+  const zombie=c.tier==='zombie', elite=c.tier==='elite', closed=c.tier==='closed';
+  const cloth=['#282141','#172f43','#3e1c36','#1a3533'][c.skill]!;
+  // Split-toe boots in a low stance.
+  for(const s of [-1,1]) {
+    const z=s*.145;
+    rod([s*.38,1.34,0],[s*.72,.58,z],.268,.227,ink);
+    oval([s*.63,.766,z],[.294,.246,.274],cloth);
+    rod([s*.70,.65,z],[s*.795,.32,z],.233,.209,suit);
+    for(const h of [.42,.565]) rod([s*.757,h,z],[s*.744,h+.073,z],.251,.258,h>.5?gold:c.color);
+    oval([s*.81,.246,z+.115],[.397,.247,.483],ink,s*.04);
+    oval([s*.81,.106,z+.131],[.41,.097,.493],brass);
+    if(close) arc([[s*.535,.29,z+.375],[s*.79,.391,z+.37],[s*1.1,.29,z+.38]],.035,c.color);
   }
   flush(root);
-  // Tailored silhouette, shaped with a continuous lathed seam.
-  const profile = [[.05,.01],[.45,.02],[.563,.1],[.47,.32],[.382,.55],[.422,.78],[.552,1.1],[.596,1.35],[.52,1.53],[.245,1.72],[.22,1.99]];
-  paint(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),segments).scale(1,1,.74),ink,[0,0,0]);
+
+  // Swept, forked ends of the scarf.
+  arc([[.04,0,0],[-.46,.11,-.22],[-.93,.59,-.15],[-1.25,.48,-.11]],.132,c.color);
+  rod([-.98,.57,-.15],[-1.52,.31,-.02],.156,.01,c.color);
+  rod([-.13,.01,0],[-1.31,-.31,-.11],.176,.008,c.color);
+  arc([[-.29,.14,-.09],[-.58,.3,-.067],[-.9,.64,-.02],[-1.23,.53,.013]],.024,gold);
+  flush(scarf);
+
+  // Deep indigo paper gi with crossed lapels and an enamel belt clasp.
+  rod([0,-1.16,0],[0,.85,0],.692,1.015,zombie?'#a1ad8e':'#fff5df');
+  ring(-1.055,.711,.062,toast);
+  ring(-.92,.733,.027,gold);
   for(const s of [-1,1]){
-    oval([s*.232,1.2,.242],[.328,.332,.286],suit,s*.12);
-    oval([s*.618,1.4,0],[.233,.243,.255],c.patch);
-    oval([s*.62,1.515,0],[.26,.158,.27],c.color);
-    arc([[s*.34,1.63,.146],[s*.27,1.47,.422],[s*.125,1.21,.517],[-s*.045,.94,.36],[-s*.31,.57,.19]],.058,c.color);
-    arc([[s*.37,1.61,.183],[s*.31,1.44,.45],[s*.165,1.18,.534]],.019,gold);
-    rod([s*.61,1.4,0],[s*.92,.72,0],.185,.142,c.fur);
-    rod([s*.7,1.24,0],[s*.8,1.055,0],.193,.177,ink);
-    oval([s*.92,.72,0],[.154,.15,.152],ink);
-  }
-  rod([-.92,.72,0],[-.57,.32,.38],.17,.125,ink);
-  oval([-.53,.33,.38],[.165,.17,.135],c.fur);
-  rod([.92,.72,0],[1.11,.77,.26],.17,.16,ink);
-  for(const h of [.31,.53]) ring(h,.454,.044,gold,.8);
-  rod([0,.31,0],[0,.53,0],.48,.454,c.color);
-  oval([0,.42,.425],[.154,.154,.056],gold);
-  oval([0,.42,.479],[.1,.1,.039],c.light);
-  for(const s of [-1,1]) rod([s*.42,.37,-.18],[s*.72,-.45,-.33],.175,.025,c.color);
-  ring(1.78,.33,.153,c.color);
-  ring(1.69,.34,.075,c.patch);
-  oval([0,1.68,.443],[.071,.13,.072],gold);
-  flush(torso);
-  rod([0,0,0],[.21,.31,.04],.165,.134,ink);
-  rod([.1,.16,.02],[.17,.27,.04],.18,.167,c.color);
-  oval([.19,.36,.05],[.225,.121,.19],c.fur);
-  for(let i=0;i<3;i++) oval([.335,.396,.19-i*.136],[.108,.093,.076],snow);
-  flush(hand);
-  // Feline face, tufted ears, contrasting muzzle and enamel forehead plate.
-  oval([0,.68,0],[.84,.745,.716],c.fur);
-  for(const s of [-1,1]) {
-    rod([s*.525,1.145,0],[s*.81,1.76,-.04],.314,.027,c.patch);
-    rod([s*.565,1.205,.17],[s*.764,1.63,.047],.18,.008,'#ff9f99');
-    oval([s*.44,.432,.14],[.42,.315,.453],c.fur);
-    for(let i=0;i<3;i++) rod([s*.648,.51-i*.085,.23],[s*(.988-.068*i),.58-i*.194,.27],.156,.008,i===0?c.patch:c.fur);
-    if(c.variant%3!==1 || s<0) oval([s*.32,.638,.493],[.348,.255,.147],c.patch,s*.25);
-    oval([s*.14,.365,.627],[.205,.145,.118],snow);
-    arc([[0,.36,.757],[s*.089,.306,.752],[s*.169,.34,.737]],.014,ink);
-    oval([s*.806,.233,.24],[.065,.13,.062],gold);
-    if(close) for(let i=0;i<3;i++) {
-      rod([s*.254,.36-i*.045,.716],[s*.827,.427-i*.126,.659],.01,.002,snow);
-      rod([s*.21,1.19,.44],[s*(.51+i*.101),.93-i*.092,.56-i*.098],.105,.005,c.patch);
+    arc([[s*.88,.675,.266],[s*.56,.389,.756],[0,-.015,.904],[-s*.49,-.405,.72]],.113,ink);
+    arc([[s*.87,.692,.346],[s*.51,.407,.876],[0,.028,1.005],[-s*.43,-.349,.826]],.034,c.color);
+    if(close) for(let i=0;i<4;i++){
+      const a=s*(1.14+i*.53);
+      const tile = new T.BoxGeometry(.165,.165,.036).rotateZ(Math.PI/4).rotateY(a);
+      paint(tile,i%2?gold:c.color,[.789*Math.sin(a),-.661,.789*Math.cos(a)]);
     }
   }
-  oval([0,.436,.755],[.083,.057,.056],ink);
-  rod([0,.922,0],[0,1.158,0],.819,.746,c.color);
-  ring(.93,.812,.023,gold);
-  oval([0,1.038,.781],[.256,.152,.079],gold);
-  oval([0,1.04,.816],[.229,.128,.07],ink);
+  rod([0,-.568,0],[0,-.224,0],.832,.892,c.color);
+  ring(-.56,.83,.035,gold);
+  ring(-.23,.88,.036,gold);
+  oval([0,-.396,.87],[.345,.345,.095],c.color);
+  oval([0,-.396,.925],[.303,.303,.069],gold);
+  oval([0,-.396,.972],[.269,.269,.065],ink);
+  paint(new T.OctahedronGeometry(.164).scale(.72,1,.42),c.light,[0,-.39,1.04]);
+  // Sleeves, bracers and a fist held ready at the hip.
+  for(const s of [-1,1]){
+    oval([s*.945,.385,.06],[.323,.379,.365],suit);
+    rod([s*.99,.394,.073],[s*1.341,.084,.32],.281,.219,ink);
+    oval([s*1.341,.084,.32],[.24,.24,.24],ink);
+    rod([s*1.08,.345,.108],[s*1.154,.253,.163],.294,.284,c.color);
+  }
+  rod([-1.34,.081,.32],[-1.202,.366,.862],.214,.249,cloth);
+  oval([-1.21,.337,.807],[.259,.246,.157],gold);
+  oval([-1.153,.556,1.013],[.336,.318,.274],ink);
+  for(let i=0;i<3;i++) oval([-1.38+.173*i,.635,1.189],[.109,.153,.105],suit);
+  oval([-.932,.488,1.174],[.131,.182,.11],suit,-.7);
+  flush(torso);
+  rod([0,0,0],[.193,.352,.18],.218,.182,cloth);
+  rod([.114,.203,.1],[.161,.302,.151],.232,.226,gold);
+  oval([.217,.422,.23],[.341,.153,.288],ink);
+  for(let i=0;i<4;i++) oval([.398,.5,.426-i*.135],[.167,.097,.082],suit,.37);
+  oval([-.022,.532,.324],[.104,.171,.118],cloth,.53);
+  flush(hand);
+
+  const lavash=toastedWrap(segments,close);
+  head.add(lavash);
+  const rim:XYZ[]=[];
+  for(let i=0;i<=32;i++){
+    const a=i*Math.PI/16;
+    rim.push([Math.sin(a)*1.067,1.1+.042*Math.sin(a*6)-.124*Math.cos(a),Math.cos(a)*1.067]);
+  }
+  arc(rim,.052,'#ffdf99');
+  oval([0,1.078,0],[1.04,.24,1.04],'#934520');
+  const fries=c.tier==='elite'?10:c.tier==='zombie'?3:7;
+  for(let i=0;i<fries;i++){
+    const a=i*2.4+c.variant*.45, len=.74+.42*Math.cos(i*7.8);
+    const fry=new RoundedBoxGeometry(.17,len,.184,1,.03);
+    fry.rotateZ(.12+.41*Math.sin(i*4)).rotateY(a);
+    paint(fry,i%2?'#ffbf40':'#ffdb6b',[.631*Math.sin(a),1.255+.21*Math.sin(a*2),.625*Math.cos(a)]);
+  }
+  // Carved meat, browned edges, tomato, pickles and a drizzle of sauce.
+  for(let i=0;i<(close?38:17);i++){
+    const a=i*2.4+c.variant, r=.862*Math.sqrt((i+.6)/(close?38:17));
+    const piece=new T.IcosahedronGeometry(.236,close?1:0);
+    const p=piece.getAttribute('position');
+    for(let j=0;j<p.count;j++){
+      const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+      const char=Math.cos(15*x+17*y+i)*.024;
+      p.setXYZ(j,x*1.37+char,.68*y+char,z*.77);
+    }
+    piece.computeVertexNormals();
+    piece.rotateX(a*.82).rotateY(a).rotateZ(.44*Math.sin(i));
+    paint(piece,['#bc581e','#ed8a36','#873814','#ffc168','#a74317'][i%5]!,
+      [r*Math.sin(a),1.51-r*.27-.127*Math.cos(a),r*Math.cos(a)]);
+    if(close){
+      const colors=piece.getAttribute('color');
+      for(let j=0;j<p.count;j++){
+        const k=.75+.24*Math.sin(p.getX(j)*44+p.getY(j)*28)+.23*Math.cos(j*1.7);
+        colors.setXYZ(j,colors.getX(j)*k,colors.getY(j)*k,colors.getZ(j)*k);
+      }
+    }
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4+.25;
+    paint(new T.SphereGeometry(1,9,6).scale(.22,.157,.115).rotateY(a),i%3?'#91bc33':'#ef3521',
+      [.9*Math.sin(a),1.19-.131*Math.cos(a),.9*Math.cos(a)]);
+  }
+  for(const s of [-1,1]) {
+    paint(new T.TorusGeometry(.204,.031,5,16).rotateX(.6).rotateY(s*.57), '#dc82ca',[s*.496,1.406,.316]);
+  }
+  arc([[-.65,1.47,.34],[-.46,1.65,-.05],[-.155,1.672,.23],[.209,1.61,-.08],[.482,1.47,.199]],.046,snow);
+  // Mask with raised piping, silk forehead ribbon and clan crest.
+  rod([0,-.52,0],[0,.33,0],1.025,1.078,ink);
+  ring(-.574,.98,.109,c.color);
+  ring(-.652,.994,.037,gold);
+  ring(-.355,1.016,.061,suit);
+  rod([0,.396,0],[0,.702,0],1.083,1.101,c.color);
+  ring(.423,1.084,.026,gold);
+  oval([0,.568,1.076],[.428,.245,.082],gold);
+  oval([0,.568,1.104],[.38,.202,.083],ink);
+  for(const s of [-1,1]) {
+    oval([s*.322,.566,1.161],[.031,.031,.031],gold);
+    for(let i=0;i<2;i++) {
+      const a=s*(.735+.14*i);
+      paint(new T.BoxGeometry(.047,.157,.038).rotateZ(-s*.52).rotateY(a),c.color,
+        [1.038*Math.sin(a),-.193,1.038*Math.cos(a)]);
+    }
+  }
   flush(head);
-  if(close) {
-    const badge = document.createElement('canvas');
+  if(close){
+    const badge=document.createElement('canvas');
     badge.width=256; badge.height=128;
     const ctx=badge.getContext('2d')!;
-    ctx.font='900 102px system-ui'; ctx.fillStyle=gold; ctx.textAlign='center';
-    ctx.fillText(c.mark,128,101,215);
-    const map = new T.CanvasTexture(badge);
+    ctx.font='900 110px system-ui'; ctx.fillStyle=gold; ctx.textAlign='center';
+    ctx.fillText(c.mark,128,101,224);
+    const map=new T.CanvasTexture(badge);
     map.colorSpace=T.SRGBColorSpace;
-    const emblem = new T.Mesh(new T.PlaneGeometry(.377,.188), new T.MeshBasicMaterial({map,transparent:true}));
-    emblem.position.set(0,1.04,.895);
+    const emblem=new T.Mesh(new T.PlaneGeometry(.53,.265),new T.MeshBasicMaterial({map,transparent:true}));
+    emblem.position.set(0,.57,1.195);
     head.add(emblem);
-    // Short tapered guard hairs, deterministic so the coat stays still during turns.
-    const hairs:number[]=[];
-    const hairCount = quality==='ultra'?9000:quality==='eco'?1200:5800;
-    for(let i=0;i<hairCount;i++){
-      const y=i*2/hairCount-1, angle=i*2.39996323, r=Math.sqrt(1-y*y);
-      const x=r*Math.cos(angle), z=r*Math.sin(angle);
-      if(z>.57 && Math.abs(x)<.63 || y>.31 && y<.68) continue;
-      const a=x*.839,b=.68+y*.744,d=z*.716;
-      hairs.push(a-.009,b,d,a+.009,b+.015,d,a+x*.031,b+y*.036-.035,d+z*.028);
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(hairs,3));
-    geo.computeVertexNormals();
-    head.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:c.fur,side:T.DoubleSide})));
   }
-  for(const s of [-1,1]){
-    oval([s*.328,0,0],[.234,.145,.065],ink,s*.31);
-    oval([s*.32,-.008,.042],[.206,.113,.05],'#fff5dd',s*.31);
-    oval([s*.31,0,.082],[.102,.114,.034],c.eye,s*.18);
-    oval([s*.305,.003,.11],[.042,.097,.019],ink);
-    oval([s*.33,.054,.126],[.028,.027,.009],'white');
-    arc([[s*.119,-.02,.077],[s*.311,.113,.084],[s*.584,.144,-.02]],.027,ink);
+  for(const s of [-1,1]) {
+    const tilt=s*(zombie?-.24:c.tier==='new'?.03:.27);
+    if(closed || (zombie && s===-1)){
+      for(const t of [-1,1]) oval([s*.43,.013,.054],[.195,.052,.063],zombie?'#bafa4b':'#eee6d1',t*.78);
+      continue;
+    }
+    oval([s*.452,.015,-.039],[.384,.203,.142],snow,tilt);
+    oval([s*.386,.005,.082],[.158,.182,.062],zombie?'#aaff22':elite?gold:c.eye,tilt);
+    oval([s*.37,.016,.132],[.083,.143,.033],ink,tilt);
+    oval([s*.4,.083,.16],[.042,.047,.023],'white');
+    arc([[s*.094,.116-tilt*s*.37,.145],[s*.431,.186,.148],[s*.852,.167+tilt*s*.4,-.074]],.049,'#0b0b1a');
   }
   flush(eyes,true);
+  const swarm=joint(head,0,1.53,0);
+  if(zombie) {
+    for(const s of [-1,1]){
+      oval([s*1.16,.07*s,0],[.073,.066,.104],ink);
+      for(const wing of [-1,1]) oval([s*1.16+wing*.068,.07*s+.081,0],[.071,.094,.034],'#daffc3',-wing*.58);
+    }
+    flush(swarm);
+  }
 
   // Wrap summons: grill marks, folded paper, salad and a rotating energy orbit.
   rod([0,-.29,0],[0,.236,0],.116,.177,'#ffd189');
@@ -216,30 +269,33 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
   return {
     root,
     pose(time:number, yaw:number, cast:number, muted=false, strength=1, near=0) {
-      fabric.color.setScalar(muted ? .16 : 1);
+      fabric.color.setScalar(muted ? .16 : closed ? .39 : 1);
       shine.color.copy(fabric.color);
-      aura.visible=spell.visible=halo.visible=!muted && strength>0;
-      orbit.visible=!muted && strength*near>.02;
+      lavash.material.color.copy(fabric.color);
+      aura.visible=spell.visible=halo.visible=!muted && strength>0 && (!closed || cast>0);
+      orbit.visible=!muted && strength*near>.02 && (!closed || cast>0);
       const t=time+c.variant*1.573, idle=Math.sin(t*2.32);
+      if(zombie) {
+        swarm.rotation.y=t*3;
+        swarm.position.y=1.49+.14*Math.sin(t*8);
+      }
       orbit.rotation.y=t*1.65;
       orbit.position.y=1.68+idle*.32+cast*.63;
       const radius=.7+near*.32+cast*.13;
       orbit.scale.set(radius,near*strength*radius,radius);
       halo.scale.setScalar(.85+.35*near*strength+.15*cast);
       root.rotation.y=yaw;
-      torso.rotation.z=.035*idle-.043;
-      torso.position.y=2.15+idle*.028;
-      head.rotation.y=.18*Math.sin(t*1.5);
-      head.rotation.z=.072*Math.cos(t*1.92)+.1*cast;
+      torso.rotation.z=zombie?.1*idle-.126:.035*idle-.043;
+      torso.position.y=2.15+idle*(elite?.059:.028);
+      head.rotation.y=.115*Math.sin(t*1.5);
+      head.rotation.z=.035*Math.cos(t*1.92)+.06*cast;
       eyes.scale.y=1-.965*Math.pow(Math.max(0,Math.cos(t*1.64)),176);
-      tail.rotation.z=.22*Math.sin(t*2.41);
-      tail.rotation.y=.25*Math.sin(t*2);
       scarf.rotation.z=idle*.13;
       hand.rotation.z=.14*Math.sin(t*2.5)+cast*.21;
       magic.rotation.y=t*2;
-      magic.rotation.z=.28+Math.sin(t*2)*.11;
+      magic.rotation.z=zombie?.24*idle:.28+Math.sin(t*2)*.11;
       const pulse = Math.pow((Math.sin(t*1.77)+1)/2,4);
-      magic.position.y=.99+.092*idle+cast*.36+pulse*(c.skill===0?.5:.19);
+      magic.position.y=1.32+.092*idle+cast*.36+pulse*(c.skill===0?.5:.19);
       if(c.skill===1) magic.rotation.x=Math.PI*2*pulse;
       if(c.skill===2) magic.position.z=.04+.56*pulse;
       magic.scale.setScalar((1+cast*.42)*(c.skill===3?1-.79*pulse:1));

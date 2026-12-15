@@ -2,10 +2,9 @@
 svg { display:block; width:100%; overflow:visible }
 @media (prefers-reduced-motion:no-preference) {
   .breath { transform-origin:180px 476px; animation:idle 3.4s ease-in-out var(--delay) infinite }
-  .blink { transform-origin:180px 121px; animation:blink 5s var(--delay) infinite }
-  .tail { transform-origin:135px 407px; animation:swish 2s ease-in-out infinite alternate }
+  .blink { transform-origin:200px 208px; animation:blink 5s var(--delay) infinite }
   .cloth { transform-origin:121px 192px; animation:swish 1.4s ease-in-out infinite alternate-reverse }
-  .food { transform-origin:261px 153px; animation:float 4s ease-in-out var(--delay) infinite }
+  .food { transform-origin:348px 197px; animation:float 4s ease-in-out var(--delay) infinite }
   [data-skill="1"] .food { animation-name:roll }
   [data-skill="2"] .food { animation-name:dash }
   [data-skill="3"] .food { animation-name:flip }

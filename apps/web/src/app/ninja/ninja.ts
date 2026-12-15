@@ -2,11 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { PlaceSummary } from '@kebabarium/shared';
 import { monogram } from '../place/logo-tile.component';
 
-export function isNinja(p: PlaceSummary): boolean {
-  return p.status !== 'dead' && p.rank != null && p.rank >= 1 && p.rank <= 10;
-}
-
-// The clan follows the brand. Fur and techniques belong to the branch, independent of its rank.
+// The clan follows the brand. Techniques belong to the branch, independent of its rank.
 const clans: [RegExp, string, string, string][] = [
   [/fermali/i, '#ffad32', '#ff5044', 'FT'],
   [/на мангал/i, '#ff424a', '#ffbd56', 'НМ'],
@@ -32,7 +28,8 @@ export function costume(p: PlaceSummary) {
   const variant = seed < 0 ? p.id % coats.length : seed;
   const [fur, patch, eye] = coats[variant]!;
   const hue = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
-  return { fur, patch, eye, variant, skill: variant === 8 ? 3 : variant % 4,
+  const tier = p.status==='dead' ? 'closed' : p.score == null ? 'new' : p.score < 3 ? 'zombie' : p.score >= 4.7 ? 'elite' : 'normal';
+  return { fur, patch, eye, variant, tier, skill: variant === 8 ? 3 : variant % 4,
     color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }

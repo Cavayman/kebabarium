@@ -107,15 +107,16 @@ describe('MapComponent', () => {
     await fixture.whenStable();
   });
 
-  it('hands the places and the dimmed set to the provider', async () => {
-    expect(fake.places.map((p) => p.id)).toEqual([1, 2, 3]);
+  it('keeps live NPCs out of the legacy renderer and forwards dimming', async () => {
+    expect(fake.places).toEqual([]);
+    expect(fixture.componentInstance.hasNinjas()).toBe(true);
     fixture.componentRef.setInput('dimmed', new Set([2]));
     fixture.detectChanges();
     await fixture.whenStable();
     expect([...fake.dimmed]).toEqual([2]);
   });
 
-  it('draws each top-ten NPC only once and replaces it when rankings change', () => {
+  it('draws all NPCs once and keeps them when rankings change', () => {
     const el = fixture.nativeElement.querySelector('.kb-map-canvas');
     Object.defineProperties(el, {clientWidth:{value:800},clientHeight:{value:2000}});
     const update = (rank:number) => {
@@ -123,7 +124,8 @@ describe('MapComponent', () => {
       fixture.detectChanges();
     };
     update(10);
-    expect(fake.places.map(p => p.id)).toEqual([2]);
+    expect(fake.places).toEqual([]);
+    expect(fixture.componentInstance.ninjas().map(n => n.place.id)).toEqual([118,2]);
     const button = fixture.nativeElement.querySelector('.kb-npc');
     expect(button.textContent).toContain('FT');
     const picked = vi.fn();
@@ -142,15 +144,15 @@ describe('MapComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.picker()?.items.map(p => p.id)).toEqual([118,49]);
     update(11);
-    expect(fixture.nativeElement.querySelector('.kb-npc')).toBeNull();
-    expect(fake.places.map(p => p.id)).toEqual([118,2]);
+    expect(fixture.componentInstance.ninjas().flatMap(n => n.ids)).toEqual([118,2]);
+    expect(fake.places).toEqual([]);
   });
 
   it('keeps places clickable when the WebGL canvas loses its context', () => {
     const el = fixture.nativeElement.querySelector('.kb-map-canvas');
     Object.defineProperties(el, { clientWidth: { value: 800 }, clientHeight: { value: 2000 } });
     const event = new Event('webglcontextlost', {cancelable:true});
-    fixture.nativeElement.querySelector('.kb-wraps').dispatchEvent(event);
+    fixture.nativeElement.querySelector('kb-stage canvas').dispatchEvent(event);
     fixture.detectChanges();
     expect(event.defaultPrevented).toBe(true);
     expect(fake.places).toEqual([]);
@@ -219,9 +221,9 @@ describe('MapComponent', () => {
     });
 
     it('draws them apart on a plate around the real spot', () => {
-      const drawn = fake.places.filter((p) => [10, 11, 12].includes(p.id));
-      expect(new Set(drawn.map((p) => `${p.lat},${p.lng}`)).size).toBe(3);
-      expect(fake.places.find((p) => p.id === 1)).toBe(fixture.componentInstance.places()[0]); // lone place: untouched
+      const drawn = court().slice(1).map(p=>fixture.componentInstance.projectPlace(p));
+      expect(new Set(drawn.map(p=>JSON.stringify(p))).size).toBe(3);
+      expect(fixture.componentInstance.projectPlace(court()[0]!)).toEqual(fake.project(court()[0]!));
       expect(fake.plates).toHaveLength(1);
       expect(fake.plates[0]!.center.lat).toBeCloseTo(at.lat, 4);
     });
@@ -265,8 +267,7 @@ describe('MapComponent', () => {
 
     it('anchors cards and labels at the drawn column, not the shared spot', () => {
       const real = court()[1]!;
-      const drawn = fake.places.find((p) => p.id === 10)!;
-      expect(fixture.componentInstance.projectPlace(real)).toEqual(fake.project(drawn));
+      expect(fixture.componentInstance.projectPlace(real)).not.toEqual(fake.project(real));
     });
   });
 
@@ -283,7 +284,7 @@ describe('MapComponent', () => {
     expect(pick).toHaveBeenCalledWith(1);
     fixture.componentRef.setInput('columns', true);
     fixture.detectChanges();
-    expect(fake.places.length).toBe(3);
+    expect(fixture.componentInstance.ninjas()).toHaveLength(3);
     expect(fixture.nativeElement.querySelector('.kb-pin')).toBeNull();
   });
 

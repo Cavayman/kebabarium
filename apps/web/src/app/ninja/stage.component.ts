@@ -20,6 +20,8 @@ export class StageComponent {
   readonly dimmed = input<Set<number>>(new Set());
   readonly casting = input(false);
   readonly active = output<boolean>();
+  readonly failed = output<void>();
+  react(id:number) { this.engine()?.react(id); }
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly engine = signal<ReturnType<typeof stage>|null>(null);
   private readonly life=inject(DestroyRef);
@@ -28,7 +30,16 @@ export class StageComponent {
     afterNextRender(()=>void this.start());
     effect(()=>{
       const engine = this.engine();
-      if (engine) engine.update(this.actors(),this.yaw(),this.casting(),this.dimmed(),this.proximity(),this.graphics.settings());
+      if (!engine) return;
+      try {
+        engine.update(this.actors(),this.yaw(),this.casting(),this.dimmed(),this.proximity(),this.graphics.settings());
+      } catch(error) {
+        console.warn('Could not build 3D models',error);
+        engine.destroy();
+        this.engine.set(null);
+        this.active.emit(false);
+        this.failed.emit();
+      }
     });
     this.life.onDestroy(()=>this.engine()?.destroy());
   }
@@ -43,6 +54,7 @@ export class StageComponent {
       this.active.emit(true);
     } catch(error) {
       console.warn('3D figures unavailable',error);
+      this.failed.emit();
     }
   }
 
@@ -51,5 +63,6 @@ export class StageComponent {
     this.engine()?.destroy();
     this.engine.set(null);
     this.active.emit(false);
+    this.failed.emit();
   }
 }

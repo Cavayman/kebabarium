@@ -7,7 +7,6 @@ import { ApiService } from '../core/api.service';
 import { cityTitle, ConfigStore } from '../core/config.store';
 import { MapComponent } from '../map/map.component';
 import { Encounter } from '../ninja/encounter';
-import { isNinja } from '../ninja/ninja';
 import type { LngLat } from '../map/map-provider';
 import { webglAvailable } from '../map/webgl';
 import { DockComponent } from '../nav/dock.component';
@@ -78,8 +77,8 @@ export class HomePage {
   readonly dimmed = signal<Set<number>>(new Set());
   readonly selectedId = signal<number | null>(null);
   readonly meeting = signal(false);
-  readonly origin = signal<{x:number; y:number} | null>(null);
-  readonly guest = computed(() => this.meeting() ? this.places().find(p => p.id === this.selectedId() && isNinja(p)) : undefined);
+  readonly origin = signal<{x:number; y:number; height:number} | null>(null);
+  readonly guest = computed(() => this.meeting() ? this.places().find(p => p.id === this.selectedId()) : undefined);
   readonly slotsOpen = signal(false);
   readonly mapFailed = signal(false);
   readonly canShowMap = computed(() => !this.mapFailed() &&
@@ -167,9 +166,8 @@ export class HomePage {
     const place = this.places().find(p => p.id === id);
     if (place && this.nearby.mapClicked(place)) return;
     this.layout.closeSheets();
-    this.meeting.set(!!place && isNinja(place));
-    const point = place && this.map()?.projectPlace(place);
-    this.origin.set(point && place ? {x: point.x, y: point.y - (this.map()?.columnTopPx(place) ?? 0) / 2} : null);
+    this.meeting.set(!!place);
+    this.origin.set(null);
     this.selectedId.set(id);
     this.anchorCard();
   }
@@ -189,6 +187,11 @@ export class HomePage {
     const xy = p && m ? m.projectPlace(p) : null;
     if (!p || !m || !xy) return this.cardPos.set(null);
     const top = xy.y - m.columnTopPx(p);
+    if (this.meeting()) {
+      const marker = m.ninjas().find(n => n.ids.includes(p.id));
+      const height = marker ? marker.size * 1.2 : xy.y - top;
+      this.origin.set({x:marker?.x ?? xy.x, y:(marker?.y ?? xy.y)-height/2, height});
+    }
     const w = 344;
     const side = xy.x + 100 + w + 12 <= innerWidth ? xy.x + 100 : xy.x - w - 100;
     const x = Math.max(12, Math.min(side, innerWidth - w - 12));

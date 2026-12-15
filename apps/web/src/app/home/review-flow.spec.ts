@@ -46,7 +46,11 @@ describe('Published map reviews', () => {
     f.detectChanges();
     http.expectOne('/api/places/150').flush(place);
     await f.whenStable();
-    expect(map.places[0]?.score).toBe(4.4);
+    const layer=f.componentInstance.map()!;
+    const canvas=f.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(canvas,{clientWidth:{value:800},clientHeight:{value:2000}});
+    layer.refreshLabels();
+    expect(layer.ninjas()[0]?.place.score).toBe(4.4);
     vi.spyOn(f.componentInstance.map()!, 'drop').mockImplementation(() => {});
     const modal = f.debugElement.query(By.directive(ReviewModalComponent)).componentInstance as ReviewModalComponent;
     modal.stars.set(5);
@@ -61,7 +65,7 @@ describe('Published map reviews', () => {
     f.detectChanges();
     http.expectOne('/api/places/150').flush(updated);
     f.detectChanges();
-    expect(map.places[0]?.score).toBe(4.7);
+    expect(layer.ninjas()[0]?.place.score).toBe(4.7);
     expect(f.debugElement.query(By.directive(PlaceCardComponent)).componentInstance.detail().score).toBe(4.7);
     http.verify();
   });

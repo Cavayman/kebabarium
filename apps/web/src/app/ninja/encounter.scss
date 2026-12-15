@@ -40,9 +40,14 @@ button {
 .main { background:linear-gradient(105deg,color-mix(in srgb,var(--accent) 33%,transparent),transparent); border-color:var(--accent) }
 .exit { position:absolute; z-index:1; right:18px; top:12px; pointer-events:auto; text-align:center; padding:0; width:44px; height:44px; border-radius:50%; font-size:25px }
 @media(prefers-reduced-motion:no-preference) {
+  dialog.leaving {
+    &::backdrop { animation: fade-away .34s ease both }
+    section,.exit,.seal,.turn,.fps { animation: fade-away .17s ease both; pointer-events:none }
+  }
   .seal { animation:spin 36s linear infinite }
   section { animation:enter .35s ease-out both }
 }
+@keyframes fade-away { to { opacity:0 } }
 @keyframes spin { to { transform:rotate(360deg) } }
 @keyframes enter { from { transform:translateY(24px); opacity:0 } }
 @media(max-width:730px) and (orientation:portrait) {

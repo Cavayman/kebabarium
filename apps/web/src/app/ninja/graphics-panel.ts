@@ -13,7 +13,7 @@ import { Graphics, modes } from './graphics';
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
         </svg>
-        @if (g.monitor()) { {{ t(g.rates().ninjas ? 'graphics.ninjas' : 'graphics.cats') }} · {{ g.rates().ninjas || g.rates().wraps }} FPS } @else { 3D }
+        @if (g.monitor()) { {{ t('graphics.ninjas') }} · {{ g.rates().ninjas }} FPS } @else { 3D }
       </button>
       @if(open()) {
         <section class="glass">
@@ -30,7 +30,6 @@ import { Graphics, modes } from './graphics';
           @if(g.monitor()) {
             <div class="stats">
               <span>{{t('graphics.browser')}} <b>{{g.rates().browser}}</b></span>
-              <span>{{t('graphics.cats')}} <b>{{g.rates().wraps}}</b></span>
               <span>{{t('graphics.ninjas')}} <b>{{g.rates().ninjas}}</b></span>
             </div>
             <small>{{t('graphics.hint')}}</small>

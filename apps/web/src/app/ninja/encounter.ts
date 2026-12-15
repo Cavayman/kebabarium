@@ -12,9 +12,9 @@ import { Graphics } from './graphics';
   styleUrl: './encounter.scss',
   template: `
     <dialog #scene [attr.aria-label]="place().name" [style.--accent]="look().color"
-      [style.--glow]="look().light" (cancel)="closed.emit()" (click)="backdrop($event)">
+      [style.--glow]="look().light" [class.leaving]="leaving()" (cancel)="$event.preventDefault(); leave()" (click)="backdrop($event)">
       <div class="stage" *transloco="let t">
-        <button class="exit" type="button" (click)="closed.emit()" [attr.aria-label]="t('layout.close')">×</button>
+        <button class="exit" type="button" (click)="leave()" [attr.aria-label]="t('layout.close')">×</button>
         <div class="art" #art (pointerdown)="begin($event)" (pointermove)="rotate($event)"
           (pointerup)="drag=null" (pointercancel)="drag=null">
           <div class="seal"></div>
@@ -26,12 +26,14 @@ import { Graphics } from './graphics';
           }
         </div>
         <section>
-          <div class="rank">✦ &nbsp; № {{ place().rank }} &nbsp; / &nbsp; {{ place().name }}</div>
-          <h2>{{ t('npc.names.' + look().variant) }} <small>★ {{ place().score?.toFixed(1) }}</small></h2>
-          <p aria-live="polite">{{ t('npc.' + (reply() === 'lines' ? 'lines.' + look().variant : reply() + '.' + look().skill)) }}</p>
-          <button class="main" type="button" (click)="details.emit()">❖ &nbsp; {{ t('npc.details') }}</button>
+          <div class="rank">✦ @if (place().rank) { № {{ place().rank }} &nbsp; / &nbsp; } {{ place().name }}</div>
+          <h2>{{ t('npc.names.' + look().variant) }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
+          <p aria-live="polite">{{ t('npc.' + line()) }}</p>
+          <button class="main" type="button" (click)="leave('details')">❖ &nbsp; {{ t('npc.details') }}</button>
           <button type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
-          <button type="button" (click)="rate.emit()">★ &nbsp; {{ t('npc.rate') }}</button>
+          @if (place().status !== 'dead') {
+            <button type="button" (click)="leave('rate')">★ &nbsp; {{ t('npc.rate') }}</button>
+          }
           @if (reply() === 'answers') {
             <button type="button" (click)="reply.set('lines')">↩ &nbsp; {{ t('npc.talk') }}</button>
           } @else {
@@ -45,7 +47,9 @@ import { Graphics } from './graphics';
 export class Encounter {
   readonly graphics = inject(Graphics);
   readonly place = input.required<PlaceSummary>();
-  readonly origin = input<{ x:number; y:number } | null>(null);
+  readonly origin = input<{ x:number; y:number; height:number } | null>(null);
+  readonly leaving = signal(false);
+  private motion?:Animation;
   readonly look = computed(() => costume(this.place()));
   readonly actors = computed(()=>[{place:this.place(), x:0,y:0,size:0}]);
   readonly ready = signal(false);
@@ -65,6 +69,12 @@ export class Encounter {
   readonly details = output<void>();
   readonly rate = output<void>();
   readonly reply = signal<'lines' | 'skills' | 'answers'>('lines');
+  readonly line = computed(()=>{
+    const c=this.look();
+    if(this.reply()!=='lines') return this.reply()+'.'+c.skill;
+    if(c.tier==='closed' || c.tier==='new' || c.tier==='zombie') return c.tier;
+    return 'lines.'+c.variant;
+  });
   readonly casting = signal(false);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('scene');
   private readonly art = viewChild<ElementRef<HTMLElement>>('art');
@@ -74,19 +84,38 @@ export class Encounter {
     afterNextRender(() => {
       this.dialog().nativeElement.showModal();
       const art = this.art()?.nativeElement;
-      const origin = this.origin();
-      if (!art || !origin || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const rect = art.getBoundingClientRect();
-      const x = origin.x - rect.x - rect.width / 2;
-      const y = origin.y - rect.y - rect.height / 2;
-      art.animate([{transform:`translate(${x}px,${y}px) scale(.12)`}, {transform:'none'}],
+      if (!art?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      this.motion=art.animate([{transform:this.markerTransform(art)}, {transform:'none'}],
         {duration:480, easing:'cubic-bezier(.18,.82,.24,1)'});
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      this.motion?.cancel();
+    });
+  }
+
+  private markerTransform(art:HTMLElement) {
+    const o=this.origin();
+    if (!o || o.x<0 || o.x>innerWidth || o.y<0 || o.y>innerHeight) return 'scale(.22)';
+    const rect=art.getBoundingClientRect();
+    const scale=Math.min(.62,Math.max(.06,o.height/Math.max(1,rect.height)));
+    return `translate(${o.x-rect.x-rect.width/2}px,${o.y-rect.y-rect.height/2}px) scale(${scale})`;
+  }
+
+  leave(action:'closed'|'details'|'rate'='closed') {
+    if (this.leaving()) return;
+    this.leaving.set(true);
+    const art=this.art()?.nativeElement;
+    if (!art?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return this[action].emit();
+    const from=getComputedStyle(art).transform;
+    this.motion?.cancel();
+    this.motion=art.animate([{transform:from},{transform:this.markerTransform(art)}],
+      {duration:340,easing:'cubic-bezier(.42,0,.25,1)',fill:'forwards'});
+    this.motion.onfinish=()=>this[action].emit();
   }
 
   backdrop(event: MouseEvent): void {
-    if (event.target === this.dialog().nativeElement) this.closed.emit();
+    if (event.target === this.dialog().nativeElement) this.leave();
   }
 
   cast(): void {

@@ -10,7 +10,7 @@ describe('Miniature ninja rig', () => {
     rig.pose(0,0,0);
     const front=bounds();
     expect(front.min.y).toBeCloseTo(0,1);
-    expect(front.max.y).toBeGreaterThan(5.5);
+    expect(front.max.y).toBeGreaterThan(4.95);
     let disposed=0;
     rig.root.traverse(obj=>{
       if(obj instanceof Mesh) obj.geometry.addEventListener('dispose',()=>disposed++);

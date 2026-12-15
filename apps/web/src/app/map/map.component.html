@@ -1,12 +1,11 @@
 <div class="kb-map">
   <div #mapEl class="kb-map-canvas"></div>
-  <canvas #wrapCanvas class="kb-wraps" aria-hidden="true" (webglcontextlost)="onContextLost($event)" (webglcontextrestored)="initWraps()"></canvas>
   <div class="kb-markers">
     @if (hasNinjas()) {
-      <kb-stage [actors]="ninjas()" [proximity]="proximity()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" />
+      <kb-stage [actors]="ninjas()" [proximity]="proximity()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" (failed)="pinsOnly.set(true)" />
     }
     @for (n of ninjas(); track n.place.id) {
-      <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + n.place.score"
+      <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + (n.place.score ?? '—')"
         [style.width.px]="n.size" [style.opacity]="dimmed().has(n.place.id) ? .35 : 1"
         [style.transform]="'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%, -94%)'"
         (click)="activateNinja(n)">
