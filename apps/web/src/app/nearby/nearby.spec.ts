@@ -55,6 +55,28 @@ describe('NearbyService', () => {
     http.expectOne((r) => r.url === '/api/places/near' && r.params.get('lat') === '49.84').flush(empty);
   });
 
+  it('switches from Lviv to Sumy before scanning and rejects manual points outside the map city', async () => {
+    const sumy = {...lviv,id:2,slug:'sumy',bbox:[34.7,50.85,34.9,50.96] as City['bbox']};
+    TestBed.inject(ConfigStore).cities.set([lviv,sumy]);
+    let slug = 'lviv';
+    host.currentCity = () => slug;
+    host.switchCity = async target => {slug = target; return true;};
+    const pos = {lat:50.91,lng:34.8};
+    await svc.start(true);
+    svc.mapClicked(pos);
+    expect(svc.manual()).toBe(true);
+    http.expectNone(() => true);
+    geolocation(pos);
+    const started = svc.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(slug).toBe('sumy');
+    expect(svc.manual()).toBe(false);
+    http.expectOne(r => r.params.get('lat') === '50.91').flush(empty);
+    await vi.advanceTimersByTimeAsync(2600);
+    await started;
+    expect(svc.phase()).toBe('done');
+  });
+
   it('treats a position outside every city as unknown', async () => {
     geolocation({ lat: 50.45, lng: 30.52 });
     await svc.start();

@@ -37,6 +37,11 @@ export interface MePatch {
 const params = (o: Record<string, string | number | undefined | null>) =>
   new HttpParams({ fromObject: Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== '')) as Record<string, string> });
 
+export type Candidate = { name: string } & (
+  { url: string; nearby: string[]; lat: number; lng: number } |
+  { id: number; address: string | null; mentions: number }
+);
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -50,8 +55,8 @@ export class ApiService {
   places(city: string, fresh = false): Observable<PlaceSummary[]> {
     return this.http.get<PlaceSummary[]>(`/api/cities/${city}/places`, { cache: fresh ? 'reload' : 'default' });
   }
-  place(id: number, limit?: number): Observable<PlaceDetail> {
-    return this.http.get<PlaceDetail>(`/api/places/${id}`, { params: params({ limit }) });
+  place(id: number, limit?: number, offset?: number): Observable<PlaceDetail> {
+    return this.http.get<PlaceDetail>(`/api/places/${id}`, { params: params({ limit, offset }) });
   }
   feed(city: string, q: { since?: string; source?: 'all' | ReviewSource; limit?: number } = {}): Observable<FeedResponse> {
     return this.http.get<FeedResponse>(`/api/cities/${city}/feed`, { params: params(q) });
@@ -98,6 +103,8 @@ export class ApiService {
 
   // ---------- admin ----------
   admin = {
+    candidates: (source: 'osm' | 'reviews', city: string) =>
+      this.http.post<Candidate[]>('/api/admin/candidates/' + source, {}, { params: { city } }),
     overview: (city: string) => this.http.get<AdminOverview>('/api/admin/overview', { params: params({ city }) }),
     places: (q: { city?: string; status?: string; q?: string; deadCandidate?: 1; page?: number; sort?: AdminPlaceSort }) =>
       this.http.get<{ items: AdminPlace[]; total: number; page: number }>('/api/admin/places', { params: params(q) }),

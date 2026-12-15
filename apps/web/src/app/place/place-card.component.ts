@@ -27,6 +27,26 @@ export class PlaceCardComponent {
 
   readonly detail = signal<PlaceDetail | null>(null);
   readonly error = signal(false);
+  readonly loadingNext = signal(false);
+  readonly nextFailed = signal(false);
+  private nextPage?: { unsubscribe(): void };
+
+  loadNext(d: PlaceDetail): void {
+    if (!d.hasMoreReviews || this.loadingNext()) return;
+    this.loadingNext.set(true);
+    this.nextFailed.set(false);
+    this.nextPage = this.api.place(d.id, 50, d.reviews.length).subscribe({
+      next: page => {
+        const reviews = new Map([...d.reviews,...page.reviews].map(r => [r.id,r]));
+        this.detail.set({ ...d, reviews: [...reviews.values()], hasMoreReviews: page.hasMoreReviews });
+        this.loadingNext.set(false);
+      },
+      error: () => {
+        this.loadingNext.set(false);
+        this.nextFailed.set(true);
+      },
+    });
+  }
   private readonly api = inject(ApiService);
   private readonly transloco = inject(TranslocoService);
 
@@ -35,6 +55,8 @@ export class PlaceCardComponent {
       const id = this.placeId();
       this.detail.set(null);
       this.error.set(false);
+      this.nextFailed.set(false);
+      this.loadingNext.set(false);
       const sub = this.api.place(id, this.full() ? 50 : undefined).subscribe({
         next: (d) => {
           this.detail.set(d);
@@ -42,7 +64,10 @@ export class PlaceCardComponent {
         },
         error: () => this.error.set(true),
       });
-      onCleanup(() => sub.unsubscribe());
+      onCleanup(() => {
+        sub.unsubscribe();
+        this.nextPage?.unsubscribe();
+      });
     });
   }
 

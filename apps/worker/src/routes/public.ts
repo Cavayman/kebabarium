@@ -103,7 +103,9 @@ publicRoutes.get('/places/near', async (c) => {
 publicRoutes.get('/places/:id', async (c) => {
   const id = num(c.req.param('id'), 'id');
   const limit = Math.min(50, Math.max(1, Math.floor(Number(c.req.query('limit') ?? 5)) || 5));
-  const detail = await loadPlaceDetail(c.env.DB, id, await viewerOf(c), limit);
+  const offset = Math.max(0, Math.floor(num(c.req.query('offset') ?? '0', 'offset')));
+  if (!Number.isSafeInteger(offset)) throw new ApiError(400, 'validation_error', 'Invalid offset');
+  const detail = await loadPlaceDetail(c.env.DB, id, await viewerOf(c), limit, offset);
   if (!detail) throw new ApiError(404, 'place_not_found', 'Place not found');
   return c.json(detail, 200, { 'Cache-Control': 'no-store' });
 });

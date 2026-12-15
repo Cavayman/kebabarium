@@ -22,7 +22,7 @@ import { ToastService } from '../../ui/toast';
     }
   `,
   styles: `
-    :host { display: block; height: 100%; overflow: auto; }
+    :host { display: block; height: 100dvh; overflow-y: auto; }
     .wrap { max-width: 640px; margin: 0 auto; padding: 16px 12px 48px; display: flex; flex-direction: column; gap: 12px; }
     .back { align-self: flex-start; border: 1px solid var(--edge); }
   `,

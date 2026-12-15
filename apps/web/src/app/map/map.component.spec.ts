@@ -18,7 +18,7 @@ const place = (id: number, score: number | null, extra: Partial<PlaceSummary> = 
 describe('3D wraps and compact markers', () => {
   it('keeps the cached models inside the texture and preserves all rating states', () => {
     const instances = atlasInstances();
-    expect(instances.length).toBe(20*8);
+    expect(instances.length).toBe(75*8);
     const scores = new Set<number>();
     for (let i = 0; i < instances.length; i += 8) {
       expect(instances[i]).toBeGreaterThan(0);
@@ -27,7 +27,7 @@ describe('3D wraps and compact markers', () => {
       expect(instances[i+1]).toBeLessThan(atlasHeight);
       scores.add(instances[i+4]!);
     }
-    expect([...scores]).toEqual([4.5, 2, -1, -2]);
+    expect([...scores]).toEqual([4.5, 2, -1, -2, Math.fround(4.7)]);
     expect(instances[atlasLeader*8+4]).toBe(4.5);
   });
 

@@ -63,7 +63,7 @@ export async function loadLeaderboard(db: D1Database, cityId: number, kind: Lead
                      ELSE COALESCE(u.nickname, '') END AS name,
                 COUNT(r.id) AS value
          FROM ratings r JOIN users u ON u.id = r.user_id JOIN places p ON p.id = r.place_id
-         WHERE p.city_id = ? AND r.status = 'published' AND u.hide_from_leaderboard = 0 AND u.nickname IS NOT NULL
+         WHERE p.city_id = ? AND p.status != 'hidden' AND r.status = 'published' AND u.hide_from_leaderboard = 0 AND u.nickname IS NOT NULL
          GROUP BY u.id ORDER BY value DESC, name ASC LIMIT ?`,
       )
       .bind(cityId, LIMIT)

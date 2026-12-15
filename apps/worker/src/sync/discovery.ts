@@ -6,6 +6,7 @@ import { districtOf } from './districts';
 import { GoogleError, googlePlaces, SKU_BASICS, SKU_SEARCH, type FoundPlace, type Rect } from './google';
 import { DEFAULT_SETTINGS, type SearchSettings } from './settings';
 import type { SyncStats } from './stats';
+import { specialist } from './specialty';
 
 const KM_PER_DEG_LAT = 111.32;
 
@@ -55,7 +56,8 @@ async function addFound(db: D1Database, city: CityRow, p: FoundPlace, stats: Syn
   if (!name || lat == null || lng == null) return ignore(db, p.id, 'incomplete');
   if (!inBbox(city, lat, lng)) return ignore(db, p.id, 'outside_city');
   if (p.businessStatus === 'CLOSED_PERMANENTLY') return ignore(db, p.id, 'closed'); // never import places that are already closed for good
-  const status = p.businessStatus === 'CLOSED_TEMPORARILY' ? 'closed_temp' : 'open';
+  // Ambiguous hits stay in the admin list, outside public results and paid refreshes.
+  const status = !specialist(name, city.slug) ? 'hidden' : p.businessStatus === 'CLOSED_TEMPORARILY' ? 'closed_temp' : 'open';
   const row = await db
     .prepare(
       `INSERT INTO places (city_id, google_place_id, name, norm_name, address, lat, lng, district, status, last_seen_at)
@@ -64,6 +66,10 @@ async function addFound(db: D1Database, city: CityRow, p: FoundPlace, stats: Syn
     .bind(city.id, p.id, name, normalizeName(name), p.formattedAddress ?? null, lat, lng, districtOf(city.slug, lat, lng), status, new Date().toISOString())
     .first<{ id: number }>();
   if (!row) return;
+  if (status === 'hidden') {
+    stats.notes.push('needs_specialty_review');
+    return;
+  }
   stats.placesAdded++;
   await assignChain(db, row.id);
 }

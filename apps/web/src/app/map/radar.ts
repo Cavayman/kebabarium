@@ -118,6 +118,8 @@ export class Radar {
     this.root.querySelectorAll<HTMLElement>('.radar-disc').forEach((el) => {
       el.style.width = `${size}px`;
       el.style.height = `${size}px`;
+      // Keep the centre fixed while WebKit animates rotation and the map changes size.
+      el.style.left = el.style.top = `${-size / 2}px`;
     });
   }
 }

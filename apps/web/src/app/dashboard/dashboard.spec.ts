@@ -19,15 +19,16 @@ const stats: CityStats = { city: 'Львів', spots: 3, reviews: 120, open: 3, 
 describe('ViewStore', () => {
   beforeEach(() => localStorage.removeItem('kb.view'));
 
-  it('starts on the 3D map and remembers the dashboard choice', () => {
+  it('starts in 3D even with a saved legacy view and after using the dashboard', () => {
+    localStorage.setItem('kb.view', 'map');
     TestBed.configureTestingModule({});
     const v = TestBed.inject(ViewStore);
     expect(v.view()).toBe('3d');
     v.set('dash');
-    expect(localStorage.getItem('kb.view')).toBe('dash');
+    expect(v.view()).toBe('dash');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
-    expect(TestBed.inject(ViewStore).view()).toBe('dash');
+    expect(TestBed.inject(ViewStore).view()).toBe('3d');
   });
 });
 

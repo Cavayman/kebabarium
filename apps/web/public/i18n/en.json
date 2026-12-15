@@ -69,7 +69,9 @@
   },
   "legend": {
     "caption": "Taller wrap, higher rating",
-    "flies": "Under 3 ★? Here come the flies"
+    "flies": "Zombie",
+    "ninja": "Ninja",
+    "elite": "Legend"
   },
   "layout": {
     "reset": "Reset",
@@ -123,6 +125,9 @@
     "rate": "Rate",
     "route": "Directions",
     "more": "All reviews",
+    "available": "Reviews on Kebabarium",
+    "nextReviews": "Show more",
+    "googleReviews": "View on Google Maps ↗",
     "noReviews": "No reviews yet",
     "googleBadge": "Google"
   },
@@ -160,6 +165,8 @@
   },
   "near": {
     "title": "Near you",
+    "point": "Near pin",
+    "outside": "Pick a point within the selected city or change cities above.",
     "locating": "Finding you…",
     "manual": "Shift + click to choose a point without GPS",
     "scanning": "Appa is sniffing out shawarma…",
@@ -169,7 +176,7 @@
     "m": "{{n}} m",
     "km": "{{n}} km",
     "empty": "Nothing nearby. Try a bigger radius.",
-    "noGps": "Couldn't find where you are. Tap the map to pick a point.",
+    "noGps": "Location unavailable or outside coverage. Choose a city above and tap a point on the map.",
     "pickHint": "Tap a point on the map"
   },
   "auth": {
@@ -228,6 +235,12 @@
     "status": "Status",
     "all": "all",
     "deadCandidates": "Possibly closed",
+    "scanOsm": "Find places on OpenStreetMap",
+    "scanReviews": "Wrap mentions at hidden places",
+    "scanFailed": "Scanner unavailable. Try again later.",
+    "scanResults": "Candidates to review",
+    "nearbyNames": "Within 40 m",
+    "mentions": "Mentions",
     "movedTo": "Moved to…",
     "save": "Save",
     "approve": "Approve",

@@ -20,14 +20,14 @@ export async function loadFeed(db: D1Database, cityId: number, q: FeedQuery, vie
     parts.push(`SELECT 'r' || r.id AS id, 'ours' AS source, ${AUTHOR_SQL} AS author, NULL AS authorUrl, r.stars, r.text,
         r.place_id AS placeId, p.name AS placeName, r.created_at AS createdAt, NULL AS url, r.status AS status
       FROM ratings r JOIN places p ON p.id = r.place_id LEFT JOIN users u ON u.id = r.user_id
-      WHERE p.city_id = ?1 AND ${visible} AND r.created_at > ?${sinceIdx}`);
+      WHERE p.city_id = ?1 AND p.status != 'hidden' AND ${visible} AND r.created_at > ?${sinceIdx}`);
   }
   if (q.source !== 'ours') {
     const src = q.source === 'all' ? `e.source IN ('google', 'threads')` : `e.source = '${q.source === 'google' ? 'google' : 'threads'}'`;
     parts.push(`SELECT 'e' || e.id AS id, e.source AS source, COALESCE(e.author, '') AS author, e.author_url AS authorUrl, e.stars, e.text,
         e.place_id AS placeId, p.name AS placeName, e.published_at AS createdAt, e.url AS url, 'published' AS status
       FROM external_reviews e LEFT JOIN places p ON p.id = e.place_id
-      WHERE e.city_id = ?1 AND ${src} AND e.published_at > ?${sinceIdx}`);
+      WHERE e.city_id = ?1 AND (e.place_id IS NULL OR p.status != 'hidden') AND ${src} AND e.published_at > ?${sinceIdx}`);
   }
   const { results } = await db
     .prepare(`SELECT * FROM (${parts.join(' UNION ALL ')}) ORDER BY createdAt DESC LIMIT ?${limitIdx}`)

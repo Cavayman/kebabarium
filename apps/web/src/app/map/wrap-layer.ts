@@ -1,7 +1,7 @@
 import type { PlaceSummary } from '@kebabarium/shared';
 import type { MapProvider } from './map-provider';
 import { wrapMesh } from './wrap-mesh';
-import { atlasHeight, atlasInstances, atlasLeader, atlasPitch, atlasWidth, overviewFragment, overviewVertex, useOverview } from './wrap-overview';
+import { atlasHeight, atlasInstances, atlasLeader, atlasPitch, atlasWidth, eliteScore, overviewFragment, overviewVertex, useOverview } from './wrap-overview';
 
 const vertex = `#version 300 es
 layout(location=0) in vec3 pos;
@@ -12,6 +12,7 @@ layout(location=4) in vec4 style; // rating, rotation, brightness, phase
 uniform vec2 size;
 uniform float pitch, time, growth;
 uniform int reacting, appa;
+uniform bool baking;
 uniform float bounce, reactionAge;
 out vec3 rgb;
 out vec3 local;
@@ -24,7 +25,8 @@ flat out float material;
 flat out float rating;
 void main() {
   rating = style.x;
-  palette = gl_InstanceID == appa ? 4. : mod(floor(style.w / 2.4 + .5), 4.);
+  palette = (baking ? gl_InstanceID % 5 == 4 : gl_InstanceID == appa) ? 4. : mod(floor(style.w / 2.4 + .5), 4.);
+  int poseFrame = baking ? (gl_InstanceID % 15) / 5 : 0;
   pixel = 1. / anchor.z;
   material = part;
   local = pos;
@@ -39,7 +41,7 @@ void main() {
   // The bow charges a spell, then the right paw releases it. Taps cast immediately.
   bool awake = time > 0. && style.z > .5 && !zombie && rating != -2.;
   float castAge = reactingNow ? reactionAge : (cycle-3.05)/1.8;
-  float spell = awake && (anchor.z >= 23. || reactingNow)
+  float spell = awake && (anchor.z >= 13. || reactingNow)
     ? smoothstep(0.,.22,castAge)*(1.-smoothstep(.76,1.,castAge)) : 0.;
   if (part == 19.) {
     if (spell <= .01) { gl_Position = vec4(2.,2.,0.,1.); return; }
@@ -75,7 +77,7 @@ void main() {
   if (part == 10.) {
     // Only a selected wrap or a nearby favourite blows a kiss.
     float age = mod(time + style.w, 5.4) - 3.;
-    float kiss = rating >= 4.6 && anchor.z > 26. && time > 0. && style.z >= 1.
+    float kiss = rating >= 4.6 && anchor.z > 14. && time > 0. && style.z >= 1.
       ? sin(3.14159*clamp(age/.92,0.,1.)) : 0.;
     if (reactingNow || cycle < 5.4) kiss = 0.;
     if (kiss < .01) { gl_Position = vec4(2.,2.,0.,1.); return; }
@@ -94,7 +96,7 @@ void main() {
     if (part == 14. && !zombie) { gl_Position = vec4(2.,2.,0.,1.); return; }
     if (part == 12. || part == 13.) {
       // Keep the silhouette compact at city scale.
-      if (anchor.z < 20.) { gl_Position = vec4(2.,2.,0.,1.); return; }
+      if (anchor.z < 11.) { gl_Position = vec4(2.,2.,0.,1.); return; }
       float reach = max(0.,-pos.x-.59);
       float wind = time > 0. ? time*4.5 + style.w : 0.;
       p.z += reach*.20*sin(wind - reach*9. + part);
@@ -110,6 +112,10 @@ void main() {
     }
     if (part == 4. && rating >= 0. && rating < 4.) p.z = 1.92 + .55*(p.z-1.92);
   }
+  if (part == 4. && rating >= ${eliteScore}) {
+    p.z += .32*max(0.,p.z-1.91);
+    p.xy *= 1.12;
+  }
   float c = cos(style.y), s = sin(style.y);
   if (part < 7.) p.xy = mat2(c,s,-s,c) * p.xy;
   facing = p.xy;
@@ -119,6 +125,11 @@ void main() {
   if (palette == 4.) {
     if (part == 1.) p.x *= 1. + .12*smoothstep(.98,1.23,p.z)*(1.-smoothstep(1.42,1.69,p.z));
     if (part == 7. || part == 8.) p.z = 1.72 + .84*(p.z-1.72);
+  } else if (part == 7. || part == 8.) {
+    float tip = max(0., p.z-1.72);
+    if (palette == 1.) { p.z -= tip*.46; p.x += sign(p.x)*.27*tip; }
+    if (palette == 2.) { p.z += tip*.31; p.x -= sign(p.x)*.22*tip; }
+    if (palette == 3. && p.x < 0.) p.z -= .38*tip;
   }
   if (zombie && part != 5. && part != 6. && part != 14.) {
     p.z += .12;
@@ -129,7 +140,7 @@ void main() {
     }
   }
   float pulse = gl_InstanceID == reacting ? bounce : 0.;
-  float visible = rating == -2. ? 0. : smoothstep(11.,18.,anchor.z);
+  float visible = rating == -2. ? 0. : smoothstep(7.,13.,anchor.z);
   float blink = 0., lean = 0., breath = 0.;
   if (visible > 0. && time > 0. && style.z > .5) {
     float phase = mod(time + style.w, 5.4);
@@ -198,6 +209,16 @@ void main() {
       }
     }
   }
+  if (poseFrame > 0) {
+    float side = poseFrame == 1 ? -1. : 1.;
+    if (zombie && part == 14. && pos.x*side > 0.) p.z += .26;
+    if (arm) {
+      if (zombie) p.z += .19*side*sign(pos.x);
+      else if (poseFrame == 1) p += vec3(-sign(pos.x)*.25,-.17,.12);
+      else p += vec3(sign(pos.x)*.42,0.,pos.x*(palette < 2. ? 1. : -1.) > 0. ? .57 : -.17);
+    }
+    if (!zombie && poseFrame == 1) blink = 1.;
+  }
   if (part == 15.) {
     // Align the cuff to the animated paw while keeping the shoulder fixed.
     vec3 shoulder = vec3(.31*sign(pos.x),-.19,zombie ? .97 : .85);
@@ -237,6 +258,8 @@ float paint(float distanceToEdge) {
 }
 
 vec3 scarf() {
+  if (rating >= ${eliteScore}) return vec3(1.,.72,.06);
+  if (rating >= 0. && rating < 3.) return vec3(.63,1.,.12);
   if (palette == 4.) return vec3(.23,.63,1.);
   return palette < 1. ? vec3(1.,.45,.045) : palette < 2. ? vec3(1.,.19,.40)
        : palette < 3. ? vec3(.08,.91,.79) : vec3(.67,.42,1.);
@@ -264,6 +287,10 @@ vec3 paper(vec3 light) {
   vec3 dye = scarf();
   vec3 ivory = vec3(1.,.96,.82);
   vec3 plum = vec3(.18,.16,.32);
+  if (palette == 0.) plum = vec3(.42,.12,.085);
+  if (palette == 1.) plum = vec3(.66,.17,.34);
+  if (palette == 2.) plum = vec3(.04,.34,.35);
+  if (palette == 3.) plum = vec3(.33,.20,.60);
   float x = abs(facing.x);
   float z = local.z;
   if (material == 3.) {
@@ -372,6 +399,12 @@ void main() {
     color = vec4(mix(vec3(.91,1.,1.),vec3(.08,.5,1.),smoothstep(.008,.058,d)),1.);
     return;
   }
+  if (material == 7. || material == 9.) {
+    if (palette == 0.) col = vec3(1.,.48,.13)*expression.w;
+    if (palette == 1.) col = vec3(1.,.91,.95)*expression.w;
+    if (palette == 2.) col = vec3(.16,.20,.31)*expression.w;
+    if (palette == 3.) col = vec3(.71,.66,.92)*expression.w;
+  }
   if (palette == 4.) {
     if (material == 7.) col = vec3(.36,.34,.38)*expression.w;
     if (material == 8.) col = vec3(.56,.46,.51)*expression.w;
@@ -402,6 +435,14 @@ void main() {
       float mask = expression.x * (1. - smoothstep(.225,.30,abs(f.y)));
       vec3 faceTint = rating >= 0. && rating < 3. ? vec3(.70,.93,.61) : vec3(1.,.91,.74);
       vec3 skin = mix(col, mix(rgb,faceTint*expression.w,.60), .96);
+      if (rating >= 3. && palette != 4.) {
+        // Ginger tabby, snow cat, tuxedo and a violet calico.
+        vec3 coat = palette == 0. ? vec3(1.,.56,.14) : palette == 1. ? vec3(1.,.94,.96)
+                  : palette == 2. ? vec3(.13,.16,.24) : vec3(.75,.68,.98);
+        if (palette == 3. && length((f-vec2(-.24,.12))*vec2(.84,1.)) < .21) coat = vec3(.38,.24,.57);
+        float bib = paint(abs(f.x)*.62+f.y-.018);
+        skin = mix(coat,vec3(1.,.94,.83),bib)*expression.w;
+      }
       vec3 ink = vec3(.125,.045,.105)*expression.w;
       bool sad = rating >= 0. && rating < 3.;
       vec2 cheek = vec2(abs(f.x)-.308,(f.y+.096)*1.48);
@@ -409,7 +450,7 @@ void main() {
       skin = mix(skin, vec3(1.,.18,.34)*expression.w, .84*blush);
       skin = mix(skin, vec3(1.,.8,.73)*expression.w, blush*paint(abs(abs(cheek.x-.22*cheek.y)-.028)-.009));
       float shut = max(expression.y, f.x > 0. ? expression.z : 0.);
-      if (palette == 3. && !sad) shut = 1.;
+      if (palette == 3. && !sad && rating < ${eliteScore}) shut = 1.;
       vec2 eye = vec2(abs(f.x)-.199,f.y-.046);
       float radius = length(eye*vec2(1.,.76));
       float lid = length(vec2(eye.x,eye.y-.036+abs(eye.x)*.64)*vec2(.35,1.))-.034;
@@ -422,6 +463,14 @@ void main() {
       float shine = min(length(glint)-.041,length(eye-vec2(.048,-.042))-.020);
       shine = min(shine,max(glint.x,glint.y)+1.9*min(glint.x,glint.y)-.069);
       skin = mix(skin,vec3(expression.w),(1.-shut)*paint(shine));
+      if (!sad && palette == 2.) {
+        skin = mix(skin,vec3(.19,1.,.92)*expression.w,paint(abs(radius-.095)-.019)*(1.-shut));
+      }
+      if (rating >= ${eliteScore} || (sad && f.x > 0.)) {
+        vec3 energy = sad ? vec3(.86,1.,.13) : vec3(.14,1.,1.);
+        skin = mix(skin, energy*expression.w, paint(radius-.082)*(1.-shut));
+        skin = mix(skin,ink,paint(max(abs(eye.x)-.016,radius-.058))*(1.-shut));
+      }
       if (sad && f.x < 0.) {
         float crossEye = max(abs(abs(eye.x)-abs(eye.y))-.031,max(abs(eye.x),abs(eye.y))-.09);
         skin = mix(skin,ink,paint(crossEye));
@@ -442,7 +491,7 @@ void main() {
       vec2 whisker = vec2(abs(f.x)-.376,f.y+.059);
       float stripes = abs(abs(whisker.y)-.039-.25*whisker.x);
       skin = mix(skin,ink,.8*paint(max(stripes-.013,abs(whisker.x)-.061)));
-      if (palette == 0. && !sad) {
+      if ((palette == 0. && !sad) || rating >= ${eliteScore}) {
         // The tabby takes this extremely seriously.
         vec2 tab = vec2(abs(f.x),f.y);
         float brow = max(abs(tab.y-.075-.48*(tab.x-.12))-.026,abs(tab.x-.20)-.123);
@@ -470,6 +519,12 @@ void main() {
   if (material == 15.) col = mix(vec3(.21,.19,.35),scarf(),smoothstep(.58,.68,local.z))*expression.w;
   if (material <= 15. && material != 5. && material != 6. && material != 10. && rating != -2.) {
     col = celShade(col,normalize(geometric));
+  }
+  if (rating >= ${eliteScore} && (material == 4. || material == 8.)) {
+    col = mix(vec3(1.,.43,.015),vec3(1.,1.,.57),smoothstep(1.93,2.45,local.z))*expression.w;
+  }
+  if (rating >= 0. && rating < 3. && material != 5. && material != 6.) {
+    col = mix(col,vec3(.41,.95,.54)*dot(col,vec3(.3,.6,.1)),.54);
   }
   color = vec4(col,1.);
 }`;
@@ -514,9 +569,10 @@ function linkProgram(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLP
   }
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const error = gl.getProgramInfoLog(program);
+    const error = [gl.getProgramInfoLog(program), ...(gl.getAttachedShaders(program) ?? [])
+      .map(shader => gl.getShaderInfoLog(shader))].filter(Boolean).join('\n');
     gl.deleteProgram(program);
-    throw Error(error ?? 'Shader link failed');
+    throw Error(error || 'Shader link failed');
   }
   return program;
 }
@@ -552,6 +608,7 @@ export class WrapLayer {
   private readonly atlas: WebGLTexture;
   private readonly uniforms: Record<string, WebGLUniformLocation | null>;
   private leader = -1;
+  private featured = -1;
   private movingUntil = 0;
   private selected: number | null = null;
 
@@ -561,7 +618,7 @@ export class WrapLayer {
   ) {
     this.program = linkProgram(gl,vertex,fragment);
     this.overview = linkProgram(gl,overviewVertex,overviewFragment);
-    this.uniforms = Object.fromEntries(['size','pitch','time','growth','appa','skip']
+    this.uniforms = Object.fromEntries(['size','pitch','time','growth','appa','skip','aura']
       .map(name => [name, gl.getUniformLocation(this.overview,name)]));
     gl.useProgram(this.program);
     this.clock = gl.getUniformLocation(this.program, 'time');
@@ -608,7 +665,10 @@ export class WrapLayer {
     const variants = atlasInstances();
     gl.bufferData(gl.ARRAY_BUFFER,variants,gl.DYNAMIC_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const baking = gl.getUniformLocation(this.program,'baking');
+    gl.uniform1i(baking,1);
     gl.drawArraysInstanced(gl.TRIANGLES,0,this.vertices,variants.length/8);
+    gl.uniform1i(baking,0);
     this.atlas = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D,this.atlas);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -641,6 +701,7 @@ export class WrapLayer {
     const bearing = (map.bearing() * Math.PI) / 180;
     const base = wrapBase(zoom, places.length);
     let leader = -1;
+    let featured = -1, nearest = Infinity;
     this.hits.length = 0;
     this.heights.clear();
     this.flies = false;
@@ -655,10 +716,17 @@ export class WrapLayer {
       const rating = p.status === 'dead' ? -2 : (p.score ?? -1);
       if (rating >= 0 && rating < 3) this.flies = true;
       const light = dimmed.has(p.id) ? 0.32 : p.status === 'dead' ? 0.52 : p.id === selected ? 1.25 : 1;
-      if (width > 11 && light >= 1 && rating !== -2) this.awake = true;
+      if (light >= 1 && rating !== -2) this.awake = true;
       const angle = p.id * 2.4;
       const offset = this.hits.length * 8;
       if (p.rank === 1 && p.status === 'open') leader = this.hits.length;
+      if (p.status === 'open' && light >= 1 && x >= 0 && x < w && y >= 0 && y < h) {
+        const distance = (x-w/2)**2 + (y-h/2)**2;
+        if (distance < nearest) {
+          nearest = distance;
+          featured = this.hits.length;
+        }
+      }
       this.data[offset] = x;
       this.data[offset + 1] = y;
       this.data[offset + 2] = width;
@@ -671,6 +739,7 @@ export class WrapLayer {
       this.heights.set(p.id, height);
     }
     this.leader = leader;
+    this.featured = featured;
     gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0,this.hits.length*8), gl.DYNAMIC_DRAW);
     this.paint();
   }
@@ -721,23 +790,34 @@ export class WrapLayer {
     const now = performance.now();
     const t = this.reduced.matches ? 1 : Math.min(1, (now - this.reaction) / 850);
     const k = this.reduced.matches ? 1 : Math.min(1, (now - this.start) / 540);
-    const growth = 1 - (1 - k) ** 3;
+    // Boot already shows the map while fading. Never collapse visible cats back to zero.
+    const growth = 1 + .055*Math.sin(k*Math.PI);
     const time = this.reduced.matches ? 0 : now / 1000;
     const moving = now < this.movingUntil;
     const overview = useOverview(this.hits.length,moving,this.coarse);
     const active = t < 1 ? this.hits.findIndex(h => h.id === this.activeId) : -1;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let hero = -1;
+    // One backdrop pass shared by the full mesh and cached models.
+    gl.useProgram(this.overview);
+    gl.uniform1f(this.uniforms['time']!,time);
+    gl.uniform1f(this.uniforms['growth']!,growth);
+    gl.uniform1i(this.uniforms['aura']!,1);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLES,this.vertices,6,this.hits.length);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.uniform1i(this.uniforms['aura']!,0);
     if (overview) {
       hero = active >= 0 ? active : this.selected != null ? this.hits.findIndex(h => h.id === this.selected) : this.leader;
-      gl.useProgram(this.overview);
+      if (hero < 0 && !moving) hero = this.featured;
       gl.uniform1i(this.uniforms['appa']!,this.leader);
       gl.uniform1i(this.uniforms['skip']!,hero);
-      gl.uniform1f(this.uniforms['time']!,time);
-      gl.uniform1f(this.uniforms['growth']!,growth);
       gl.drawArraysInstanced(gl.TRIANGLES,this.vertices,6,this.hits.length);
-      gl.useProgram(this.program);
     }
+    gl.useProgram(this.program);
     if (!overview || hero >= 0) {
       gl.uniform1i(this.appa,overview ? (hero === this.leader ? 0 : -1) : this.leader);
       gl.uniform1i(this.reacting,overview && active >= 0 ? 0 : active);

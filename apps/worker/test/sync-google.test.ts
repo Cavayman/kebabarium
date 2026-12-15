@@ -9,6 +9,10 @@ import { runRefresh } from '../src/sync/refresh';
 import { getCityBySlug } from '../src/db/cities';
 import { newStats } from '../src/sync/stats';
 import { seedDev } from './helpers';
+import { scanOsm, scanReviews } from '../src/sync/candidates';
+import { specialist } from '../src/sync/specialty';
+import { loadFeed } from '../src/services/feed';
+import { loadStats } from '../src/services/stats';
 
 type Handler = (url: string, init: RequestInit) => unknown;
 
@@ -18,7 +22,7 @@ function fakeFetch(handler: Handler) {
   const f = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
     const headers = new Headers(init.headers);
-    calls.push({ url, body: init.body ? JSON.parse(String(init.body)) : null, mask: headers.get('X-Goog-FieldMask') });
+    calls.push({ url, body: init.body instanceof URLSearchParams ? init.body : init.body ? JSON.parse(String(init.body)) : null, mask: headers.get('X-Goog-FieldMask') });
     const out = handler(url, init);
     if (out instanceof Response) return out;
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } });
@@ -96,6 +100,46 @@ describe('discovery', () => {
   beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM sync_cursor`).run();
     await env.DB.prepare(`DELETE FROM budget_usage`).run();
+  });
+
+  it('keeps specialists and sends mixed restaurants and offices to review', () => {
+    for (const name of ['МІЙ КЕВАВ', 'Döner', 'Кебабця', 'Fermali Tantuni', 'Шаурнямі', 'Мʼясо & Лаваш'])
+      expect(specialist(name, 'lviv')).toBe(true);
+    for (const name of ['Головний офіс Я Люблю Кебаб', 'Tutti кафе', 'Ресторан кебаб та піца', 'Напівфабрикати та шаурма'])
+      expect(specialist(name, 'lviv')).toBe(false);
+  });
+
+  it('keeps ambiguous imports hidden and reviewable without leaking their reviews', async () => {
+    const city = await lviv();
+    const before = await loadStats(env.DB, city);
+    const { f } = fakeFetch(u => isSearch(u) ? { places: [{id: 'cafe'}] } : detailsOf('cafe', { displayName: {text: 'CODE'} }));
+    const stats = newStats();
+    await runDiscovery(env.DB, genv(), city, stats, f, 4);
+    expect(stats.placesAdded).toBe(0);
+    const row = await env.DB.prepare("SELECT id,status FROM places WHERE google_place_id='cafe'").first<{id:number;status:string}>();
+    expect(row?.status).toBe('hidden');
+    for (const key of ['a','b']) {
+      await env.DB.prepare("INSERT INTO external_reviews(city_id,place_id,source,external_id,text,published_at) VALUES(1,?,'google',?,'Брали шаурму','2030-01-01')").bind(row!.id,key).run();
+    }
+    expect(await scanReviews(env.DB,city)).toContainEqual(expect.objectContaining({name:'CODE',mentions:1}));
+    expect((await loadFeed(env.DB,1,{source:'all',limit:30})).items.some(i=>i.placeId===row!.id)).toBe(false);
+    expect(await loadStats(env.DB,city)).toMatchObject({spots:before.spots,reviews:before.reviews});
+    await env.DB.prepare("UPDATE places SET status='open' WHERE id=?").bind(row!.id).run();
+    expect((await loadStats(env.DB,city)).reviews).toBe(before.reviews+2);
+  });
+
+  it('deduplicates OSM leads without merging different brands at one address', async () => {
+    const point = {lat:49.832,lon:24.022};
+    const elements = [
+      {type:'node',id:1,...point,tags:{name:'X Kebab'}},
+      {type:'way',id:2,center:point,tags:{name:'X kebab'}},
+      {type:'node',id:3,...point,tags:{name:'Y',cuisine:'kebab'}},
+      {type:'node',id:4,...point,tags:{name:'Z',cuisine:'pizza;kebab'}},
+      {type:'node',id:5,lat:0,lon:0,tags:{name:'Far Kebab'}},
+    ];
+    const leads = await scanOsm(env.DB,await lviv(),fakeFetch(()=>({elements})).f);
+    expect(leads.map(p=>p.name)).toEqual(['X Kebab','Y']);
+    await expect(scanOsm(env.DB,await lviv(),fakeFetch(()=>({remark:'timeout',elements})).f)).rejects.toThrow();
   });
 
   it('starts at the city centre and walks outwards', async () => {

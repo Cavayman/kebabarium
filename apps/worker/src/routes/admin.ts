@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireAdmin } from '../auth/middleware';
+import { normalizeName } from '../sync/chains';
 import { getBudgetUsage } from '../db/budget';
 import { getCityBySlug } from '../db/cities';
 import { getPlace, PLACE_SELECT, mapPlace } from '../db/places';
 import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { SYNC_KINDS } from '../sync/config';
+import { scanOsm, scanReviews } from '../sync/candidates';
 import { runDiscovery } from '../sync/discovery';
 import { runRefresh } from '../sync/refresh';
 import { BOUNDS, CAP_MAX, DEFAULT_SETTINGS, loadSettings, saveSettings, validateSettings, type SearchSettings } from '../sync/settings';
@@ -77,6 +79,19 @@ const PLACE_SORTS: Record<string, string> = {
   seen: 'p.last_seen_at IS NULL, p.last_seen_at, p.name',
 };
 
+adminRoutes.post('/admin/candidates/:source', async (c) => {
+  const city = await getCityBySlug(c.env.DB, c.req.query('city') ?? 'lviv');
+  if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
+  const source = c.req.param('source');
+  if (source === 'reviews') return c.json(await scanReviews(c.env.DB, city));
+  if (source !== 'osm') throw new ApiError(400, 'validation_error', 'Unknown scanner');
+  try {
+    return c.json(await scanOsm(c.env.DB, city));
+  } catch {
+    throw new ApiError(503, 'scanner_unavailable', 'OpenStreetMap temporarily unavailable');
+  }
+});
+
 adminRoutes.get('/admin/places', async (c) => {
   const city = await getCityBySlug(c.env.DB, c.req.query('city') ?? 'lviv');
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
@@ -86,7 +101,7 @@ adminRoutes.get('/admin/places', async (c) => {
   if (status) where.push('p.status = ?'), args.push(status);
   if (c.req.query('deadCandidate') === '1') where.push('p.dead_candidate = 1');
   const q = c.req.query('q')?.trim().toLowerCase();
-  if (q) where.push('(LOWER(p.name) LIKE ? OR p.norm_name LIKE ? OR LOWER(COALESCE(p.address, \'\')) LIKE ?)'), args.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  if (q) where.push('(LOWER(p.name) LIKE ? OR p.norm_name LIKE ? OR LOWER(COALESCE(p.address, \'\')) LIKE ?)'), args.push(`%${q}%`, `%${normalizeName(q) || q}%`, `%${q}%`);
   const page = Math.max(1, Number(c.req.query('page') ?? 1) || 1);
   const sort = c.req.query('sort') ?? 'name';
   const order = PLACE_SORTS[sort];
@@ -134,7 +149,7 @@ adminRoutes.patch('/admin/places/:id', async (c) => {
   }
   if (p.status && p.status !== 'dead') sets.push('dead_reason = NULL');
   if (p.status === 'dead') sets.push(`dead_reason = COALESCE(dead_reason, 'admin')`);
-  if (p.name) sets.push('norm_name = ?'), args.push(p.name.toLowerCase());
+  if (p.name) sets.push('norm_name = ?'), args.push(normalizeName(p.name));
   if (sets.length) {
     await c.env.DB.prepare(`UPDATE places SET ${sets.join(', ')}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
       .bind(...args, id)

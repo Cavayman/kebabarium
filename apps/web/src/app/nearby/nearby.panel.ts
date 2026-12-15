@@ -12,7 +12,7 @@ import type { Radius } from './nearby.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ng-container *transloco="let t">
-      <kb-glass-panel class="near" panelId="near" icon="nav" [title]="t('near.title')" [closable]="true" [closeLabel]="t('layout.close')" (closed)="closed.emit()">
+      <kb-glass-panel class="near" panelId="near" icon="nav" [title]="t(manual() ? 'near.point' : 'near.title')" [closable]="true" [closeLabel]="t('layout.close')" (closed)="closed.emit()">
         <div panel-extra class="rads" data-nodrag role="radiogroup">
           @for (r of radii; track r) {
             <button type="button" role="radio" [attr.aria-checked]="result()?.radiusKm === r" [class.on]="result()?.radiusKm === r" (click)="radius.emit(r)">
@@ -71,6 +71,7 @@ import type { Radius } from './nearby.service';
   `,
 })
 export class NearbyPanel {
+  readonly manual = input(false);
   readonly result = input<NearResponse | null>(null);
   readonly radius = output<Radius>();
   readonly pick = output<number>();

@@ -102,7 +102,7 @@ export class HomePage {
     effect((onCleanup) => {
       const slug = this.city();
       untracked(() => {
-        if (this.nearby.phase() !== 'idle') this.closeNearby();
+        if (this.nearby.phase() !== 'idle' && this.nearby.switchingTo !== slug && this.nearby.phase() !== 'pick') this.closeNearby();
       });
       this.places.set([]);
       this.statsLoaded = false;
@@ -112,6 +112,13 @@ export class HomePage {
       onCleanup(() => clearInterval(t));
     });
     this.nearby.attach({
+      currentCity: () => this.city(),
+      switchCity: async slug => {
+        const ok = await this.router.navigate(['/', slug]);
+        // Let the new map input and city-centre flight start before the GPS flight.
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        return ok;
+      },
       flyTo: (c, zoom, pitch) => this.map()?.flyTo(c, zoom, pitch) ?? Promise.resolve(),
       radar: () => this.map()?.radar ?? null,
       celebrate: id => this.map()?.celebrateNearby(id),
@@ -212,7 +219,7 @@ export class HomePage {
   }
 
   startNearby(manual = false): void {
-    if (this.dash()) this.view.set('map'); // the radar lives on the map
+    if (this.dash()) this.view.set('3d'); // the radar lives on the map
     this.selectedId.set(null);
     if (this.layout.mobile()) this.layout.closeSheets();
     void this.nearby.start(manual);

@@ -68,6 +68,8 @@ export interface FeedResponse {
 }
 
 export interface PlaceDetail extends PlaceSummary {
+  hasMoreReviews?: boolean;
+  googleMapsUrl?: string;
   reviews: ReviewItem[];
   movedFrom: { id: number; name: string; address: string | null }[];
   movedTo: { id: number; name: string } | null;

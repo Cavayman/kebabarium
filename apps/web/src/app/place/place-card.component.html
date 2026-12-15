@@ -28,6 +28,14 @@
       <div class="sc"><b>{{ d.googleRating?.toFixed(1) ?? '—' }}</b><span>{{ t('card.google') }} · {{ d.googleRatingCount ?? 0 }}</span></div>
     </div>
 
+    @if (full()) {
+      <div class="review-heading">
+        <strong>{{ t('card.available') }} · {{ d.reviews.length }}{{ d.hasMoreReviews ? '+' : '' }}</strong>
+        @if (d.googleMapsUrl && d.googleAttribution) {
+          <a [href]="d.googleMapsUrl" target="_blank" rel="noopener noreferrer">{{ t('card.googleReviews') }}</a>
+        }
+      </div>
+    }
     <div class="revs">
       @for (r of d.reviews; track r.id) {
         <div class="rv">
@@ -56,6 +64,12 @@
         <p class="none">{{ t('card.noReviews') }}</p>
       }
     </div>
+
+    @if (full() && d.hasMoreReviews) {
+      <button class="chip" type="button" [disabled]="loadingNext()" (click)="loadNext(d)">
+        {{ t(loadingNext() ? 'common.loading' : nextFailed() ? 'common.retry' : 'card.nextReviews') }}
+      </button>
+    }
 
     @for (m of d.movedFrom; track m.id) {
       <p class="moved">{{ t('card.movedFrom', { name: m.address ?? m.name }) }}</p>

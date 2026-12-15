@@ -56,6 +56,11 @@ describe('cities & places', () => {
   it('returns up to `limit` reviews on request', async () => {
     const { body } = await get<PlaceDetail>('/api/places/1?limit=50');
     expect(body.reviews.length).toBe(7);
+    const first = await get<PlaceDetail>('/api/places/1?limit=5');
+    const next = await get<PlaceDetail>('/api/places/1?limit=5&offset=5');
+    expect(first.body.hasMoreReviews).toBe(true);
+    expect(next.body.hasMoreReviews).toBe(false);
+    expect([...first.body.reviews,...next.body.reviews]).toEqual(body.reviews);
   });
 
   it('404s an unknown place', async () => {

@@ -13,6 +13,8 @@ export type NearPhase = 'idle' | 'locating' | 'pick' | 'scanning' | 'done';
 
 /** What the nearby flow needs from the page that owns the map. */
 export interface NearbyHost {
+  currentCity?(): string;
+  switchCity?(slug: string): Promise<boolean>;
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void>;
   radar(): Radar | null;
   celebrate?(id: number): void;
@@ -41,6 +43,8 @@ export class NearbyService {
   private run = 0;
 
   readonly phase = signal<NearPhase>('idle');
+  readonly manual = signal(false);
+  switchingTo: string | null = null;
   readonly center = signal<LngLat | null>(null);
   readonly result = signal<NearResponse | null>(null);
 
@@ -51,6 +55,7 @@ export class NearbyService {
   async start(manual = false): Promise<void> {
     this.close();
     if (manual) {
+      this.manual.set(true);
       this.phase.set('pick');
       return;
     }
@@ -59,10 +64,23 @@ export class NearbyService {
     this.toast.show(this.t.translate('near.locating'), 2500);
     const pos = await this.locate();
     if (run !== this.run) return;
-    if (!pos || !this.inSomeCity(pos)) {
+    const city = pos && this.cityAt(pos);
+    if (!pos || !city) {
+      this.manual.set(true);
       this.phase.set('pick');
       this.toast.show(this.t.translate('near.noGps'), 6000);
       return;
+    }
+    if (this.host?.switchCity && this.host.currentCity?.() !== city.slug) {
+      this.switchingTo = city.slug;
+      const switched = await this.host.switchCity(city.slug).catch(() => false);
+      if (run !== this.run) return;
+      this.switchingTo = null;
+      if (!switched || this.host.currentCity?.() !== city.slug) {
+        this.manual.set(true);
+        this.phase.set('pick');
+        return;
+      }
     }
     await this.scan(pos);
   }
@@ -70,6 +88,11 @@ export class NearbyService {
   /** In pick mode the next map click becomes the search point. Returns true when consumed. */
   mapClicked(c: LngLat): boolean {
     if (this.phase() !== 'pick') return false;
+    const city = this.cityAt(c);
+    if (!city || (this.host?.currentCity && this.host.currentCity() !== city.slug)) {
+      this.toast.show(this.t.translate('near.outside'));
+      return true;
+    }
     void this.scan(c);
     return true;
   }
@@ -81,6 +104,8 @@ export class NearbyService {
 
   close(): void {
     this.run++;
+    this.manual.set(false);
+    this.switchingTo = null;
     this.host?.radar()?.hide();
     this.center.set(null);
     this.host?.setLit(null);
@@ -121,18 +146,18 @@ export class NearbyService {
     this.phase.set('done');
   }
 
-  private inSomeCity(p: LngLat): boolean {
-    return this.cfg.cities().some((c) => p.lng >= c.bbox[0] && p.lat >= c.bbox[1] && p.lng <= c.bbox[2] && p.lat <= c.bbox[3]);
+  private cityAt(p: LngLat) {
+    return this.cfg.cities().find((c) => p.lng >= c.bbox[0] && p.lat >= c.bbox[1] && p.lng <= c.bbox[2] && p.lat <= c.bbox[3]);
   }
 
   private locate(): Promise<LngLat | null> {
     if (!('geolocation' in navigator)) return Promise.resolve(null);
-    return new Promise((resolve) =>
+    return new Promise<LngLat | null>((resolve) =>
       navigator.geolocation.getCurrentPosition(
-        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        (p) => resolve(p.coords.accuracy > 1000 ? null : { lat: p.coords.latitude, lng: p.coords.longitude }),
         () => resolve(null),
-        { enableHighAccuracy: true, timeout: GPS_TIMEOUT_MS, maximumAge: 60_000 },
+        { enableHighAccuracy: true, timeout: GPS_TIMEOUT_MS, maximumAge: 0 },
       ),
-    );
+    ).catch(() => null);
   }
 }

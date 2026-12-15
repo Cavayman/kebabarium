@@ -99,7 +99,7 @@ export function visibleRatingSql(viewer: Viewer | undefined, params: unknown[]):
     : `r.status = 'published'`;
 }
 
-export async function loadPlaceDetail(db: D1Database, id: number, viewer?: Viewer, limit = 5): Promise<PlaceDetail | null> {
+export async function loadPlaceDetail(db: D1Database, id: number, viewer?: Viewer, limit = 5, offset = 0): Promise<PlaceDetail | null> {
   const row = await getPlace(db, id);
   if (!row || row.status === 'hidden') return null;
   const city = await loadCityPlaces(db, row.cityId);
@@ -107,32 +107,31 @@ export async function loadPlaceDetail(db: D1Database, id: number, viewer?: Viewe
 
   const params: unknown[] = [id];
   const visible = visibleRatingSql(viewer, params);
-  const { results: ours } = await db
+  params.push(row.name, limit + 1, offset);
+  const { results: page } = await db
     .prepare(
       `WITH RECURSIVE chain(src, depth) AS (
          SELECT ?1, 0 UNION ALL
-         SELECT p.id, chain.depth + 1 FROM places p JOIN chain ON p.moved_to_place_id = chain.src WHERE chain.depth < 5
+         SELECT p.id, chain.depth + 1 FROM places p JOIN chain ON p.moved_to_place_id = chain.src WHERE chain.depth < 5 AND p.status != 'hidden'
        )
        SELECT 'r' || r.id AS id, 'ours' AS source, ${AUTHOR_SQL} AS author, r.stars, r.text, r.place_id AS placeId,
-              pl.name AS placeName, r.created_at AS createdAt, r.status
+              pl.name AS placeName, r.created_at AS createdAt, r.status, NULL AS authorUrl, NULL AS url
        FROM ratings r JOIN chain ON chain.src = r.place_id JOIN places pl ON pl.id = r.place_id
        LEFT JOIN users u ON u.id = r.user_id
        WHERE ${visible}
-       ORDER BY r.created_at DESC LIMIT ${limit}`,
+       UNION ALL
+       SELECT 'e' || e.id, e.source, COALESCE(e.author, 'Google'), e.stars, e.text, e.place_id,
+              ?${params.length-2}, e.published_at, 'published', e.author_url, e.url
+       FROM external_reviews e WHERE e.place_id = ?1 AND e.source = 'google'
+       ORDER BY createdAt DESC, id DESC LIMIT ?${params.length-1} OFFSET ?${params.length}`,
     )
     .bind(...params)
     .all<ReviewItem & { status: string }>();
-  const { results: google } = await db
-    .prepare(
-      `SELECT 'e' || e.id AS id, e.source, COALESCE(e.author, 'Google') AS author, e.author_url AS authorUrl, e.stars, e.text,
-              e.place_id AS placeId, ?2 AS placeName, e.published_at AS createdAt, e.url
-       FROM external_reviews e WHERE e.place_id = ?1 AND e.source = 'google' ORDER BY e.published_at DESC LIMIT ${limit}`,
-    )
-    .bind(id, row.name)
-    .all<ReviewItem>();
-  const reviews = [...ours.map(({ status, ...r }) => (status === 'published' ? r : { ...r, ownPending: true })), ...google]
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    .slice(0, limit);
+  const reviews = page.slice(0, limit).map(({ status, ...r }) => (status === 'published' ? r : { ...r, ownPending: true }));
+  const maps = new URL('https://www.google.com/maps/search/');
+  maps.searchParams.set('api','1');
+  maps.searchParams.set('query',row.name + ' ' + (row.address || [row.lat,row.lng].join(',')));
+  if (row.googlePlaceId) maps.searchParams.set('query_place_id',row.googlePlaceId);
 
   const movedFrom = city
     .filter((p) => p.row.movedToPlaceId === id)
@@ -143,6 +142,8 @@ export async function loadPlaceDetail(db: D1Database, id: number, viewer?: Viewe
 
   return {
     ...me.summary,
+    hasMoreReviews: page.length > limit,
+    googleMapsUrl: maps.href,
     reviews,
     movedFrom,
     movedTo: target ? { id: target.row.id, name: target.row.name } : null,

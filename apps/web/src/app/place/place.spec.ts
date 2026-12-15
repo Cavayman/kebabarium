@@ -34,6 +34,26 @@ describe('PlaceCardComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
+  it('opens the full review list, links to Maps and appends the next page', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.detectChanges();
+    http.expectOne('/api/places/3').flush(detail());
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('.more')?.getAttribute('href')).toBe('/lviv/place/3');
+    f.componentRef.setInput('full', true);
+    f.detectChanges();
+    http.expectOne('/api/places/3?limit=50').flush(detail({hasMoreReviews:true,googleMapsUrl:'https://www.google.com/maps/'}));
+    f.detectChanges();
+    expect(el.querySelector('.review-heading a')).toBeTruthy();
+    el.querySelector<HTMLButtonElement>('.revs + button')!.click();
+    http.expectOne('/api/places/3?limit=50&offset=2').flush(detail({reviews:[{...detail().reviews[0]!,id:'r3'}]}));
+    f.detectChanges();
+    expect(el.querySelectorAll('.rv')).toHaveLength(3);
+    expect(el.querySelector('.revs + button')).toBeNull();
+  });
+
   it('shows scores, chain, source badges and renders review text as plain text', () => {
     const f = TestBed.createComponent(PlaceCardComponent);
     f.componentRef.setInput('placeId', 3);

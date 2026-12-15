@@ -85,6 +85,15 @@ h3 {
     border: 1px solid #ff952433;
   }
 }
+.review-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 20px 0 10px;
+  a { color: var(--acc2); padding: 8px 0; }
+}
 .revs {
   max-height: 160px;
   overflow: auto;

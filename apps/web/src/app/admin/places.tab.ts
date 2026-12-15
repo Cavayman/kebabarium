@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ratingColor, type City } from '@kebabarium/shared';
-import { ApiService, type AdminChain, type AdminPlace, type AdminPlaceSort } from '../core/api.service';
+import { ApiService, type AdminChain, type AdminPlace, type AdminPlaceSort, type Candidate } from '../core/api.service';
 import { formatCount } from '../ui/count';
 import { asTimeLang, reviewTime } from '../ui/time';
 
@@ -26,6 +26,38 @@ const PAGE = 50;
         </select>
         <label class="muted"><input type="checkbox" [checked]="candidates()" (change)="candidates.set(!candidates()); reload()" /> {{ t('admin.deadCandidates') }}</label>
         <span class="muted">{{ total() }}</span>
+      </div>
+
+      <div class="card">
+        <div class="tools">
+          <button type="button" class="chip sm" [disabled]="busy()" (click)="scan('osm')">{{ t('admin.scanOsm') }}</button>
+          <button type="button" class="chip sm" [disabled]="busy()" (click)="scan('reviews')">{{ t('admin.scanReviews') }}</button>
+          @if (busy()) { <span role="status">{{ t('common.loading') }}</span> }
+          @if (failed()) { <span role="alert">{{ t('admin.scanFailed') }}</span> }
+        </div>
+        @if (leads(); as rows) {
+          <b>{{ t('admin.scanResults') }} · {{ rows.length }}</b>
+          @if (source() === 'osm') {
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+          }
+          <div class="scroll" style="max-height: 260px">
+            <table><tbody>
+              @for (row of rows; track row) {
+                <tr>
+                  @if ('url' in row) {
+                    <td><a [href]="row.url" target="_blank" rel="noopener">{{ row.name }} ↗</a></td>
+                    <td>{{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}</td>
+                    <td>@if (row.nearby.length) { {{ t('admin.nearbyNames') }} · {{ row.nearby.join(', ') }} }</td>
+                  } @else {
+                    <td><button type="button" class="chip sm" (click)="findHidden(row.name)">#{{ row.id }} {{ row.name }}</button></td>
+                    <td>{{ row.address }}</td>
+                    <td>{{ t('admin.mentions') }} · {{ row.mentions }}</td>
+                  }
+                </tr>
+              }
+            </tbody></table>
+          </div>
+        }
       </div>
 
       <div class="card">
@@ -131,11 +163,48 @@ export class PlacesTab {
   readonly candidates = signal(false);
   readonly moveFrom = signal(0);
   readonly moveTo = signal(0);
+  readonly source = signal<'osm' | 'reviews'>('osm');
+  readonly leads = signal<Candidate[] | null>(null);
+  readonly busy = signal(false);
+  readonly failed = signal(false);
+  private scanId = 0;
+
+  scan(source: 'osm' | 'reviews'): void {
+    const id = ++this.scanId;
+    this.source.set(source);
+    this.leads.set(null);
+    this.busy.set(true);
+    this.failed.set(false);
+    this.api.admin.candidates(source, this.city().slug).subscribe({
+      next: rows => {
+        if (id !== this.scanId) return;
+        this.leads.set(rows);
+        this.busy.set(false);
+      },
+      error: () => {
+        if (id !== this.scanId) return;
+        this.failed.set(true);
+        this.busy.set(false);
+      },
+    });
+  }
+
+  findHidden(name: string): void {
+    this.q.set(name);
+    this.status.set('hidden');
+    this.candidates.set(false);
+    this.leads.set(null);
+    this.reload();
+  }
 
   constructor() {
     effect(() => {
       const slug = this.city().slug;
       untracked(() => {
+        this.scanId++;
+        this.busy.set(false);
+        this.failed.set(false);
+        this.leads.set(null);
         this.page.set(1);
         this.load();
         this.api.admin.chains(slug).subscribe((c) => this.chains.set(c));

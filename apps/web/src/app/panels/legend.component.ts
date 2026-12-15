@@ -8,13 +8,21 @@ import { TranslocoDirective } from '@jsverse/transloco';
   template: `
     <div class="legend glass" *transloco="let t">
       <b>{{ t('legend.caption') }}</b>
-      <span>{{ t('legend.flies') }}</span>
+      <div class="tiers">
+        <span>{{ t('legend.flies') }}<i>&lt; 3</i></span>
+        <span>{{ t('legend.ninja') }}<i>3–4.6</i></span>
+        <span>✦ {{ t('legend.elite') }}<i>4.7+</i></span>
+      </div>
     </div>
   `,
   styles: `
     :host { position: absolute; left: 12px; bottom: 14px; z-index: 3; }
     .legend { width: 200px; padding: 8px 12px; font-size: 11px; color: var(--dim); border-radius: 16px; }
-    b { display: block; color: var(--acc2); margin-bottom: 4px; }
+    b { display: block; color: var(--text, white); margin-bottom: 7px; }
+    .tiers { display: flex; justify-content: space-between; font-weight: 700; color: #c5cbec; }
+    span:first-child { color: #aff276; }
+    span:last-child { color: #ffcf57; }
+    i { display: block; font-size: 10px; line-height: 1.5; font-style: normal; }
     @media (max-width: 800px) { :host { display: none; } }
   `,
 })
