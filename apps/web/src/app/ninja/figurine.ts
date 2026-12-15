@@ -1,13 +1,14 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { costume } from './ninja';
+import { profiles, type Quality } from './graphics';
 
 type XYZ = [number, number, number];
 const up = new T.Vector3(0,1,0);
 const ink = '#17152e', suit = '#353451', gold = '#ffcf65', snow = '#fff3da';
 
 // Build in local joint space. Each rigid part is one draw call, including coloured trim.
-export function figurine(c: ReturnType<typeof costume>, close: boolean) {
+export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:Quality='normal') {
   const root = new T.Group();
   const joint = (parent: T.Group, ...at: XYZ) => {
     const g = new T.Group();
@@ -19,7 +20,7 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean) {
   const tail = joint(root,0,2.18,-.32), hand = joint(torso,1.05,.72,.22);
   const eyes = joint(head,0,.62,.64), magic = joint(hand,.15,.92,.02);
   const scarf = joint(torso,-.24,1.79,-.24);
-  const segments = close ? 24 : 9;
+  const segments = close ? profiles[quality].portrait : profiles[quality].segments;
   const fabric = new T.MeshStandardMaterial({vertexColors:true, roughness:.62, metalness:.11});
   const shine = new T.MeshBasicMaterial({vertexColors:true});
   let parts: T.BufferGeometry[] = [];
@@ -146,8 +147,9 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean) {
     head.add(emblem);
     // Short tapered guard hairs, deterministic so the coat stays still during turns.
     const hairs:number[]=[];
-    for(let i=0;i<5800;i++){
-      const y=i/2900-1, angle=i*2.39996323, r=Math.sqrt(1-y*y);
+    const hairCount = quality==='ultra'?9000:quality==='eco'?1200:5800;
+    for(let i=0;i<hairCount;i++){
+      const y=i*2/hairCount-1, angle=i*2.39996323, r=Math.sqrt(1-y*y);
       const x=r*Math.cos(angle), z=r*Math.sin(angle);
       if(z>.57 && Math.abs(x)<.63 || y>.31 && y<.68) continue;
       const a=x*.839,b=.68+y*.744,d=z*.716;
@@ -183,6 +185,14 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean) {
   ring(0,.88,.023,c.color,.79);
   for(let i=0;i<12;i++) oval([.87*Math.cos(i*Math.PI/6),0,.69*Math.sin(i*Math.PI/6)],[.041,.032,.04],gold);
   flush(halo,true);
+  // A single merged orbit of sparks. Its radius follows the camera continuously.
+  const orbit=joint(root,0,1.44,0);
+  const count=quality==='eco'?8:quality==='ultra'?28:16;
+  for(let i=0;i<count;i++) {
+    const angle=i*2.4, x=1.36*Math.sin(angle), z=1.12*Math.cos(angle), y=2.56*i/count-1.1;
+    paint(new T.OctahedronGeometry(.068).scale(.73,1.9,.73),i%2?c.light:c.color,[x,y,z]);
+  }
+  flush(orbit,true);
   const glow = close ? new T.PointLight(c.light) : null;
   if(glow) magic.add(glow);
   const aura = new T.Mesh(new T.PlaneGeometry(1.38,1.38), new T.ShaderMaterial({
@@ -205,11 +215,17 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean) {
   magic.add(aura);
   return {
     root,
-    pose(time:number, yaw:number, cast:number, muted=false) {
+    pose(time:number, yaw:number, cast:number, muted=false, strength=1, near=0) {
       fabric.color.setScalar(muted ? .16 : 1);
       shine.color.copy(fabric.color);
-      aura.visible=!muted;
+      aura.visible=spell.visible=halo.visible=!muted && strength>0;
+      orbit.visible=!muted && strength*near>.02;
       const t=time+c.variant*1.573, idle=Math.sin(t*2.32);
+      orbit.rotation.y=t*1.65;
+      orbit.position.y=1.68+idle*.32+cast*.63;
+      const radius=.7+near*.32+cast*.13;
+      orbit.scale.set(radius,near*strength*radius,radius);
+      halo.scale.setScalar(.85+.35*near*strength+.15*cast);
       root.rotation.y=yaw;
       torso.rotation.z=.035*idle-.043;
       torso.position.y=2.15+idle*.028;
@@ -228,12 +244,12 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean) {
       if(c.skill===2) magic.position.z=.04+.56*pulse;
       magic.scale.setScalar((1+cast*.42)*(c.skill===3?1-.79*pulse:1));
       spell.rotation.set(.49+idle*.56,t*2,t*1.9);
-      spell.scale.setScalar(1+.17*idle+cast*.53);
+      spell.scale.setScalar((.65+.53*strength)*(1+.17*idle+cast*.53));
       aura.quaternion.copy(magic.quaternion).invert();
-      aura.scale.setScalar(1+.06*cast);
+      aura.scale.setScalar((.55+.55*strength)*(1+.06*cast+(!close?near*.56:0)));
       if(glow) {
         glow.distance=2.8*root.scale.x;
-        glow.intensity=(.52+cast*1.35)*root.scale.x**2;
+        glow.intensity=strength*(.52+cast*1.35)*root.scale.x**2;
       }
       halo.rotation.y=t*.38;
     },

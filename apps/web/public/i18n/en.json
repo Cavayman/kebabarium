@@ -1,4 +1,17 @@
 {
+  "graphics": {
+    "title": "3D graphics",
+    "eco": "Eco",
+    "normal": "Balanced",
+    "ultra": "Ultra",
+    "magic": "Magic strength",
+    "meter": "Show FPS",
+    "browser": "Display",
+    "cats": "Cats",
+    "ninjas": "Ninjas",
+    "hint": "Frames per second. Zero means the layer drew no frames.",
+    "done": "Done"
+  },
   "npc": {
     "turn": "Turn figure around",
     "details": "Show place and reviews",

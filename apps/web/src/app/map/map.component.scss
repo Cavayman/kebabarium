@@ -6,8 +6,8 @@
   background:none;
   border:0;
   padding:0;
-  pointer-events:auto;
-  cursor:pointer;
+  // Let wheel and pinch gestures reach the provider. Keyboard clicks still use the button.
+  pointer-events:none;
   will-change:transform;
   span {
     position:absolute;

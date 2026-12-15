@@ -3,6 +3,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { costume, Ninja } from './ninja';
 import { StageComponent } from './stage.component';
+import { Graphics } from './graphics';
 
 @Component({
   selector: 'kb-encounter',
@@ -17,6 +18,7 @@ import { StageComponent } from './stage.component';
         <div class="art" #art (pointerdown)="begin($event)" (pointermove)="rotate($event)"
           (pointerup)="drag=null" (pointercancel)="drag=null">
           <div class="seal"></div>
+          @if (graphics.monitor()) { <span class="fps">{{graphics.rates().portrait}} FPS</span> }
           <kb-stage [actors]="actors()" [portrait]="true" [casting]="casting()" [yaw]="yaw()" (active)="ready.set($event)" />
           @if (!ready()) { <kb-ninja [place]="place()" [casting]="casting()" /> }
           @if (ready()) {
@@ -41,6 +43,7 @@ import { StageComponent } from './stage.component';
   `,
 })
 export class Encounter {
+  readonly graphics = inject(Graphics);
   readonly place = input.required<PlaceSummary>();
   readonly origin = input<{ x:number; y:number } | null>(null);
   readonly look = computed(() => costume(this.place()));

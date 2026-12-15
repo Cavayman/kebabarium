@@ -22,6 +22,8 @@ import { Radar } from './radar';
 import { WrapLayer, wrapBase } from './wrap-layer';
 import { isNinja, Ninja } from '../ninja/ninja';
 import { StageComponent } from '../ninja/stage.component';
+import { Graphics, zoomMagic } from '../ninja/graphics';
+import { GraphicsPanel } from '../ninja/graphics-panel';
 import { layoutMarkers, markerOrder, type Marker } from './markers';
 import { SPACING_M, spreadPlaces, type PlaceGroup, type Spread } from './spread';
 
@@ -54,7 +56,7 @@ interface Label {
 
 @Component({
   selector: 'kb-map',
-  imports: [Ninja,StageComponent],
+  imports: [Ninja,StageComponent,GraphicsPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   templateUrl: './map.component.html',
@@ -64,7 +66,9 @@ export class MapComponent {
   readonly city = input.required<City>();
   readonly columns = input(false);
   private readonly pinsOnly = signal(false);
-  private readonly useColumns = computed(() => this.columns() && !this.pinsOnly());
+  readonly useColumns = computed(() => this.columns() && !this.pinsOnly());
+  private readonly graphics = inject(Graphics);
+  readonly proximity = signal(0);
   readonly selected = input<number | null>(null);
   readonly markers = signal<Marker[]>([]);
   private readonly ordered = computed(() => markerOrder(this.places(),this.selected(),this.dimmed()));
@@ -118,6 +122,10 @@ export class MapComponent {
   radar: Radar | null = null;
 
   constructor() {
+    effect(()=>{
+      this.graphics.settings();
+      if(this.providerReady() && this.useColumns()) untracked(()=>this.refreshLabels());
+    });
     afterNextRender(() => {
       void this.pending.run(() => this.init());
     });
@@ -180,7 +188,7 @@ export class MapComponent {
         const gl = this.wrapCanvas().nativeElement.getContext('webgl2', {
           antialias: !matchMedia('(pointer: coarse)').matches, alpha: true,
         });
-        if (gl) this.wraps = new WrapLayer(this.wrapCanvas().nativeElement,gl);
+        if (gl) this.wraps = new WrapLayer(this.wrapCanvas().nativeElement,gl,this.graphics);
       } catch (error) {
         console.warn('Falling back to map markers', error);
       }
@@ -197,6 +205,11 @@ export class MapComponent {
       this.cityId = this.city().id;
       p.onPlaceClick((id) => this.columnClicked(id));
       p.onMapClick((c) => {
+        if (this.useColumns()) {
+          const {x,y}=p.project(c);
+          const actor=this.ninjas().find(n=>Math.abs(x-n.x)<=n.size/2 && y>=n.y-1.175*n.size && y<=n.y+.075*n.size);
+          if(actor) return this.activateNinja(actor);
+        }
         if (this.useColumns() && this.wraps) {
           const {x,y} = p.project(c);
           const id = this.wraps.pick(x,y);
@@ -394,6 +407,7 @@ export class MapComponent {
       return;
     }
     if (this.markers().length) this.markers.set([]);
+    this.proximity.set(zoomMagic(this.mapZoom()));
     this.wraps?.update(p,this.ordinary,this.mapZoom(),this.dimmed(),this.selected(),moving);
     const size = this.ninjaSize();
     const el = this.mapEl().nativeElement;

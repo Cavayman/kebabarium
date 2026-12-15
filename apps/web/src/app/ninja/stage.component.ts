@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import type { PlaceSummary } from '@kebabarium/shared';
 import type { stage } from './stage';
+import { Graphics } from './graphics';
 
 export interface Actor { place:PlaceSummary; x:number; y:number; size:number }
 
@@ -13,6 +14,8 @@ export interface Actor { place:PlaceSummary; x:number; y:number; size:number }
 export class StageComponent {
   readonly actors = input.required<Actor[]>();
   readonly portrait = input(false);
+  readonly proximity = input(1);
+  private readonly graphics=inject(Graphics);
   readonly yaw = input(0);
   readonly dimmed = input<Set<number>>(new Set());
   readonly casting = input(false);
@@ -25,7 +28,7 @@ export class StageComponent {
     afterNextRender(()=>void this.start());
     effect(()=>{
       const engine = this.engine();
-      if (engine) engine.update(this.actors(),this.yaw(),this.casting(),this.dimmed());
+      if (engine) engine.update(this.actors(),this.yaw(),this.casting(),this.dimmed(),this.proximity(),this.graphics.settings());
     });
     this.life.onDestroy(()=>this.engine()?.destroy());
   }
@@ -36,7 +39,7 @@ export class StageComponent {
     try {
       const {stage}=await import('./stage');
       if(this.life.destroyed || this.engine()) return;
-      this.engine.set(stage(this.canvas().nativeElement,this.portrait()));
+      this.engine.set(stage(this.canvas().nativeElement,this.portrait(),this.graphics.frames));
       this.active.emit(true);
     } catch(error) {
       console.warn('3D figures unavailable',error);

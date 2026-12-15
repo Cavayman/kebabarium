@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { City, PlaceSummary } from '@kebabarium/shared';
 import { MapComponent } from './map.component';
+import { provideTestI18n } from '../core/testing';
 import { MAP_PROVIDER_FACTORY } from './map-provider';
 import { FakeMapProvider } from './testing';
 import { wrapBase, wrapScale, wrapWidth } from './wrap-layer';
@@ -96,7 +97,7 @@ describe('MapComponent', () => {
 
   beforeEach(async () => {
     fake = new FakeMapProvider();
-    TestBed.configureTestingModule({ providers: [{ provide: MAP_PROVIDER_FACTORY, useValue: async () => fake }] });
+    TestBed.configureTestingModule({ providers: [provideTestI18n(), { provide: MAP_PROVIDER_FACTORY, useValue: async () => fake }] });
     fixture = TestBed.createComponent(MapComponent);
     fixture.componentRef.setInput('columns', true);
     fixture.componentRef.setInput('city', city);
@@ -129,6 +130,11 @@ describe('MapComponent', () => {
     fixture.componentInstance.placeClick.subscribe(picked);
     button.click();
     expect(picked).toHaveBeenCalledWith(118);
+    fake.clickMap({lat:49.862,lng:24.02});
+    expect(picked).toHaveBeenCalledTimes(2);
+    fake.z=15;
+    fixture.componentInstance.refreshLabels();
+    expect(fixture.componentInstance.proximity()).toBe(1);
     fixture.componentRef.setInput('places', [place(118,4.9,{rank:1,lat:49.86}),place(49,4.8,{rank:2,lat:49.862})]);
     fixture.detectChanges();
     expect(button.textContent).toContain('+1');

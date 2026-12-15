@@ -1,6 +1,7 @@
 import type { PlaceSummary } from '@kebabarium/shared';
 import type { MapProvider } from './map-provider';
 import { wrapMesh } from './wrap-mesh';
+import { Graphics, profiles, pixelRatio, zoomMagic } from '../ninja/graphics';
 import { atlasHeight, atlasInstances, atlasLeader, atlasPitch, atlasWidth, eliteScore, overviewFragment, overviewVertex, useOverview } from './wrap-overview';
 
 const vertex = `#version 300 es
@@ -11,6 +12,7 @@ layout(location=3) in vec4 anchor; // x, y, width, height multiplier
 layout(location=4) in vec4 style; // rating, rotation, brightness, phase
 uniform vec2 size;
 uniform float pitch, time, growth;
+uniform float magicStrength;
 uniform int reacting, appa;
 uniform bool baking;
 uniform float bounce, reactionAge;
@@ -42,7 +44,7 @@ void main() {
   bool awake = time > 0. && style.z > .5 && !zombie && rating != -2.;
   float castAge = reactingNow ? reactionAge : (cycle-3.05)/1.8;
   float spell = awake && (anchor.z >= 13. || reactingNow)
-    ? smoothstep(0.,.22,castAge)*(1.-smoothstep(.76,1.,castAge)) : 0.;
+    ? magicStrength*smoothstep(0.,.22,castAge)*(1.-smoothstep(.76,1.,castAge)) : 0.;
   if (part == 19.) {
     if (spell <= .01) { gl_Position = vec4(2.,2.,0.,1.); return; }
     local.z = castAge;
@@ -596,6 +598,9 @@ export class WrapLayer {
   private awake = false;
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly clock: WebGLUniformLocation | null;
+  private readonly magicStrength: WebGLUniformLocation | null;
+  private zoomArmed = true;
+  private near = 0;
   private readonly growth: WebGLUniformLocation | null;
   private readonly reacting: WebGLUniformLocation | null;
   private readonly appa: WebGLUniformLocation | null;
@@ -615,6 +620,7 @@ export class WrapLayer {
   constructor(
     private canvas: HTMLCanvasElement,
     private gl: WebGL2RenderingContext,
+    private graphics: Graphics,
   ) {
     this.program = linkProgram(gl,vertex,fragment);
     this.overview = linkProgram(gl,overviewVertex,overviewFragment);
@@ -622,6 +628,7 @@ export class WrapLayer {
       .map(name => [name, gl.getUniformLocation(this.overview,name)]));
     gl.useProgram(this.program);
     this.clock = gl.getUniformLocation(this.program, 'time');
+    this.magicStrength = gl.getUniformLocation(this.program,'magicStrength');
     this.growth = gl.getUniformLocation(this.program, 'growth');
     this.reacting = gl.getUniformLocation(this.program, 'reacting');
     this.appa = gl.getUniformLocation(this.program, 'appa');
@@ -685,7 +692,7 @@ export class WrapLayer {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio, this.coarse ? 1.35 : 1.75, Math.sqrt(3_000_000 / (w*h)));
+    const dpr = pixelRatio(this.graphics.quality(),w,h);
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -740,6 +747,13 @@ export class WrapLayer {
     }
     this.leader = leader;
     this.featured = featured;
+    this.near=zoomMagic(zoom);
+    if(this.near<.35) this.zoomArmed=true;
+    if(this.zoomArmed && this.near>.68 && featured>=0 && !this.reduced.matches && this.graphics.magic()>0) {
+      this.activeId=this.hits[featured]!.id;
+      this.reaction=performance.now();
+      this.zoomArmed=false;
+    }
     gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0,this.hits.length*8), gl.DYNAMIC_DRAW);
     this.paint();
   }
@@ -794,7 +808,8 @@ export class WrapLayer {
     const growth = 1 + .055*Math.sin(k*Math.PI);
     const time = this.reduced.matches ? 0 : now / 1000;
     const moving = now < this.movingUntil;
-    const overview = useOverview(this.hits.length,moving,this.coarse);
+    const q=this.graphics.quality();
+    const overview = q==='eco' ? this.hits.length>2 : useOverview(this.hits.length,moving,this.coarse && q!=='ultra');
     const active = t < 1 ? this.hits.findIndex(h => h.id === this.activeId) : -1;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let hero = -1;
@@ -824,11 +839,13 @@ export class WrapLayer {
       gl.uniform1f(this.bounce,Math.sin(t*3*Math.PI)*(1-t));
       gl.uniform1f(this.reactionAge,t);
       gl.uniform1f(this.clock,time);
+      gl.uniform1f(this.magicStrength,this.graphics.magic()/100*(.9+.36*this.near));
       gl.uniform1f(this.growth,growth);
       if (overview) this.instanceOffset(hero);
       gl.drawArraysInstanced(gl.TRIANGLES,0,this.vertices,overview ? 1 : this.hits.length);
       if (overview) this.instanceOffset(0);
     }
+    if(this.hits.length) this.graphics.frames.wraps++;
     if (document.hidden) return;
     if (moving) {
       // Camera events own the animation loop until the gesture settles.
@@ -839,7 +856,7 @@ export class WrapLayer {
       // and a frame delay. Camera updates still paint immediately.
       const tick = (stamp: number) => {
         if (document.hidden) return;
-        if (stamp - now >= 30) this.paint();
+        if (stamp - now >= 1000/profiles[q].fps-1) this.paint();
         else this.frame = requestAnimationFrame(tick);
       };
       this.frame = requestAnimationFrame(tick);

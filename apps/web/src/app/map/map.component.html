@@ -3,7 +3,7 @@
   <canvas #wrapCanvas class="kb-wraps" aria-hidden="true" (webglcontextlost)="onContextLost($event)" (webglcontextrestored)="initWraps()"></canvas>
   <div class="kb-markers">
     @if (hasNinjas()) {
-      <kb-stage [actors]="ninjas()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" />
+      <kb-stage [actors]="ninjas()" [proximity]="proximity()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" />
     }
     @for (n of ninjas(); track n.place.id) {
       <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + n.place.score"
@@ -44,6 +44,7 @@
       </div>
     }
   </div>
+  @if (useColumns()) { <kb-graphics /> }
   @if (crown(); as leader) {
     <button class="kb-crown" type="button" [title]="championTitle()" [attr.aria-label]="championTitle() + ' · ' + leader.name"
       [style.transform]="'translate(' + leader.x + 'px,' + leader.y + 'px) translate(-50%, -100%)'"

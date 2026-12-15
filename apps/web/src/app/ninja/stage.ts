@@ -2,10 +2,11 @@ import * as T from 'three';
 import { figurine } from './figurine';
 import { costume } from './ninja';
 import type { Actor } from './stage.component';
+import { pixelRatio, profiles, type Graphics, type Quality } from './graphics';
 
-export function stage(canvas: HTMLCanvasElement, close:boolean) {
+export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics['frames']) {
   const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:close || !matchMedia('(pointer:coarse)').matches, powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,close?2:1.35));
+  let quality:Quality='normal', strength=.8, proximity=0, armed=true;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1,1,1,-1,1,5000);
   camera.position.z=2400;
@@ -24,10 +25,11 @@ export function stage(canvas: HTMLCanvasElement, close:boolean) {
   resize.observe(canvas);
   function draw(now:number) {
     frame=requestAnimationFrame(draw);
-    if(document.hidden || (!dirty && (!actors.length || reduced.matches || now-last < (close?22:49)))) return;
+    if(document.hidden || (!dirty && (!actors.length || reduced.matches || now-last < 1000/profiles[quality].fps-1))) return;
     last=now;
     if(dirty && (w!==canvas.clientWidth || h!==canvas.clientHeight)) {
       w=canvas.clientWidth; h=canvas.clientHeight;
+      renderer.setPixelRatio(pixelRatio(quality,w,h,close));
       renderer.setSize(w,h,false);
       camera.left=0; camera.right=w; camera.top=h; camera.bottom=0;
       camera.updateProjectionMatrix();
@@ -42,13 +44,28 @@ export function stage(canvas: HTMLCanvasElement, close:boolean) {
       model.root.scale.setScalar(scale);
       model.root.position.set(close?w/2:a.x,close?(h-5.86*scale)/2:h-a.y,0);
       model.root.rotation.x=close?.075:.185;
-      model.pose(t,angle+(close?-.26+Math.sin(t*.98)*.16:.24*Math.sin(t+a.place.id)),cast,dimmed.has(a.place.id));
+      const idle = !close && !reduced.matches ? proximity*Math.pow(Math.max(0,Math.sin(t*1.8+a.place.id)),4) : 0;
+      model.pose(t,angle+(close?-.26+Math.sin(t*.98)*.16:.24*Math.sin(t+a.place.id)),Math.max(cast,idle)*strength,dimmed.has(a.place.id),strength,proximity);
     }
     renderer.render(scene,camera);
+    if(actors.length) frames[close?'portrait':'ninjas']++;
   }
   frame=requestAnimationFrame(draw);
   return {
-    update(next:Actor[], yaw:number, casting:boolean, muted:Set<number>) {
+    update(next:Actor[], yaw:number, casting:boolean, muted:Set<number>, near:number, settings:{quality:Quality;magic:number}) {
+      if(quality!==settings.quality) {
+        models.forEach(m=>m.destroy());
+        models.clear();
+        quality=settings.quality;
+        w=0;
+      }
+      strength=settings.magic/100;
+      proximity=near;
+      if(near<.35 || !next.length) armed=true;
+      if(!close && armed && near>.68 && next.length) {
+        castAt=performance.now();
+        armed=false;
+      }
       dimmed=muted;
       angle=yaw;
       if(casting && performance.now()-castAt>=1450) castAt=performance.now();
@@ -57,7 +74,7 @@ export function stage(canvas: HTMLCanvasElement, close:boolean) {
       for(const [id,model] of models) model.root.visible=next.some(a=>a.place.id===id);
       for(const a of next) {
         if(!models.has(a.place.id)){
-          const model=figurine(costume(a.place),close);
+          const model=figurine(costume(a.place),close,quality);
           scene.add(model.root);
           models.set(a.place.id,model);
         }
