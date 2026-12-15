@@ -85,7 +85,34 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
   flush(scarf);
 
   // Deep indigo paper gi with crossed lapels and an enamel belt clasp.
-  rod([0,-1.16,0],[0,.85,0],.692,1.015,zombie?'#a1ad8e':'#fff5df');
+  rod([0,-1.16,0],[0,.85,0],.692,1.015,zombie?'#818d68':c.maxed?'#421937':elite?cloth:'#fff5df');
+  if(zombie) {
+    for(let i=0;i<7;i++){
+      const x=(i-3)*.19;
+      rod([x,-.83,.61-x*x*.58],[x+.07,-1.2-.22*Math.sin(i*4),.65-x*x*.58],.14,.01,i%2?'#748253':'#a1ad8e');
+    }
+    paint(new T.BoxGeometry(.46,.32,.08).rotateZ(.36),'#543e38',[-.4,-.7,.69]);
+    for(let i=0;i<3;i++) oval([-.53+i*.12,-.7+i*.04,.746],[.023,.102,.02],snow,-.32);
+  }
+  if(close && c.warrior && !zombie) for(const s of [-1,1]){
+    oval([s*1.12,.38,.22],[.549,.445,.53],cloth);
+    for(let j=0;j<3;j++){
+      oval([s*(1.2-j*.04),.24+j*.167,.34],[.514,.17,.492],j===1?c.color:ink,s*.18);
+      oval([s*1.37,.27+j*.167,.81],[.057,.057,.046],gold);
+    }
+  }
+  if(close && elite) for(const s of [-1,1]){
+    for(let i=0;i<(c.maxed?3:2);i++){
+      const x=s*(1.16-.07*i), y=.34+.2*i;
+      oval([x,y,.23],[.59,.215,.49],gold,s*.21);
+      oval([x,y+.063,.24],[.58,.213,.49],i%2?cloth:c.color,s*.21);
+    }
+    if(c.maxed) for(let i=0;i<3;i++){
+      const a:XYZ=[s*.85,.18+i*.28,-.54], b:XYZ=[s*(2.04-i*.16),.68+i*.66,-.48];
+      rod(a,b,.32,.016,gold);
+      rod([a[0],a[1],-.385],[b[0]*.95,b[1]-.08,-.415],.205,.01,c.color);
+    }
+  }
   ring(-1.055,.711,.062,toast);
   ring(-.92,.733,.027,gold);
   for(const s of [-1,1]){
@@ -133,15 +160,15 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
   }
   arc(rim,.052,'#ffdf99');
   oval([0,1.078,0],[1.04,.24,1.04],'#934520');
-  const fries=c.tier==='elite'?10:c.tier==='zombie'?3:7;
+  const fries=c.maxed?14:elite?10:zombie?2:7;
   for(let i=0;i<fries;i++){
     const a=i*2.4+c.variant*.45, len=.74+.42*Math.cos(i*7.8);
-    const fry=new RoundedBoxGeometry(.17,len,.184,1,.03);
+    const fry=new RoundedBoxGeometry(.17,len*(c.maxed?1.34:zombie?.61:1),.184,1,.03);
     fry.rotateZ(.12+.41*Math.sin(i*4)).rotateY(a);
     paint(fry,i%2?'#ffbf40':'#ffdb6b',[.631*Math.sin(a),1.255+.21*Math.sin(a*2),.625*Math.cos(a)]);
   }
   // Carved meat, browned edges, tomato, pickles and a drizzle of sauce.
-  for(let i=0;i<(close?38:17);i++){
+  for(let i=0;i<(zombie?5:close?38:17);i++){
     const a=i*2.4+c.variant, r=.862*Math.sqrt((i+.6)/(close?38:17));
     const piece=new T.IcosahedronGeometry(.236,close?1:0);
     const p=piece.getAttribute('position');
@@ -162,7 +189,7 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
       }
     }
   }
-  for(let i=0;i<8;i++){
+  for(let i=0;i<(zombie?2:8);i++){
     const a=i*Math.PI/4+.25;
     paint(new T.SphereGeometry(1,9,6).scale(.22,.157,.115).rotateY(a),i%3?'#91bc33':'#ef3521',
       [.9*Math.sin(a),1.19-.131*Math.cos(a),.9*Math.cos(a)]);
@@ -170,7 +197,44 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
   for(const s of [-1,1]) {
     paint(new T.TorusGeometry(.204,.031,5,16).rotateX(.6).rotateY(s*.57), '#dc82ca',[s*.496,1.406,.316]);
   }
-  arc([[-.65,1.47,.34],[-.46,1.65,-.05],[-.155,1.672,.23],[.209,1.61,-.08],[.482,1.47,.199]],.046,snow);
+  if(!zombie) arc([[-.65,1.47,.34],[-.46,1.65,-.05],[-.155,1.672,.23],[.209,1.61,-.08],[.482,1.47,.199]],.046,snow);
+  // Silhouette follows the branch even when the atlas replaces a live rig.
+  if(zombie){
+    arc([[-1,.72,.32],[-.5,.62,1],[.38,.41,1.072],[1.04,.24,.44]],.125,'#d2c3a3');
+    for(let i=0;i<3;i++) rod([-.9,.48,.61],[-1.38+i*.17,-.16-i*.19,.65],.112,.012,'#c6b493');
+  } else if(c.maxed){
+    ring(.84,1.11,.122,gold);
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5;
+      const tip:XYZ=[1.46*Math.sin(a),i%2?1.25:1.63,1.46*Math.cos(a)];
+      rod([1.09*Math.sin(a),.84,1.09*Math.cos(a)],tip,.29,.032,gold);
+      oval(tip,[.089,.1,.089],c.light);
+    }
+    paint(new T.OctahedronGeometry(.2).scale(.8,1.32,.47),'#e72a54',[0,1.12,1.41]);
+  } else if(!close && elite){
+    ring(.83,1.105,.138,gold);
+    for(const s of [-1,1]) rod([s*.72,.83,.84],[s*1.19,1.44,.77],.24,.018,gold);
+  } else if(close && c.skill===0){
+    // Woven open-top travelling hat.
+    rod([0,.77,0],[0,1.1,0],1.72,1.06,'#d69a45');
+    ring(.77,1.68,.063,cloth);
+    ring(.96,1.35,.043,gold);
+  } else if(close && c.skill===1){
+    for(const s of [-1,1]){
+      rod([s*.88,.59,.18],[s*1.44,1.62,.15],.47,.02,cloth);
+      rod([s*.96,.71,.53],[s*1.36,1.48,.24],.25,.01,c.color);
+    }
+  } else if(close && c.skill===2){
+    for(const s of [-1,1]){
+      oval([s*1.05,.19,.03],[.32,.53,.54],gold);
+      oval([s*1.16,.19,.03],[.31,.46,.47],cloth);
+      for(let i=0;i<3;i++) rod([s*1.15,.28,.1],[s*(1.92-i*.19),.44+.39*i,.05],.206,.01,i===1?gold:c.color);
+    }
+  }
+  if(close && elite && !c.maxed) for(const s of [-1,1]){
+    arc([[s*.33,.58,1.03],[s*.91,.73,.96],[s*1.39,1.18,.69]],.108,gold);
+    rod([s*1.39,1.18,.69],[s*1.58,1.76,.58],.11,.005,gold);
+  }
   // Mask with raised piping, silk forehead ribbon and clan crest.
   rod([0,-.52,0],[0,.33,0],1.025,1.078,ink);
   ring(-.574,.98,.109,c.color);
@@ -188,6 +252,17 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
         [1.038*Math.sin(a),-.193,1.038*Math.cos(a)]);
     }
   }
+  if(!zombie && !closed && !c.warrior){
+    const side=c.skill===1?-1:1;
+    for(const s of [-1,1]){
+      oval([side*1.04+s*.237,.765,.73],[.34,.235,.16],c.color,s*.53);
+      arc([[side*1.09,.71,.66],[side*(1.27+s*.1),.32,.58],[side*(1.53+s*.17),.08+s*.13,.42]],.084,s===1?c.color:'#ff809f');
+    }
+    oval([side*1.04,.77,.86],[.173,.173,.105],gold);
+    oval([side*1.04,.77,.94],[.126,.126,.079],'#ff4882');
+  } else if(c.warrior && !zombie){
+    for(let i=0;i<3;i++) paint(new T.BoxGeometry(.458-.064*i,.057,.055).rotateZ(-.08),brass,[0,-.18-i*.102,1.042]);
+  }
   flush(head);
   if(close){
     const badge=document.createElement('canvas');
@@ -202,12 +277,22 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
     head.add(emblem);
   }
   for(const s of [-1,1]) {
-    const tilt=s*(zombie?-.24:c.tier==='new'?.03:.27);
+    const tilt=s*(zombie?-.24:c.tier==='new'?.03:elite?.37:c.skill===1?.04:.19);
     if(closed || (zombie && s===-1)){
       for(const t of [-1,1]) oval([s*.43,.013,.054],[.195,.052,.063],zombie?'#bafa4b':'#eee6d1',t*.78);
       continue;
     }
-    oval([s*.452,.015,-.039],[.384,.203,.142],snow,tilt);
+    if((!close || !c.warrior) && !zombie) {
+      oval([s*.55,-.169,.088],[.128,.042,.022],'#ff8ba7',s*.15);
+      oval([s*.44,.046,-.033],[.312,.241,.138],snow,tilt);
+      oval([s*.421,.047,.083],[.182,.219,.063],c.eye);
+      oval([s*.41,.055,.131],[.121,.168,.036],ink);
+      oval([s*.46,.126,.165],[.059,.063,.023],'white');
+      oval([s*.367,-.019,.17],[.028,.027,.017],'white');
+      arc([[s*.16,.17,.093],[s*.458,.269,.102],[s*.852,.275,-.071]],.042,ink);
+      continue;
+    }
+    oval([s*.452,.015,-.039],[.384,elite?.128:.155,.142],c.maxed?'#ffde68':snow,tilt);
     oval([s*.386,.005,.082],[.158,.182,.062],zombie?'#aaff22':elite?gold:c.eye,tilt);
     oval([s*.37,.016,.132],[.083,.143,.033],ink,tilt);
     oval([s*.4,.083,.16],[.042,.047,.023],'white');
@@ -275,6 +360,12 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
       aura.visible=spell.visible=halo.visible=!muted && strength>0 && (!closed || cast>0);
       orbit.visible=!muted && strength*near>.02 && (!closed || cast>0);
       const t=time+c.variant*1.573, idle=Math.sin(t*2.32);
+      scarf.visible=close;
+      magic.visible=close;
+      if(!close) {
+        torso.scale.x=zombie?.88:elite?1.09:1;
+        hand.position.x=1.1;
+      }
       if(zombie) {
         swarm.rotation.y=t*3;
         swarm.position.y=1.49+.14*Math.sin(t*8);
@@ -285,8 +376,13 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
       orbit.scale.set(radius,near*strength*radius,radius);
       halo.scale.setScalar(.85+.35*near*strength+.15*cast);
       root.rotation.y=yaw;
-      torso.rotation.z=zombie?.1*idle-.126:.035*idle-.043;
-      torso.position.y=2.15+idle*(elite?.059:.028);
+      torso.rotation.z=zombie?.1*idle-.155:elite?.02*idle:.035*idle-.043;
+      if(zombie) {
+        torso.scale.y=.87;
+        torso.position.y=1.99+idle*.066;
+        hand.rotation.x=.88+.11*idle;
+      }
+      else torso.position.y=2.15+idle*(elite?.059:.028);
       head.rotation.y=.115*Math.sin(t*1.5);
       head.rotation.z=.035*Math.cos(t*1.92)+.06*cast;
       eyes.scale.y=1-.965*Math.pow(Math.max(0,Math.cos(t*1.64)),176);

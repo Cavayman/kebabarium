@@ -28,8 +28,8 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
   let reaction=-1, reactedAt=-5000;
   const resize = new ResizeObserver(()=>{dirty=true});
   resize.observe(canvas);
-  function draw(now:number) {
-    frame=requestAnimationFrame(draw);
+  function draw(now:number, cameraMove=false) {
+    if(!cameraMove) frame=requestAnimationFrame(draw);
     if(document.hidden || (!dirty && ((!actors.length && !distant.length) || reduced.matches || now-last < 1000/profiles[quality].fps-1))) return;
     last=now;
     if(dirty && (w!==canvas.clientWidth || h!==canvas.clientHeight)) {
@@ -59,6 +59,7 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
   }
   frame=requestAnimationFrame(draw);
   return {
+    paintCamera() { draw(performance.now(),true); },
     react(id:number) { reaction=id; reactedAt=performance.now(); },
     update(next:Actor[], yaw:number, casting:boolean, muted:Set<number>, near:number, settings:{quality:Quality;magic:number}) {
       if(quality!==settings.quality) {

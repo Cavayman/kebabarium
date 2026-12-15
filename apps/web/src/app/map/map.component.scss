@@ -25,6 +25,15 @@
     box-shadow:0 2px 6px #000a;
   }
   &:hover kb-ninja, &:focus-visible kb-ninja { transform:scale(1.12); }
+  .score {
+    right:50%;
+    transform:translate(50%,14%);
+    color:#fff;
+    border-color:#ffffff48;
+    font-variant-numeric:tabular-nums;
+    &.best { color:#271504; background:#ffce58; border-color:#fff1aa; }
+    &.low { color:#ffaaa4; border-color:#ff7669; }
+  }
 }
 
 .kb-wraps {

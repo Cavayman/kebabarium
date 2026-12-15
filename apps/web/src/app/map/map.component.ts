@@ -19,7 +19,6 @@ import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { Radar } from './radar';
-import { wrapBase } from './wrap-layer';
 import { Ninja } from '../ninja/ninja';
 import { StageComponent } from '../ninja/stage.component';
 import { zoomMagic } from '../ninja/graphics';
@@ -190,7 +189,12 @@ export class MapComponent {
         this.picker.set(null);
         this.mapClick.emit(c);
       });
-      this.offMove = p.onMove(() => this.scheduleLabels());
+      this.offMove = p.onMove(() => {
+        if (!this.useColumns()) return this.scheduleLabels();
+        this.refreshLabels();
+        this.stage()?.syncCamera(this.ninjas(),this.proximity(),this.dimmed());
+        this.scheduleLabels(true);
+      });
       this.radar = new Radar(p, this.overlayEl().nativeElement, item => {
         const spot = this.shownById.get(item.id);
         const {x,y} = p.project(spot ?? item);
@@ -340,14 +344,15 @@ export class MapComponent {
   }
 
   private ninjaSize(): number {
-    return Math.min(90, Math.max(30, wrapBase(this.mapZoom(), this.places().length) * 1.84));
+    // Screen pixels, with a gentle slope through city and street zooms.
+    return Math.min(92, Math.max(42, 46 + (this.mapZoom()-12)*9));
   }
 
-  private scheduleLabels(): void {
+  private scheduleLabels(projected=false): void {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.refreshLabels();
+      if (!projected || !this.useColumns()) this.refreshLabels();
       const open = this.picker();
       if (open && this.provider) this.picker.set({ ...open, ...this.pickerAnchor(open.group) });
       this.moved.emit();
@@ -371,10 +376,11 @@ export class MapComponent {
     this.proximity.set(zoomMagic(this.mapZoom()));
     const size = this.ninjaSize();
     const el = this.mapEl().nativeElement;
+    const width=el.clientWidth, height=el.clientHeight;
     const actors: NinjaMarker[] = [];
     for (const place of this.orderedNinjas) {
       const {x,y} = p.project(place);
-      if (x < -size/2 || x > el.clientWidth + size/2 || y < 0 || y > el.clientHeight + size*1.2) continue;
+      if (x < -size/2 || x > width + size/2 || y < 0 || y > height + size*1.2) continue;
       const clash = actors.find(n => Math.abs(n.x-x) < size*.72 && Math.abs(n.y-y) < size*1.15);
       if (clash) {
         clash.ids.push(place.id);

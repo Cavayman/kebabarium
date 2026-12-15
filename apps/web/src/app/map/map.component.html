@@ -11,6 +11,9 @@
         (click)="activateNinja(n)">
         @if (!figuresReady()) { <kb-ninja [place]="n.place" /> }
         @if (n.ids.length > 1) { <span>+{{ n.ids.length - 1 }}</span> }
+        @else if (n.place.score != null && n.place.status !== 'dead') {
+          <span class="score" [class.best]="n.place.score >= 4.7" [class.low]="n.place.score < 3">{{ n.place.score.toFixed(1) }}</span>
+        }
       </button>
     }
     @for (m of markers(); track m.place.id) {

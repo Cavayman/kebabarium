@@ -4,6 +4,18 @@ import { costume } from './ninja';
 import { figurine } from './figurine';
 
 describe('Miniature ninja rig', () => {
+  it('changes geometry across ratings even for the same branch', () => {
+    const counts=[2.9,3,4.7,4.9].map(score=>{
+      const rig=figurine(costume({id:118,name:'Fermali Tantuni',score} as PlaceSummary),false,'eco');
+      rig.pose(0,0,0);
+      let count=0;
+      rig.root.traverse(obj=>{if(obj instanceof Mesh) count+=obj.geometry.attributes.position.count;});
+      rig.destroy();
+      return count;
+    });
+    expect(new Set(counts).size).toBe(4);
+  });
+
   it('keeps the feet grounded, moves the silhouette and frees the rig', () => {
     const rig = figurine(costume({name:'Fermali Tantuni',id:118} as PlaceSummary),false);
     const bounds = () => new Box3().setFromObject(rig.root,true);

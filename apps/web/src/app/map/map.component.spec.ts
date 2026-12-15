@@ -116,6 +116,19 @@ describe('MapComponent', () => {
     expect([...fake.dimmed]).toEqual([2]);
   });
 
+  it('projects NPCs during the camera callback and bounds their screen size', () => {
+    const el=fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el,{clientWidth:{value:800},clientHeight:{value:2000}});
+    fixture.componentRef.setInput('places',[place(2,4)]);
+    fixture.detectChanges();
+    const sizes=[9,12,12.5,13,19].map(z=>{
+      fake.z=z;
+      fake.fireMove();
+      return fixture.componentInstance.ninjas()[0]!.size;
+    });
+    expect(sizes).toEqual([42,46,50.5,55,92]);
+  });
+
   it('draws all NPCs once and keeps them when rankings change', () => {
     const el = fixture.nativeElement.querySelector('.kb-map-canvas');
     Object.defineProperties(el, {clientWidth:{value:800},clientHeight:{value:2000}});

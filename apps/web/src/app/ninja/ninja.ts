@@ -21,15 +21,47 @@ const coats = [
   ['#ece4ff','#9685b5','#62ebf5'], ['#ffdaa2','#ef9650','#d6ff73'],
 ] as const;
 
+export function outfit(id:number) {
+  const seed=branches.indexOf(id);
+  const variant=seed<0 ? id%coats.length : seed;
+  return {variant,skill:variant===8?3:variant%4};
+}
+
+export function power(p:PlaceSummary) {
+  return p.status==='dead'||p.score==null ? 0 : p.score<3 ? 1 : p.score<4.7 ? 2 : p.score<4.9 ? 3 : 4;
+}
+
+const roots:[RegExp,string,string][]=[
+  [/фермалі|fermali/i,'Ферма','Ferma'],
+  [/на мангал|na man[gґ]al/i,'Манґал','Mangal'],
+  [/i love|я люблю/i,'Лав','Love'],
+  [/кебабця/i,'Кеба','Keba'],
+  [/lysko|лиско/i,'Лис','Lys'],
+  [/чиліс|чіліс|chili/i,'Чилі','Chili'],
+  [/бест|best/i,'Бест','Best'],
+  [/royal/i,'Роял','Royal'],
+];
+export function nickname(p:PlaceSummary,english=false) {
+  const name=p.chainName?.trim()||p.name;
+  const match=roots.find(([re])=>re.test(name));
+  const words=name.match(/[\p{L}\p{N}]+/gu)??[];
+  const stem=match?.[english?2:1] ?? (words.find(w=>w.length>1&&!/^(kebab|кебаб|шаурма|shawarma|донер|doner|house|на|кафе|pizza|піца)$/i.test(w))
+    ?? words[0] ?? (english?'Keba':'Кеба')).slice(0,12);
+  const {variant}=outfit(p.id);
+  const suffix=english?['ro','mi','maru','hime','ken','hana','jin','ka','yuki','rin']
+    :['ро','мі','мару','хіме','кен','хана','джін','ка','юкі','рін'];
+  return stem+'-'+suffix[variant];
+}
+
 export function costume(p: PlaceSummary) {
   const name = p.chainName || p.name;
   const clan = clans.find(([pattern]) => pattern.test(name));
-  const seed = branches.indexOf(p.id);
-  const variant = seed < 0 ? p.id % coats.length : seed;
+  const {variant,skill}=outfit(p.id);
   const [fur, patch, eye] = coats[variant]!;
   const hue = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
-  const tier = p.status==='dead' ? 'closed' : p.score == null ? 'new' : p.score < 3 ? 'zombie' : p.score >= 4.7 ? 'elite' : 'normal';
-  return { fur, patch, eye, variant, tier, skill: variant === 8 ? 3 : variant % 4,
+  const level=power(p);
+  const tier = p.status==='dead' ? 'closed' : !level ? 'new' : level===1 ? 'zombie' : level>=3 ? 'elite' : 'normal';
+  return { fur, patch, eye, variant, tier, skill, maxed:level===4, warrior:skill%2===0,
     color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }

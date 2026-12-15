@@ -1,7 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
-import { costume, Ninja } from './ninja';
+import { costume, nickname, Ninja } from './ninja';
 import { StageComponent } from './stage.component';
 import { Graphics } from './graphics';
 
@@ -27,7 +27,7 @@ import { Graphics } from './graphics';
         </div>
         <section>
           <div class="rank">✦ @if (place().rank) { № {{ place().rank }} &nbsp; / &nbsp; } {{ place().name }}</div>
-          <h2>{{ t('npc.names.' + look().variant) }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
+          <h2>{{ nickname(place(),t('npc.language')==='en') }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
           <p aria-live="polite">{{ t('npc.' + line()) }}</p>
           <button class="main" type="button" (click)="leave('details')">❖ &nbsp; {{ t('npc.details') }}</button>
           <button type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
@@ -36,8 +36,8 @@ import { Graphics } from './graphics';
           }
           @if (reply() === 'answers') {
             <button type="button" (click)="reply.set('lines')">↩ &nbsp; {{ t('npc.talk') }}</button>
-          } @else {
-            <button type="button" (click)="reply.set('answers')">♡ &nbsp; {{ t('npc.flirt') }}</button>
+          } @else if (look().tier!=='closed' && look().tier!=='new') {
+            <button type="button" (click)="reply.set('answers')">{{ action()==='flirt'?'♡':'✦' }} &nbsp; {{ t('npc.'+action()) }}</button>
           }
         </section>
       </div>
@@ -69,10 +69,19 @@ export class Encounter {
   readonly details = output<void>();
   readonly rate = output<void>();
   readonly reply = signal<'lines' | 'skills' | 'answers'>('lines');
+  readonly nickname=nickname;
+  readonly action=computed(()=>{
+    const c=this.look();
+    return c.tier==='zombie'?'feed':c.tier==='elite'?'challenge':c.warrior?'train':'flirt';
+  });
   readonly line = computed(()=>{
     const c=this.look();
-    if(this.reply()!=='lines') return this.reply()+'.'+c.skill;
-    if(c.tier==='closed' || c.tier==='new' || c.tier==='zombie') return c.tier;
+    if(this.reply()==='skills') return 'skills.'+c.skill;
+    if(c.tier==='closed' || c.tier==='new') return c.tier;
+    if(this.reply()==='answers') return this.action()==='flirt'?'answers.'+c.variant%4:this.action()+'Reply';
+    if(c.tier==='zombie') return 'zombie';
+    if(c.tier==='elite') return c.maxed?'maxed':'champion';
+    if(c.warrior) return c.skill===0?'ronin':'guard';
     return 'lines.'+c.variant;
   });
   readonly casting = signal(false);

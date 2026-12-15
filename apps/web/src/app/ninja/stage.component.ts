@@ -25,6 +25,29 @@ export class StageComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly engine = signal<ReturnType<typeof stage>|null>(null);
   private readonly life=inject(DestroyRef);
+  private synced?:Actor[];
+
+  // Project and paint in the map's own frame, without waiting for Angular
+  // to bind the new positions and then waiting another frame for Three.
+  syncCamera(actors:Actor[],near:number,dimmed:Set<number>) {
+    const engine=this.engine();
+    if(!engine) return;
+    try {
+      engine.update(actors,0,false,dimmed,near,this.graphics.settings());
+      engine.paintCamera();
+      this.synced=actors;
+    } catch(error) {
+      this.fallback(error);
+    }
+  }
+
+  private fallback(error:unknown) {
+    console.warn('Could not build 3D models',error);
+    this.engine()?.destroy();
+    this.engine.set(null);
+    this.active.emit(false);
+    this.failed.emit();
+  }
 
   constructor() {
     afterNextRender(()=>void this.start());
@@ -32,13 +55,12 @@ export class StageComponent {
       const engine = this.engine();
       if (!engine) return;
       try {
-        engine.update(this.actors(),this.yaw(),this.casting(),this.dimmed(),this.proximity(),this.graphics.settings());
+        const actors=this.actors(), yaw=this.yaw(), cast=this.casting(), muted=this.dimmed(), near=this.proximity(), settings=this.graphics.settings();
+        const synced=this.synced;
+        this.synced=undefined;
+        if(actors!==synced) engine.update(actors,yaw,cast,muted,near,settings);
       } catch(error) {
-        console.warn('Could not build 3D models',error);
-        engine.destroy();
-        this.engine.set(null);
-        this.active.emit(false);
-        this.failed.emit();
+        this.fallback(error);
       }
     });
     this.life.onDestroy(()=>this.engine()?.destroy());

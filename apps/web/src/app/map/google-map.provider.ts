@@ -44,9 +44,8 @@ export class GoogleMapProvider implements MapProvider {
     this.map.addListener('click', (e: google.maps.MapMouseEvent) => {
       if (e.latLng) this.mapCb?.(e.latLng.toJSON());
     });
-    this.map.addListener('bounds_changed', fire);
-    this.map.addListener('heading_changed', fire);
-    this.map.addListener('tilt_changed', fire);
+    // OverlayView.draw supplies the projection of the actual painted camera.
+    // Camera property events can fire several times with the previous projection.
     this.map.addListener('idle', fire);
     const ready = new Promise<void>(resolve => google.maps.event.addListenerOnce(this.map, 'idle', () => resolve()));
     overlay.setMap(this.map);
