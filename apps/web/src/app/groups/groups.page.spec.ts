@@ -46,8 +46,14 @@ describe('Private boards', () => {
     await f.whenStable();
     c.query.set('don');
     c.pick(c.results()[0]!);
+    f.detectChanges();
+    f.nativeElement.querySelector('.stars button:last-child').click();
+    f.detectChanges();
+    f.nativeElement.querySelector('.quip').click();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('textarea').value).toBe('Мені дві. Я на дієті.');
+    expect(f.nativeElement.querySelector('.quip')).toBeNull();
     c.note.set('Love');
-    c.stars.set(5);
     c.publish();
     const put = http.expectOne('/api/groups/a/posts');
     expect(put.request.body).toEqual({ placeId: 8, note: 'Love', stars: 5 });
@@ -60,6 +66,62 @@ describe('Private boards', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Love');
     expect(c.cards()[0]?.score).toBe(5);
+    c.manage('rename');
+    f.detectChanges();
+    const dialog = f.nativeElement.querySelector('dialog');
+    expect(dialog.open).toBe(true);
+    dialog.querySelector('button').click();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('dialog')).toBeNull();
+    http.verify();
+  });
+
+  it('joins by invitation and combines the two friends’ scores after a vote', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
+    TestBed.inject(AuthStore).me.set({ id: 9 } as Me);
+    const f = TestBed.createComponent(GroupsPage),
+      c = f.componentInstance;
+    f.detectChanges();
+    await Promise.resolve();
+    http.expectOne('/api/groups').flush([]);
+    await vi.waitFor(() => expect(c.busy()).toBe(false));
+    c.invite.set('https://example.org/groups#token');
+    c.create(true);
+    const join = http.expectOne('/api/groups/join');
+    expect(join.request.body).toEqual({ invite: 'token' });
+    join.flush({ id: 'a' });
+    await Promise.resolve();
+    http.expectOne('/api/groups').flush([{ id: 'a', name: 'Crew', ownerId: 7, members: 2 }]);
+    await Promise.resolve();
+    const members = [
+      { id: 7, name: 'Mia' },
+      { id: 9, name: 'Leo' },
+    ];
+    const post = { id: 1, userId: 7, placeId: 8, name: 'Doner', city: 'lviv', stars: 3, note: 'Mid' };
+    http.expectOne('/api/groups/a').flush({ members, posts: [post], invite: null });
+    await vi.waitFor(() => expect(c.busy()).toBe(false));
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('input[readonly]')).toBeNull();
+    expect(f.nativeElement.querySelector('.post .link')).toBeNull();
+    f.nativeElement.querySelector('.card button').click();
+    f.detectChanges();
+    expect(c.note()).toBe('');
+    c.stars.set(5);
+    c.publish();
+    http.expectOne('/api/groups/a/posts').flush({ ok: true });
+    await Promise.resolve();
+    http
+      .expectOne('/api/groups/a')
+      .flush({ members, posts: [post, { ...post, id: 2, userId: 9, stars: 5, note: 'Great' }], invite: null });
+    await f.whenStable();
+    c.ranked.set(true);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.rating').textContent).toContain('4.0');
+    expect(f.nativeElement.querySelectorAll('.post .link')).toHaveLength(1);
     http.verify();
   });
 });

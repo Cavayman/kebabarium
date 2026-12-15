@@ -126,6 +126,33 @@ button:disabled {
   cursor: default;
   opacity: 0.52;
 }
+dialog {
+  width: min(380px, 92vw);
+  color: var(--fg);
+  background-color: #1e1c22ed;
+  border-radius: var(--radius);
+  padding: 22px;
+  margin: auto;
+}
+dialog::backdrop {
+  background: #08070bc2;
+}
+dialog strong {
+  color: var(--acc2);
+}
+dialog h2,
+dialog .row {
+  margin: 14px 0;
+}
+.quip {
+  align-self: start;
+  text-align: left;
+  color: var(--acc2);
+  background: #ff921812;
+  border: 1px dashed #ff921855;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
 .switch {
   gap: 5px;
 }

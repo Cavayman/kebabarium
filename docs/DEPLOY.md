@@ -8,9 +8,18 @@ You can deploy first and add the third-party keys later — each feature switche
 | any Google key | the open (MapLibre) map, no spots until Places sync runs |
 | `GOOGLE_PLACES_KEY` | no automatic discovery of spots / Google ratings |
 | `GOOGLE_MAPS_BROWSER_KEY` + `GOOGLE_MAP_ID` | (once Places is set) the Google map stays blank — set both together |
-| `GOOGLE_OAUTH_CLIENT_ID` | "Увійти" says sign-in is not configured; anonymous reviews still work |
-| `TURNSTILE_*` | anonymous reviews are refused in production (bot check cannot pass) |
+| `GOOGLE_OAUTH_CLIENT_ID` | New users cannot sign in to post production reviews or use private groups |
+| `TURNSTILE_*` | Production reviews still require sign-in. Guest posting is limited to development. |
 | `THREADS_TOKEN` | Threads tab shows "Threads тимчасово недоступний" |
+
+## Private boards release check
+
+The root `npm run deploy` builds the web app, applies pending remote D1 migrations including `0007_friend_groups.sql`, then publishes the Worker. Check pending migrations and the target account before release. The new tables are additive. If the Worker must be rolled back, keep the tables so members retain their posts.
+
+1. Sign in with a test account, open `/groups`, create a private group and copy the invitation from the members panel. Keep the full link out of public posts and screenshots. Share the city map for marketing.
+2. Open the invitation in a second browser profile. Check that the fragment survives Google sign-in and the user must explicitly join. Share a place and vote 3 and 5 from the two profiles. Refresh the first board and verify 4.0 with two votes. Check that the public rating stayed unchanged.
+3. Use a separate admin account at `/admin/groups`. Verify that pausing and restoring the test group works without revealing posts or invitations. Rotate the invitation as owner and verify the old link fails for a nonmember.
+4. On a phone, open a place in 3D, try the giant view and close it. Verify camera return and marker stability. Check building coverage on the live vector map separately from the local MapLibre view.
 
 ## 0. One-time: Cloudflare login and database
 

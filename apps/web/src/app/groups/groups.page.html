@@ -19,6 +19,33 @@
     <div class="loading" role="status">{{ t('loading') }}</div>
   }
   @if (auth.me(); as me) {
+    @if (decision(); as d) {
+      <dialog #modal class="glass" aria-labelledby="question" (cancel)="decision.set(null)">
+        <strong>{{ d.group.name }}</strong>
+        <h2 id="question">{{ t(d.action === 'rename' ? 'rename' : 'confirm' + d.action) }}</h2>
+        @if (d.action === 'rename') {
+          <input
+            class="field"
+            maxlength="48"
+            [attr.aria-label]="t('rename')"
+            [value]="newName()"
+            (input)="newName.set($any($event.target).value)"
+          />
+        } @else if (d.action === 'remove') {
+          <p>{{ author(d.target!) }}</p>
+        }
+        <div class="row">
+          <button class="chip" (click)="decision.set(null)">{{ t('cancel') }}</button>
+          <button
+            class="chip acc"
+            [disabled]="d.action === 'rename' && newName().trim().length < 2"
+            (click)="applyDecision()"
+          >
+            {{ t(d.action === 'lock' && d.group.locked ? 'unlock' : d.action) }}
+          </button>
+        </div>
+      </dialog>
+    }
     @if (admin) {
       <section class="glass">
         @for (g of groups(); track g.id) {
@@ -145,6 +172,9 @@
                     </div>
                     <small>{{ t(stars() ? 'yourVote' : 'unrated') }}</small>
                   </div>
+                  @if (stars() && !note().trim()) {
+                    <button class="quip" (click)="note.set(t('quip' + stars()))">＋ {{ t('quip' + stars()) }}</button>
+                  }
                   <textarea
                     class="field"
                     maxlength="280"

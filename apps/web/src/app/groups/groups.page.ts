@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  ViewChild,
+  ElementRef,
+} from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { AuthStore } from '../auth/auth.store';
@@ -18,6 +28,7 @@ interface Group {
   members: number;
   locked: number;
 }
+type Action = 'rotate' | 'rename' | 'remove' | 'leave' | 'delete' | 'lock';
 interface Spot {
   placeId: number;
   city: string;
@@ -71,7 +82,14 @@ export class GroupsPage {
   readonly cfg = inject(ConfigStore);
   private readonly api = inject(ApiService);
   private readonly http = inject(HttpClient);
-  private readonly t = inject(TranslocoService);
+  readonly decision = signal<{ action: Action; group: Group; target?: number } | null>(null);
+  readonly newName = signal('');
+  @ViewChild('modal') set modal(ref: ElementRef<HTMLDialogElement> | undefined) {
+    const dialog = ref?.nativeElement;
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.open = true;
+  }
   private readonly route = inject(ActivatedRoute).snapshot;
   readonly admin = this.route.data['moderate'] === true;
   readonly city = signal(this.route.queryParamMap.get('city') || 'lviv');
@@ -124,6 +142,7 @@ export class GroupsPage {
         );
       else {
         this.groups.set([]);
+        this.decision.set(null);
         this.board.set(null);
         this.current.set(null);
       }
@@ -256,14 +275,18 @@ export class GroupsPage {
       this.notice.set('manual');
     }
   }
-  manage(
-    action: 'rotate' | 'rename' | 'remove' | 'leave' | 'delete' | 'lock',
-    target?: number,
-    group = this.current(),
-  ) {
-    if (!group) return;
-    const title = action === 'rename' ? prompt(this.t.translate('groups.rename'), group.name)?.trim() : null;
-    if (action === 'rename' ? !title : !confirm(this.t.translate('groups.confirm' + action))) return;
+  manage(action: Action, target?: number, group = this.current()) {
+    if (!group || this.busy()) return;
+    this.newName.set(group.name);
+    this.decision.set({ action, group, target });
+  }
+  applyDecision() {
+    const decision = this.decision();
+    if (!decision || this.busy()) return;
+    const { action, group, target } = decision;
+    const title = action === 'rename' ? this.newName().trim() : null;
+    if (title !== null && title.length < 2) return;
+    this.decision.set(null);
     void this.run(async () => {
       const path = this.base + '/' + group.id;
       if (action === 'delete') await firstValueFrom(this.http.delete(path + '/posts/' + target));
