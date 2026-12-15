@@ -1,0 +1,96 @@
+@let c = look();
+<svg viewBox="0 0 400 500" aria-hidden="true" fill="#242039" stroke="#171329" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"
+  [style.--a]="c.color" [style.--b]="c.light" [style.--hair]="c.fur" [style.--shade]="c.patch" [style.--delay]="-c.variant * .58+'s'" [class.casting]="casting()" [attr.data-skill]="c.skill">
+  <ellipse cx="181" cy="476" rx="120" ry="13" fill="#070619" opacity=".45" stroke="none"/>
+  <path class="tail" fill="var(--shade)" d="M158 431C22 513-18 362 51 318Q76 303 79 327C80 350 32 346 51 403Q76 450 143 389Z"/>
+  <g class="breath">
+    <!-- Long hair behind the shoulders, paired silk ties -->
+    @if (c.variant % 3 === 0) {
+      <path fill="var(--shade)" d="M147 70C17-35 11 109 57 197Q89 272 20 303Q100 303 107 238L121 275 132 135Z"/>
+      <path fill="var(--hair)" stroke="none" d="M123 64Q7 2 92 201Q52 58 123 64"/>
+    } @else if (c.variant % 3 === 1) {
+      <path fill="var(--shade)" d="M105 88Q106 292 38 316L80 304 49 344Q149 318 162 207L237 262 287 312 269 269 304 281Q255 209 253 85Z"/>
+    } @else {
+      <path fill="var(--shade)" d="M109 104L79 218 120 196 107 231 188 206 250 218 239 198 273 212 250 108Z"/>
+    }
+    <path class="cloth" fill="var(--a)" d="M166 185C79 202 50 126 1 175L40 177 17 195Q54 173 144 231M138 192Q33 192 21 269L63 233 53 261Z"/>
+    <path fill="#ffcfb7" d="M153 147L149 189 107 205 122 275 222 281 254 212 199 188 195 150Z"/>
+    <path fill="#d67877" stroke="none" d="M155 156L153 194 175 215 195 179 192 151Z"/>
+    <!-- bent arm, glove at the hip -->
+    <path fill="#ffcfb7" d="M127 210Q96 186 84 229L48 307Q44 328 112 380L137 351 89 304 134 249Z"/>
+    <path fill="#dd8176" stroke="none" d="M86 306L114 237 111 263 90 305 97 318Z"/>
+    <path d="M134 354L113 383 54 335 80 304Z"/>
+    <path fill="var(--a)" d="M107 228L76 222 68 240 103 250ZM58 334L76 309 85 315 66 342Z"/>
+    <!-- Raised sleeve and open palm -->
+    <path fill="#ffcfb7" d="M228 205Q262 197 272 227L292 286 314 249 337 272Q318 359 283 351Q259 345 224 269Z"/>
+    <path d="M280 302L310 250 340 263Q329 309 307 340L284 333Z"/>
+    <path fill="var(--a)" d="M308 247L346 260 341 280 299 267Z"/>
+    <path fill="#ffcfb7" d="M313 252Q316 232 306 225L288 211Q282 202 295 205L320 215Q342 218 364 199Q375 190 370 204L352 228 336 260Z"/>
+    <path fill="none" stroke-width="2.5" d="M316 231l15-5m8 8 23-21"/>
+    <!-- Wrap jacket with contrasting lapels and segmented waist armour -->
+    <path fill="#292944" d="M149 185L123 196 108 206Q126 238 107 266Q100 285 126 309L132 350Q81 385 86 454L132 479 253 467Q287 409 224 352L224 312Q259 287 241 247L254 207 201 185 173 263Z"/>
+    <path fill="#494966" stroke="none" d="M129 207Q145 254 153 282L114 269 127 245ZM203 260L242 224 230 255 239 281 217 297 185 298Z"/>
+    <path fill="#151429" stroke="none" d="M114 281Q151 311 186 288Q210 303 238 285L220 313 218 351 137 349 129 307Z"/>
+    <path fill="var(--a)" d="M131 192L146 181Q170 251 215 322L195 326Q148 263 131 192Z"/>
+    <path fill="var(--a)" d="M201 181L224 190Q192 285 138 337L125 320Q176 257 201 181Z"/>
+    <path stroke="var(--b)" stroke-width="3" fill="none" d="M219 191Q180 285 135 330M137 194L166 260"/>
+    <path d="M145 176Q169 189 202 174L212 196 177 214 141 201Z"/>
+    <path fill="var(--b)" d="M176 193l9 10-9 13-9-12Z"/>
+    <path fill="#151327" d="M129 319Q178 343 230 315L232 363Q180 385 125 361Z"/>
+    <path fill="var(--a)" d="M127 331Q177 355 231 331L231 346Q183 370 126 346Z"/>
+    <path fill="var(--b)" d="M159 348l20-21 22 20-22 23Z"/>
+    <path fill="var(--a)" d="M216 362Q252 385 301 437L261 430 269 461Q222 430 210 371Z"/>
+    <path fill="#161528" d="M99 409L155 439 147 474 90 451ZM188 438L251 395 259 453 220 473Z"/>
+    <path fill="var(--a)" d="M87 403L122 364 168 378 146 449Z"/>
+    <path fill="none" stroke="var(--b)" d="M105 406L128 382 151 389 139 431Z"/>
+    <path d="M105 353Q137 340 145 357L163 379 142 370 156 387 121 374 103 368Z"/>
+    <g class="head">
+      <path fill="var(--hair)" d="M104 140Q76 79 126 51Q164 13 219 48Q264 66 249 152L218 168 147 173Z"/>
+      <path fill="var(--shade)" d="M100 94Q76 56 86 7Q132 24 151 54ZM204 48Q231 15 261 7Q264 55 244 91Z"/>
+      <path fill="#f29894" d="M107 76L95 25 133 55ZM225 50L252 23 239 72Z"/>
+      <path fill="#ffd4bd" d="M112 98Q90 103 124 140L135 142Q144 164 182 180Q222 165 231 126L235 84 158 65Z"/>
+      <path fill="#ea9181" stroke="none" d="M132 101Q131 150 180 176L141 154 124 124 117 92 216 76 227 111 190 96 157 117 162 101Z"/>
+      <!-- eyeliner, irises, catchlights -->
+      <g class="blink">
+        @for(side of [0,1]; track side) {
+          <g [attr.transform]="side ? 'translate(365 0) scale(-1 1)' : null">
+            <path fill="#fff9ee" stroke-width="2" d="M137 114Q156 109 172 126Q149 135 137 114Z"/>
+            <path [attr.fill]="c.eye" stroke-width="2.3" d="M148 115Q146 127 159 128Q168 126 165 119Z"/>
+            <path stroke-width="4" d="M156 117l2 6"/>
+            <path d="M132 107L140 112Q155 108 173 126Q157 114 142 117L135 115 140 114Z" stroke-width="2"/>
+            <circle fill="white" stroke="none" cx="153" cy="118" r="2.6"/>
+            <path d="M140 100Q151 96 168 108" stroke-width="3" fill="none"/>
+            <path d="M139 134l9 3m-9 1 6 3" stroke="#ef7774" stroke-width="2"/>
+          </g>
+        }
+      </g>
+      <path d="M182 128l-3 10 5 1" fill="none" stroke="#c37068" stroke-width="2"/>
+      <path fill="#bd485c" stroke="none" d="M170 150Q181 149 195 146Q186 160 170 150"/>
+      <path d="M170 150Q180 153 195 146" fill="none" stroke-width="1.8"/>
+      <path fill="#fff2cf" stroke="none" d="M188 150l5-2-3 5Z"/>
+      <circle cx="208" cy="135" r="1.9" stroke="none"/>
+      <path fill="var(--hair)" d="M115 69Q77 138 114 193L115 151 135 198Q122 131 145 89L132 119 181 75 166 113 205 80Q239 105 218 184L243 145 239 172Q264 125 244 78L183 52Z"/>
+      <path fill="var(--shade)" stroke="none" d="M120 81L104 145 108 110 116 88 149 73 150 97 183 68 179 95 208 70 241 119 240 78 179 49Z"/>
+      <path fill="var(--a)" d="M99 60Q160 29 247 61L246 90Q178 66 99 91Z"/>
+      <path fill="#e4e5ef" d="M144 46Q175 39 212 47L211 80 144 80Z"/>
+      <path fill="#aaaac2" stroke="none" d="M147 68L209 49 209 77 147 77Z"/>
+      <circle cx="152" cy="63" r="2.6" stroke="none"/><circle cx="204" cy="63" r="2.6" stroke="none"/>
+      <text x="178" y="72" text-anchor="middle" font-family="system-ui" font-weight="1000" font-size="23" stroke="none">{{ c.mark }}</text>
+      <path fill="var(--b)" stroke-width="2" d="M109 114l6 12-6 26-6-26ZM244 119l6 12-6 26-6-26Z"/>
+    </g>
+    <g transform="translate(125 24) scale(.78)">
+    <g class="food">
+      <g transform="translate(261 158) rotate(18)">
+        <path stroke="var(--b)" fill="none" stroke-width="4" d="M-32 1Q-46-72 12-63M34-9Q44 51-14 50"/>
+        <path fill="#8acc3b" d="M-21-15Q-42-47-19-39Q-18-68-2-43Q14-63 15-39Q37-45 21-11Z"/>
+        <path fill="#f74a30" d="M-20-26Q-7-51 4-31Q23-45 24-20Z"/>
+        <path fill="#ffd793" d="M-25-24Q-1-11 25-26L14 36Q0 44-13 36Z"/>
+        <path fill="#bc602d" stroke="none" d="M-19-18L-10 34 8 37 1 32Z"/>
+        <path fill="var(--a)" d="M-20 5L21-2 15 33Q-4 43-14 34Z"/>
+        <path stroke="white" stroke-width="4" fill="none" d="M-7 16l7 5 9-12"/>
+      </g>
+      <path fill="var(--b)" stroke="none" d="M302 145l4 12 10 4-10 4-4 13-4-13-10-4 10-4ZM238 82l3 9 9 3-9 3-3 10-4-10-8-3 8-3Z"/>
+    </g>
+  </g>
+  </g>
+</svg>

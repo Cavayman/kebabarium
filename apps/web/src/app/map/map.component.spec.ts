@@ -114,6 +114,32 @@ describe('MapComponent', () => {
     expect([...fake.dimmed]).toEqual([2]);
   });
 
+  it('draws each top-ten NPC only once and replaces it when rankings change', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, {clientWidth:{value:800},clientHeight:{value:2000}});
+    const update = (rank:number) => {
+      fixture.componentRef.setInput('places', [place(118,4.9,{ rank, name:'Fermali Tantuni', lat:49.86 }), place(2,3.1)]);
+      fixture.detectChanges();
+    };
+    update(10);
+    expect(fake.places.map(p => p.id)).toEqual([2]);
+    const button = fixture.nativeElement.querySelector('.kb-npc');
+    expect(button.textContent).toContain('FT');
+    const picked = vi.fn();
+    fixture.componentInstance.placeClick.subscribe(picked);
+    button.click();
+    expect(picked).toHaveBeenCalledWith(118);
+    fixture.componentRef.setInput('places', [place(118,4.9,{rank:1,lat:49.86}),place(49,4.8,{rank:2,lat:49.862})]);
+    fixture.detectChanges();
+    expect(button.textContent).toContain('+1');
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.picker()?.items.map(p => p.id)).toEqual([118,49]);
+    update(11);
+    expect(fixture.nativeElement.querySelector('.kb-npc')).toBeNull();
+    expect(fake.places.map(p => p.id)).toEqual([118,2]);
+  });
+
   it('keeps places clickable when the WebGL canvas loses its context', () => {
     const el = fixture.nativeElement.querySelector('.kb-map-canvas');
     Object.defineProperties(el, { clientWidth: { value: 800 }, clientHeight: { value: 2000 } });

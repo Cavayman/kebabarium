@@ -2,6 +2,15 @@
   <div #mapEl class="kb-map-canvas"></div>
   <canvas #wrapCanvas class="kb-wraps" aria-hidden="true" (webglcontextlost)="onContextLost($event)" (webglcontextrestored)="initWraps()"></canvas>
   <div class="kb-markers">
+    @for (n of ninjas(); track n.place.id) {
+      <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + n.place.score"
+        [style.width.px]="n.size" [style.opacity]="dimmed().has(n.place.id) ? .35 : 1"
+        [style.transform]="'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%, -94%)'"
+        (click)="activateNinja(n)">
+        <kb-ninja [place]="n.place" />
+        @if (n.ids.length > 1) { <span>+{{ n.ids.length - 1 }}</span> }
+      </button>
+    }
     @for (m of markers(); track m.place.id) {
       @let grouped = m.ids.length > 1 && selected() !== m.place.id;
       @let score = m.place.score?.toFixed(1) ?? '—';

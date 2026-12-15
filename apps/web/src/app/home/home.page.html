@@ -39,7 +39,7 @@
   <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()" (chatToggled)="selectedId.set(null)"><kb-account /></kb-navbar>
 
   @if (dash()) {
-    <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="selectedId.set($event)" />
+    <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" />
   } @else {
     @if (layout.hasCustomLayout() && !layout.mobile()) {
       <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
@@ -73,7 +73,10 @@
       (closed)="slotsOpen.set(false)" (pick)="slotsOpen.set(false); focusPlace($event)" />
   }
 
-  @if (selectedId(); as id) {
+  @if (guest(); as npc) {
+    <kb-encounter [place]="npc" [origin]="origin()" (closed)="selectedId.set(null)"
+      (details)="meeting.set(false); anchorCard()" (rate)="meeting.set(false); openReview(npc.id)" />
+  } @else if (selectedId(); as id) {
     <kb-place-card
       class="place-card"
       [class.sheet]="layout.mobile() || dash()"

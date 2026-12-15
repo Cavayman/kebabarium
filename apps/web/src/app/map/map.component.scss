@@ -1,3 +1,28 @@
+.kb-npc {
+  position:absolute;
+  left:0;
+  top:0;
+  background:none;
+  border:0;
+  padding:0;
+  pointer-events:auto;
+  cursor:pointer;
+  will-change:transform;
+  span {
+    position:absolute;
+    bottom:0;
+    right:0;
+    border-radius:20px;
+    color:#19111b;
+    background:#ffc45d;
+    font-size:12px;
+    font-weight:900;
+    padding:3px 6px;
+    box-shadow:0 2px 6px #000a;
+  }
+  &:hover kb-ninja, &:focus-visible kb-ninja { transform:scale(1.12); }
+}
+
 .kb-wraps {
   position: absolute;
   inset: 0;

@@ -19,7 +19,8 @@ import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { Radar } from './radar';
-import { WrapLayer } from './wrap-layer';
+import { WrapLayer, wrapBase } from './wrap-layer';
+import { isNinja, Ninja } from '../ninja/ninja';
 import { layoutMarkers, markerOrder, type Marker } from './markers';
 import { SPACING_M, spreadPlaces, type PlaceGroup, type Spread } from './spread';
 
@@ -33,6 +34,14 @@ interface Picker {
   y: number;
 }
 
+interface NinjaMarker {
+  place: PlaceSummary;
+  x: number;
+  y: number;
+  size: number;
+  ids: number[];
+}
+
 interface Label {
   id: number;
   text: string;
@@ -44,6 +53,7 @@ interface Label {
 
 @Component({
   selector: 'kb-map',
+  imports: [Ninja],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   templateUrl: './map.component.html',
@@ -74,6 +84,9 @@ export class MapComponent {
   readonly moved = output<void>();
 
   readonly labels = signal<Label[]>([]);
+  readonly ninjas = signal<NinjaMarker[]>([]);
+  private champions: PlaceSummary[] = [];
+  private ordinary: PlaceSummary[] = [];
   readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
   readonly championTitle = input('№1');
   readonly unavailable = output<void>();
@@ -213,13 +226,16 @@ export class MapComponent {
     if (!this.useColumns()) {
       this.wraps?.clear();
       this.shownById.clear();
+      this.ninjas.set([]);
       this.provider!.setPlaces([]);
       this.picker.set(null);
       return;
     }
     this.spread = spreadPlaces(places);
+    this.champions = this.spread.shown.filter(isNinja).sort((a,b) => a.rank! - b.rank!);
+    this.ordinary = this.spread.shown.filter(p => !isNinja(p));
     this.shownById = new Map(this.spread.shown.map((p) => [p.id, p]));
-    this.provider!.setPlaces(this.wraps ? [] : this.spread.shown, { dimmedIds, plates: this.spread.groups.map((g) => ({ center: g.center, radiusM: g.plateM })) });
+    this.provider!.setPlaces(this.wraps ? [] : this.ordinary, { dimmedIds, plates: this.spread.groups.map((g) => ({ center: g.center, radiusM: g.plateM })) });
     const open = this.picker();
     if (open) {
       const g = this.spread.groupOf.get(open.group.ids[0]!);
@@ -237,6 +253,18 @@ export class MapComponent {
     }
     this.picker.set(null);
     this.placeClick.emit(id);
+  }
+
+  activateNinja(n: NinjaMarker): void {
+    if (n.ids.length === 1) return this.columnClicked(n.place.id);
+    const ids = new Set<number>();
+    for (const id of n.ids) {
+      const group = this.spread.groupOf.get(id);
+      if (group && this.provider!.metersToPixels(SPACING_M, group.center) < PICK_BELOW_PX) {
+        group.ids.forEach(member => ids.add(member));
+      } else ids.add(id);
+    }
+    this.openPicker({ ids: [...ids], center: n.place, ringM: 0, plateM: 0 });
   }
 
   activateMarker(m: Marker): void {
@@ -329,8 +357,13 @@ export class MapComponent {
 
   columnTopPx(p: PlaceSummary): number {
     if (!this.useColumns()) return 32;
+    if (this.provider && isNinja(p)) return this.ninjaSize() * 1.2;
     if (this.wraps) return this.wraps.height(p.id);
     return this.provider?.columnHeightPx(this.drawn(p)) ?? 0;
+  }
+
+  private ninjaSize(): number {
+    return Math.min(132, Math.max(40, wrapBase(this.mapZoom(), this.places().length) * 2.75));
   }
 
   private scheduleLabels(): void {
@@ -358,7 +391,18 @@ export class MapComponent {
       return;
     }
     if (this.markers().length) this.markers.set([]);
-    this.wraps?.update(p,this.spread.shown,this.mapZoom(),this.dimmed(),this.selected(),moving);
+    this.wraps?.update(p,this.ordinary,this.mapZoom(),this.dimmed(),this.selected(),moving);
+    const size = this.ninjaSize();
+    const el = this.mapEl().nativeElement;
+    const actors: NinjaMarker[] = [];
+    for (const place of this.champions) {
+      const {x,y} = p.project(place);
+      if (x < -size/2 || x > el.clientWidth + size/2 || y < 0 || y > el.clientHeight + size*1.2) continue;
+      const clash = actors.find(n => Math.abs(n.x-x) < size*.72 && Math.abs(n.y-y) < size*1.15);
+      if (clash) clash.ids.push(place.id);
+      else actors.push({place,x,y,size,ids:[place.id]});
+    }
+    this.ninjas.set(actors);
     const top = this.top();
     const moved = this.movedPlaces();
     const label = (x: PlaceSummary, dead: boolean): Label => {
@@ -390,6 +434,7 @@ export class MapComponent {
     }
     this.crown.set(crown);
     for (const item of [...top.map(x => label(x,false)), ...moved.map(x => label(x,true))]) {
+      if (actors.some(n => n.place.id !== item.id && n.ids.includes(item.id))) continue;
       if (crown && item.id === crown.id) item.y = crown.y - 30;
       if (this.wraps) {
         const fits = (width: number) => this.wraps!.labelSpace(item.id,item.x,item.y,width) &&

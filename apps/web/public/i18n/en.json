@@ -1,4 +1,47 @@
 {
+  "npc": {
+    "details": "Show place and reviews",
+    "cast": "Show me your technique",
+    "rate": "Leave a review",
+    "talk": "Say hello again",
+    "names": {
+      "0": "Aki",
+      "1": "Rin",
+      "2": "Kuro",
+      "3": "Yuna",
+      "4": "Sora",
+      "5": "Mio",
+      "6": "Nao",
+      "7": "Rei",
+      "8": "Kira",
+      "9": "Hana"
+    },
+    "lines": {
+      "0": "Caught you staring. Must be the golden aura. Or my smile. Staying for shawarma?",
+      "1": "It gets hot here even after closing. Trust me to pick your spice level?",
+      "2": "Looking for the secret entrance? The password is ‘double garlic’.",
+      "3": "I like speed. But take your time with the first bite.",
+      "4": "I think I know your taste. Let me guess?",
+      "5": "Come closer. I only whisper the secret to perfect flatbread.",
+      "6": "One wrap for two? Bold. You’ll have to win the last bite.",
+      "7": "Can you handle my chili without breaking eye contact?",
+      "8": "No mask for me tonight. No dinner plans for you?",
+      "9": "Your wrap is ready. Tell me, is that all you came for?"
+    },
+    "skills": {
+      "0": "Levitation! Make a wish while the wrap is in the air.",
+      "1": "Fire spin! One flick spreads the filling evenly.",
+      "2": "Shadow serve. Blink and the wrap is in your hands.",
+      "3": "Summoning! One wrong sign and we get pineapple again."
+    },
+    "flirt": "Flirt back",
+    "answers": {
+      "0": "Smooth. You can stay, but hands off my garlic sauce.",
+      "1": "That smile is dangerous. I almost dropped the wrap.",
+      "2": "An extra point for confidence. Now, how spicy?",
+      "3": "One more line like that and dinner is on me."
+    }
+  },
   "brand": "kebabarium",
   "dash": {
     "title": "{{city}} in numbers",

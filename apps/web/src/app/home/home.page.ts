@@ -6,6 +6,8 @@ import { ratingColor, type PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
 import { cityTitle, ConfigStore } from '../core/config.store';
 import { MapComponent } from '../map/map.component';
+import { Encounter } from '../ninja/encounter';
+import { isNinja } from '../ninja/ninja';
 import type { LngLat } from '../map/map-provider';
 import { webglAvailable } from '../map/webgl';
 import { DockComponent } from '../nav/dock.component';
@@ -34,7 +36,7 @@ const PLACES_REFRESH_MS = 120_000;
 
 @Component({
   selector: 'kb-home',
-  imports: [SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
+  imports: [Encounter, SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
   providers: [NearbyService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.page.html',
@@ -75,6 +77,9 @@ export class HomePage {
   readonly championId = computed(() => this.places().find(p => p.rank === 1)?.id);
   readonly dimmed = signal<Set<number>>(new Set());
   readonly selectedId = signal<number | null>(null);
+  readonly meeting = signal(false);
+  readonly origin = signal<{x:number; y:number} | null>(null);
+  readonly guest = computed(() => this.meeting() ? this.places().find(p => p.id === this.selectedId() && isNinja(p)) : undefined);
   readonly slotsOpen = signal(false);
   readonly mapFailed = signal(false);
   readonly canShowMap = computed(() => !this.mapFailed() &&
@@ -162,6 +167,9 @@ export class HomePage {
     const place = this.places().find(p => p.id === id);
     if (place && this.nearby.mapClicked(place)) return;
     this.layout.closeSheets();
+    this.meeting.set(!!place && isNinja(place));
+    const point = place && this.map()?.projectPlace(place);
+    this.origin.set(point && place ? {x: point.x, y: point.y - (this.map()?.columnTopPx(place) ?? 0) / 2} : null);
     this.selectedId.set(id);
     this.anchorCard();
   }
