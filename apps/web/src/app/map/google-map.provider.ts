@@ -26,6 +26,8 @@ export class GoogleMapProvider implements MapProvider {
       center: city.center,
       zoom: city.zoom + 1,
       renderingType: RenderingType.VECTOR,
+      tiltInteractionEnabled: true,
+      headingInteractionEnabled: true,
       colorScheme: google.maps.ColorScheme.DARK,
       disableDefaultUI: true,
       clickableIcons: false,

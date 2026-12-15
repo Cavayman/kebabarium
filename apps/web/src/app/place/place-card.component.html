@@ -91,6 +91,7 @@
         <button type="button" class="chip acc rate" (click)="rate.emit(d.id)">{{ t('card.rate') }}</button>
       }
       <a class="chip" [href]="routeUrl(d)" target="_blank" rel="noopener noreferrer"><kb-icon name="nav" [size]="14" />{{ t('card.route') }}</a>
+      <a class="chip" routerLink="/groups" [queryParams]="{city:city(),place:d.id}"><kb-icon name="users" [size]="14"/>{{ t('groups.toGroup') }}</a>
       @if (!full()) {
         <a class="chip more" [routerLink]="['/', city(), 'place', d.id]">{{ t('card.more') }}</a>
       }

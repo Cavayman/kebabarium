@@ -6,13 +6,14 @@ import type { Actor } from './stage.component';
 // Render the actual models into a small GPU atlas once. Dense city views cost one
 // instanced draw; the camera switches back to articulated figures at street scale.
 export function overview(renderer:T.WebGLRenderer, lights:T.Light[], sample:Actor) {
-  const target=new T.WebGLRenderTarget(512,800,{samples:2});
+  const scores=[null,2,3.5,4,4.7,5];
+  const target=new T.WebGLRenderTarget(512,160*scores.length,{samples:2});
   const studio=new T.Scene();
   for(const light of lights) studio.add(light.clone());
-  const camera=new T.OrthographicCamera(0,20,31.25,0,.1,100);
+  const camera=new T.OrthographicCamera(0,20,6.25*scores.length,0,.1,100);
   camera.position.z=50;
-  const scores=[null,2,4,4.7,5];
   const colors=['#838aa2','#a1bdc8','#a093bf','#c1b6a0','#76c439','#90b22b','#89cd60','#aec553',
+    '#78aaca','#d08a94','#9683bf','#66af92',
     '#5686ec','#1ba89f','#b463de','#ff7855','#ff7716','#ed3933','#ffb414','#e7527e',
     '#ffce45','#ff7534','#ff356d','#ffbf21'];
   const models=colors.map((color,i)=>{
@@ -38,7 +39,7 @@ export function overview(renderer:T.WebGLRenderer, lights:T.Light[], sample:Acto
     transparent:true,depthWrite:false,
     vertexShader:`varying vec2 tex; varying float light;
       void main(){
-        tex=(uv+instanceColor.xy)/vec2(4.,5.);
+        tex=(uv+instanceColor.xy)/vec2(4.,${scores.length}.);
         light=instanceColor.z;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }`,

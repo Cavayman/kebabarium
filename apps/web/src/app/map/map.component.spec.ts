@@ -107,6 +107,19 @@ describe('MapComponent', () => {
     await fixture.whenStable();
   });
 
+  it('keeps the skyline flight independent of marker projection',async()=>{
+    const perspective=vi.spyOn(fake,'setPerspective').mockImplementation(()=>fake.fireMove());
+    fixture.componentRef.setInput('columns',false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('columns',true);
+    fixture.detectChanges();
+    perspective.mockClear();
+    await fixture.componentInstance.skyline(place(1,4.8));
+    fixture.detectChanges();
+    expect(fake.z).toBe(17.25);
+    expect(perspective).not.toHaveBeenCalled();
+  });
+
   it('keeps live NPCs out of the legacy renderer and forwards dimming', async () => {
     expect(fake.places).toEqual([]);
     expect(fixture.componentInstance.hasNinjas()).toBe(true);
@@ -126,7 +139,7 @@ describe('MapComponent', () => {
       fake.fireMove();
       return fixture.componentInstance.ninjas()[0]!.size;
     });
-    expect(sizes).toEqual([42,46,50.5,55,92]);
+    expect(sizes).toEqual([42,46,50.5,55,158]);
   });
 
   it('draws all NPCs once and keeps them when rankings change', () => {

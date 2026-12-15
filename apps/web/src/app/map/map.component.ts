@@ -134,10 +134,14 @@ export class MapComponent {
     effect(() => {
       const columns = this.useColumns();
       if (!this.providerReady()) return;
-      this.picker.set(null);
-      this.provider!.setPerspective(columns);
-      if (columns && this.bootDone) this.grow();
-      this.scheduleLabels();
+      // MapLibre emits move synchronously from jumpTo. Camera projection reads
+      // marker signals, which must never restart this effect during a flight.
+      untracked(()=>{
+        this.picker.set(null);
+        this.provider!.setPerspective(columns);
+        if (columns && this.bootDone) this.grow();
+        this.scheduleLabels();
+      });
     });
     effect(() => {
       const id = this.selected();
@@ -319,6 +323,10 @@ export class MapComponent {
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
     return this.provider ? this.provider.flyTo(c, zoom, this.useColumns() ? pitch : 0) : Promise.resolve();
   }
+  async skyline(p:PlaceSummary){
+    await this.flyTo(this.drawn(p),17.25,65);
+    this.stage()?.react(p.id);
+  }
 
   celebrateNearby(id: number): void {
     if (this.useColumns()) this.stage()?.react(id);
@@ -345,7 +353,8 @@ export class MapComponent {
 
   private ninjaSize(): number {
     // Screen pixels, with a gentle slope through city and street zooms.
-    return Math.min(92, Math.max(42, 46 + (this.mapZoom()-12)*9));
+    const z=this.mapZoom();
+    return Math.min(158,Math.max(42,46+(z-12)*9)+Math.max(0,z-15.5)*32);
   }
 
   private scheduleLabels(projected=false): void {

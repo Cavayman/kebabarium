@@ -3,7 +3,6 @@ svg { display:block; width:100%; overflow:visible }
 @media (prefers-reduced-motion:no-preference) {
   .breath { transform-origin:180px 476px; animation:idle 3.4s ease-in-out var(--delay) infinite }
   .blink { transform-origin:200px 208px; animation:blink 5s var(--delay) infinite }
-  .cloth { transform-origin:121px 192px; animation:swish 1.4s ease-in-out infinite alternate-reverse }
   .food { transform-origin:348px 197px; animation:float 4s ease-in-out var(--delay) infinite }
   [data-skill="1"] .food { animation-name:roll }
   [data-skill="2"] .food { animation-name:dash }
@@ -14,7 +13,7 @@ svg { display:block; width:100%; overflow:visible }
 @keyframes nod { to { transform:rotate(-5deg) } }
 @keyframes idle { 50% { transform:scale(1.012,.974) } }
 @keyframes blink { 0%,44%,48%,100% { transform:scaleY(1) } 46% { transform:scaleY(.06) } }
-@keyframes swish { to { transform:rotate(-12deg) } }
+:host-context(.kb-npc) .food { display:none }
 @keyframes float { 32% { transform:translate(-12px,-78px) scale(1.24) } 70% { transform:translateY(-20px) } }
 @keyframes roll { 54%,100% { transform:rotate(360deg) } 27% { transform:translateY(-63px) rotate(180deg) } }
 @keyframes dash { 20%,60% { transform:translateY(-44px) rotate(40deg) } 40% { transform:translate(-116px,66px) rotate(-50deg) } }

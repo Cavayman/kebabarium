@@ -23,6 +23,7 @@ export class MapLibreMapProvider implements MapProvider {
       center: [city.center.lng, city.center.lat],
       zoom: city.zoom,
       pitch: 0,
+      maxPitch: 68,
       bearing: 0,
       attributionControl: { compact: true },
       style: {
@@ -39,6 +40,19 @@ export class MapLibreMapProvider implements MapProvider {
           this.road('minor', ['minor', 'service', 'track'], '#2c2c32', 0.3, 1.2),
           this.road('mid', ['tertiary', 'secondary'], '#55555e', 0.6, 2),
           this.road('major', ['primary', 'trunk', 'motorway'], '#9a9aa4', 1, 3),
+          {
+            id:'buildings',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:14,
+            layout:{visibility:'none'},
+            paint:{
+              'fill-extrusion-color':['interpolate',['linear'],['to-number',['get','render_height'],8],
+                0,'#353440',16,'#525260',45,'#786b65'],
+              'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,16,
+                ['max',2,['to-number',['get','render_height'],8]]],
+              'fill-extrusion-base':['interpolate',['linear'],['zoom'],14,0,16,
+                ['max',0,['to-number',['get','render_min_height'],0]]],
+              'fill-extrusion-opacity':.91,
+            },
+          },
           { id: 'plates', type: 'fill', source: 'plates', paint: { 'fill-color': '#ff8c32', 'fill-opacity': 0.1 } },
           { id: 'plates-edge', type: 'line', source: 'plates', paint: { 'line-color': '#ffa050', 'line-opacity': 0.6, 'line-width': 1.5 } },
           {
@@ -135,6 +149,7 @@ export class MapLibreMapProvider implements MapProvider {
   }
 
   setPerspective(columns: boolean): void {
+    this.map.setLayoutProperty('buildings','visibility',columns?'visible':'none');
     this.map.jumpTo({ pitch: columns ? 58 : 0, bearing: columns ? -18 : 0 });
   }
 

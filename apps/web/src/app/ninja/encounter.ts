@@ -31,6 +31,9 @@ import { Graphics } from './graphics';
           <p aria-live="polite">{{ t('npc.' + line()) }}</p>
           <button class="main" type="button" (click)="leave('details')">❖ &nbsp; {{ t('npc.details') }}</button>
           <button type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
+          @if(skylineEnabled()){
+            <button type="button" (click)="leave('skyline')">⌂ &nbsp; {{t('npc.skyline')}}</button>
+          }
           @if (place().status !== 'dead') {
             <button type="button" (click)="leave('rate')">★ &nbsp; {{ t('npc.rate') }}</button>
           }
@@ -67,6 +70,8 @@ export class Encounter {
   }
   readonly closed = output<void>();
   readonly details = output<void>();
+  readonly skylineEnabled=input(false);
+  readonly skyline=output<void>();
   readonly rate = output<void>();
   readonly reply = signal<'lines' | 'skills' | 'answers'>('lines');
   readonly nickname=nickname;
@@ -111,7 +116,7 @@ export class Encounter {
     return `translate(${o.x-rect.x-rect.width/2}px,${o.y-rect.y-rect.height/2}px) scale(${scale})`;
   }
 
-  leave(action:'closed'|'details'|'rate'='closed') {
+  leave(action:'closed'|'details'|'rate'|'skyline'='closed') {
     if (this.leaving()) return;
     this.leaving.set(true);
     const art=this.art()?.nativeElement;

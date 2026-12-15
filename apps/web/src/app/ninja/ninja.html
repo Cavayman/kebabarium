@@ -4,30 +4,41 @@
   <ellipse cx="200" cy="468" rx="119" ry="20" fill="#09061b" opacity=".55" stroke="var(--b)"/>
   <path d="M145 350l-21 80q-50 14-27 40h60l26-83h34l26 83h60q23-26-27-40l-21-80Z"/>
   <g class="breath">
-    <path class="cloth" d="M143 230Q68 237 26 181L39 209 8 214Q36 256 121 255L35 285Q80 297 148 268Z" fill="var(--a)"/>
     <path d="M95 99Q64 43 129 75Q110 13 179 54Q206 2 234 51Q311 21 280 77Q345 42 298 119Z" fill="#92cb38"/>
     <path d="M114 98Q101 53 143 67L175 82Q211 17 239 74Q299 51 282 103Z" fill="#eb4e27"/>
     <path d="M138 66l27 13 26-19 38 16 26-12" fill="none" stroke="#fff0d8" stroke-width="13"/>
     <path d="M94 91Q202 114 305 91L280 296H116Z" fill="#ffd184"/>
     <path d="M104 110l39 10m126-5 22-6m-105 10 14 2" stroke="#cc793b"/>
-    <path d="M96 163H302L277 380Q202 402 123 380Z"/>
+    <path d="M96 163H302L277 380Q202 402 123 380Z" fill="#ffe2ae"/>
+    <path d="M114 194l6 2m154 22 10-3m-106 28 7 1" stroke="#d49354" stroke-width="4"/>
+    <path d="M112 110Q101 24 130 56L172 100M288 110Q299 24 270 56L228 100" fill="#ffacbb" stroke="#efb76e" stroke-width="12"/>
     <path d="M101 133Q201 155 300 133L296 173Q202 192 104 173Z" fill="var(--a)"/>
     <rect x="163" y="133" width="74" height="48" rx="15" stroke="#ffce65"/>
     <text x="200" y="167" text-anchor="middle" font-size="30" font-weight="900" fill="#ffce65" stroke="none">{{c.mark}}</text>
     <g class="blink">
       @for (side of [0,1];track side) {
         <g [attr.transform]="side?'translate(400 0) scale(-1 1)':null">
-          <path d="M124 190L193 208Q144 248 124 190Z" fill="white"/>
-          <circle cx="163" cy="210" r="12" [attr.fill]="c.eye"/>
+          <ellipse cx="155" cy="204" rx="27" ry="20" fill="white" stroke="none"/>
+          <circle cx="158" cy="204" r="16" [attr.fill]="c.eye" stroke="none"/>
+          <ellipse cx="159" cy="204" rx="9" ry="13" stroke="none"/>
+          <circle cx="152" cy="197" r="5" fill="white" stroke="none"/>
+          <path d="M122 184Q152 175 180 195" fill="none"/>
         </g>
       }
     </g>
+    <path d="M128 231h16m112 0h16" stroke="#fc829e" stroke-width="10"/>
+    <path d="M184 222q8 12 16 0q8 12 16 0" stroke="#512a29" fill="none" stroke-width="5"/>
     <path d="M115 242Q197 263 284 242L286 268Q210 290 114 268Z" fill="var(--a)"/>
-    <path d="M136 278l114 79m16-79-116 79" stroke="var(--a)" stroke-width="11"/>
-    <path d="M120 336H281V364H120Z" fill="var(--a)"/>
-    <path d="M200 330l21 20-21 20-21-20Z" fill="var(--b)"/>
+    <path d="M114 268Q200 290 286 268L277 380Q202 402 123 380Z" [attr.fill]="c.maxed?'#ffe4a6':c.warrior?'#c4eaff':'#ffcede'"/>
+    @switch(c.skill) {
+      @case(0) { <path d="M131 285L200 328L269 285" stroke="#253866" stroke-width="22" fill="none"/><circle cx="200" cy="329" r="15" fill="#ff5068"/> }
+      @case(1) { <path d="M200 328Q119 258 150 356L200 328Q281 258 250 356Z" fill="var(--a)"/><circle cx="200" cy="328" r="12" fill="#ffca58"/> }
+      @case(2) { <path d="M136 278l114 79m16-79-116 79" stroke="#fff5df" stroke-width="11"/><path d="M120 336H281V364H120Z" fill="var(--a)"/> }
+      @default { <path d="M122 289H278L273 375Q200 391 127 375Z" fill="var(--a)"/><path d="M149 312h1m31 0h1m36 0h1m31 0h1m-83 34h1m33 0h1m33 0h1" stroke="#fff5df" stroke-width="14"/> }
+    }
     <path d="M121 282Q56 299 96 339L130 319M279 285Q329 364 369 261L335 249 310 281Z"/>
-    <circle cx="118" cy="311" r="30"/>
+    <circle cx="118" cy="318" r="25"/>
+    <ellipse cx="345" cy="260" rx="30" ry="15"/>
     <g class="food">
       <circle cx="348" cy="197" r="40" fill="none" stroke="var(--b)"/>
       <path d="M326 170l45 7-15 52-24-4Z" fill="#ffc667"/>

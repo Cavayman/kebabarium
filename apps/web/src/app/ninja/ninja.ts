@@ -28,7 +28,7 @@ export function outfit(id:number) {
 }
 
 export function power(p:PlaceSummary) {
-  return p.status==='dead'||p.score==null ? 0 : p.score<3 ? 1 : p.score<4.7 ? 2 : p.score<4.9 ? 3 : 4;
+  return p.status==='dead'||p.score==null ? 0 : p.score<3 ? 1 : p.score<4 ? 2 : p.score<4.7 ? 3 : p.score<4.9 ? 4 : 5;
 }
 
 const roots:[RegExp,string,string][]=[
@@ -50,7 +50,8 @@ export function nickname(p:PlaceSummary,english=false) {
   const {variant}=outfit(p.id);
   const suffix=english?['ro','mi','maru','hime','ken','hana','jin','ka','yuki','rin']
     :['ро','мі','мару','хіме','кен','хана','джін','ка','юкі','рін'];
-  return stem+'-'+suffix[variant];
+  const ending=suffix[variant]!;
+  return stem+'-'+(stem.toLowerCase().endsWith(ending)?(english?'san':'сан'):ending);
 }
 
 export function costume(p: PlaceSummary) {
@@ -60,8 +61,8 @@ export function costume(p: PlaceSummary) {
   const [fur, patch, eye] = coats[variant]!;
   const hue = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
   const level=power(p);
-  const tier = p.status==='dead' ? 'closed' : !level ? 'new' : level===1 ? 'zombie' : level>=3 ? 'elite' : 'normal';
-  return { fur, patch, eye, variant, tier, skill, maxed:level===4, warrior:skill%2===0,
+  const tier = p.status==='dead' ? 'closed' : !level ? 'new' : level===1 ? 'zombie' : level>=4 ? 'elite' : 'normal';
+  return { fur, patch, eye, variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
     color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }

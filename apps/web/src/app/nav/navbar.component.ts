@@ -39,7 +39,10 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
         <kb-icon name="pen" [size]="15" /><span class="lbl">{{ t('fab.review') }}</span>
       </button>
       <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" [attr.aria-label]="t('chat.title')" (click)="toggleChat()">
-        <kb-icon name="users" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
+        <kb-icon name="chat" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
+      </button>
+      <button class="chip" type="button" [attr.aria-label]="t('groups.title')" [title]="t('groups.title')" (click)="groups()">
+        <kb-icon name="users" [size]="15"/><span class="lbl">{{ t('groups.title') }}</span>
       </button>
       <ng-content />
     </nav>
@@ -61,7 +64,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     .views button:focus-visible { outline: 2px solid var(--acc2); outline-offset: 1px; }
     .chip.chat.on { background: var(--acc); color: #1a0a00; }
     /* phones: the bar must fit 375px — icon-only buttons, tighter gaps */
-    @media (max-width: 740px) {
+    @media (max-width: 890px) {
       .pill { gap: 4px; padding: 5px; }
       .word, .lbl { display: none; }
       .logo { padding: 0 4px; }
@@ -69,10 +72,16 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
       .views button { width: 28px; height: 28px; }
     }
     /* the narrowest phones (320px): drop the logo mark and the city chevron, keep every button */
-    @media (max-width: 395px) {
+    @media (max-width: 450px) {
       .logo, .car { display: none; }
       .chip { padding: 0 6px; }
       .city span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; }
+    }
+    @media (max-width: 370px) {
+      .views button { width:24px; }
+      .pill { gap:2px;padding:4px; }
+      .chip { padding:0 5px; }
+      .city kb-icon { display:none }
     }
   `,
 })
@@ -91,6 +100,7 @@ export class NavbarComponent {
     if (this.layout.isOpen('chat')) this.layout.collapse('chat');
     else this.layout.open('chat');
   }
+  groups(){void this.router.navigate(['/groups'],{queryParams:{city:this.current()?.slug}});}
   private readonly router = inject(Router);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 

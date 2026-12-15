@@ -26,6 +26,7 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
   let dimmed = new Set<number>();
   let angle=0, castAt=-5000;
   let reaction=-1, reactedAt=-5000;
+  let enteredAt:number|undefined;
   const resize = new ResizeObserver(()=>{dirty=true});
   resize.observe(canvas);
   function draw(now:number, cameraMove=false) {
@@ -42,16 +43,19 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
     dirty=false;
     if(!w || !h) return;
     const t = reduced.matches ? 0 : now/1000;
+    if(close && actors.length) enteredAt??=now;
+    const greeting=enteredAt===undefined || reduced.matches ? 0 :
+      Math.sin(Math.PI*Math.min(1,Math.max(0,(now-enteredAt-280)/550)))**2;
     const cast = reduced.matches ? 0 : Math.sin(Math.PI*Math.min(1,(now-castAt)/1450));
     for(const a of actors) {
       const model=models.get(a.place.id)!;
       const scale=close ? Math.min(w/5.25,h/5.7) : a.size*.212;
       model.root.scale.setScalar(scale);
-      model.root.position.set(close?w/2:a.x,close?(h-5.2*scale)/2:h-a.y,0);
+      model.root.position.set(close?w/2:a.x,close?(h-model.portraitHeight*scale)/2:h-a.y,0);
       model.root.rotation.x=close?.13:.185;
       const idle = !close && !reduced.matches ? proximity*Math.pow(Math.max(0,Math.sin(t*1.8+a.place.id)),4) : 0;
       const burst = !reduced.matches && reaction===a.place.id ? Math.sin(Math.PI*Math.min(1,(now-reactedAt)/1100)) : 0;
-      model.pose(t,angle+(close?-.26+Math.sin(t*.98)*.16:.24*Math.sin(t+a.place.id)),Math.max(cast,idle,burst)*strength,dimmed.has(a.place.id),strength,proximity);
+      model.pose(t,angle+(close?-.26+Math.sin(t*.98)*.16:.24*Math.sin(t+a.place.id)),Math.max(cast,idle,burst)*strength,dimmed.has(a.place.id),strength,proximity,greeting);
     }
     city?.draw(distant,h,t,dimmed);
     renderer.render(scene,camera);

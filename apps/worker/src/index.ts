@@ -8,6 +8,7 @@ import { csrfGuard, withUser } from './auth/middleware';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { chatRoutes } from './routes/chat';
+import { groupRoutes } from './routes/groups';
 import { publicRoutes } from './routes/public';
 import { reviewRoutes } from './routes/reviews';
 import { apiBodyLimit, apiSecurityHeaders } from './security';
@@ -22,6 +23,7 @@ app.route('/api', publicRoutes);
 app.route('/api', authRoutes);
 app.route('/api', reviewRoutes);
 app.route('/api', chatRoutes);
+app.route('/api', groupRoutes);
 app.route('/api', adminRoutes);
 
 app.notFound((c) => {

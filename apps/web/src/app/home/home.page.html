@@ -75,6 +75,7 @@
 
   @if (guest(); as npc) {
     <kb-encounter [place]="npc" [origin]="origin()" (closed)="selectedId.set(null)"
+      [skylineEnabled]="view.view()==='3d'" (skyline)="selectedId.set(null); map()?.skyline(npc)"
       (details)="meeting.set(false); anchorCard()" (rate)="meeting.set(false); openReview(npc.id)" />
   } @else if (selectedId(); as id) {
     <kb-place-card

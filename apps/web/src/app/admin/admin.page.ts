@@ -20,6 +20,7 @@ const CITY_KEY = 'kb.admin.city';
       <header class="top">
         <a class="chip glass" routerLink="/">← {{ t('notFound.back') }}</a>
         <h1>{{ t('admin.title') }}</h1>
+        <a class="chip" routerLink="/admin/groups">{{t('groups.title')}}</a>
         @if (cfg.cities().length) {
           <label class="city">
             <span class="muted">{{ t('nav.city') }}</span>
