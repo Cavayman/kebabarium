@@ -6,6 +6,7 @@ import type { PlaceDetail, PlaceSummary } from '@kebabarium/shared';
 import { PlaceCardComponent } from '../../place/place-card.component';
 import { ReviewModalComponent } from '../../review/review-modal.component';
 import { ToastService } from '../../ui/toast';
+import { ConfigStore } from '../../core/config.store';
 
 /** /:city/place/:id — the full card with all reviews and move history. */
 @Component({
@@ -28,6 +29,11 @@ import { ToastService } from '../../ui/toast';
   `,
 })
 export class PlacePage {
+  constructor() {
+    // A direct place link can open the login dialog without visiting the map first.
+    void inject(ConfigStore).load();
+  }
+
   readonly city = input.required<string>();
   readonly id = input.required({ transform: numberAttribute });
   readonly reviewing = signal(false);

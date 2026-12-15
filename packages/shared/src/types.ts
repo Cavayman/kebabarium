@@ -158,6 +158,7 @@ export interface ReviewResult {
 }
 
 export interface RuntimeConfig {
+  allowGuestReviews?: boolean;
   mapsBrowserKey: string | null;
   mapId: string | null;
   turnstileSiteKey: string | null;

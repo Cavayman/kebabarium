@@ -15,6 +15,7 @@ import {
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { ApiErrorBody, PlaceSummary, ReviewResult } from '@kebabarium/shared';
 import { AuthStore } from '../auth/auth.store';
+import { AuthUiStore } from '../auth/auth-ui.store';
 import { ApiService } from '../core/api.service';
 import { ConfigStore } from '../core/config.store';
 import { IconComponent } from '../ui/icon.component';
@@ -26,7 +27,7 @@ const MAX_TEXT = 280;
   selector: 'kb-review-modal',
   imports: [IconComponent, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'closed.emit()' },
+  host: { '(document:keydown.escape)': 'escape()' },
   templateUrl: './review-modal.component.html',
   styleUrl: './review-modal.component.scss',
 })
@@ -37,8 +38,11 @@ export class ReviewModalComponent {
   readonly submitted = output<ReviewResult & { placeId: number }>();
 
   protected readonly auth = inject(AuthStore);
+  protected readonly ui = inject(AuthUiStore);
   private readonly api = inject(ApiService);
   private readonly cfg = inject(ConfigStore);
+  readonly needsLogin = computed(() => !this.auth.me() && !this.cfg.config()?.allowGuestReviews);
+  readonly authDialog = computed(() => this.ui.loginOpen() || this.ui.nicknameOpen());
   private readonly t = inject(TranslocoService);
 
   readonly maxText = MAX_TEXT;
@@ -80,7 +84,7 @@ export class ReviewModalComponent {
       }
       const key = this.cfg.config()?.turnstileSiteKey;
       const el = this.turnstileEl()?.nativeElement;
-      if (key && el && !this.auth.me()) {
+      if (key && el && !this.auth.me() && !this.needsLogin()) {
         void renderTurnstile(el, key, (tok) => (this.token = tok))
           .then((w) => {
             this.widget = w;
@@ -102,7 +106,17 @@ export class ReviewModalComponent {
     if (this.selected()?.name !== v) this.chosen.set(null);
   }
 
+  escape(): void {
+    if (!this.authDialog()) this.closed.emit();
+  }
+
   send(): void {
+    if (this.sending() || this.authDialog()) return;
+    if (this.needsLogin()) {
+      this.error.set(null);
+      this.ui.loginOpen.set(true);
+      return;
+    }
     const place = this.selected();
     if (!place || place.status === 'dead') return this.error.set(this.t.translate('review.errPlace'));
     if (!this.stars()) return this.error.set(this.t.translate('review.errStars'));
@@ -125,6 +139,11 @@ export class ReviewModalComponent {
         },
         error: (e: HttpErrorResponse) => {
           this.sending.set(false);
+          if (e.status === 401) {
+            this.auth.me.set(null);
+            this.ui.loginOpen.set(true);
+            return;
+          }
           // the token was consumed server-side: get a fresh one for the next attempt
           this.token = null;
           this.widget?.reset();

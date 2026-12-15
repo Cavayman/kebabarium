@@ -1,4 +1,4 @@
-<div class="bg" (click)="closed.emit()" *transloco="let t">
+<div class="bg" [attr.inert]="authDialog() ? '' : null" (click)="closed.emit()" *transloco="let t">
   <form class="modal glass" role="dialog" aria-modal="true" [attr.aria-label]="t('review.title')" (click)="$event.stopPropagation()" (submit)="$event.preventDefault(); send()">
     <div class="mh">
       <b>{{ t('review.title') }}</b>
@@ -29,7 +29,9 @@
     <textarea #textArea id="rv-text" class="field" [maxLength]="maxText" [placeholder]="t('review.textPh')" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
     <div class="cnt">{{ text().length }}/{{ maxText }}</div>
 
-    @if (!auth.me()) {
+    @if (needsLogin()) {
+      <p class="hint">{{ t('review.signInHint') }}</p>
+    } @else if (!auth.me()) {
       <label class="lbl" for="rv-nick">{{ t('review.nick') }} <small>({{ t('review.nickOptional') }})</small></label>
       <input id="rv-nick" name="nickname" class="field" maxlength="24" [placeholder]="t('review.nickPh')" [value]="nickname()" (input)="nickname.set($any($event.target).value)" />
       <div #turnstile class="ts"></div>
@@ -37,6 +39,6 @@
     }
 
     <div class="err" role="alert">{{ error() }}</div>
-    <button type="button" class="chip acc send" [disabled]="sending()" (click)="send()">{{ t('review.send') }}</button>
+    <button type="submit" class="chip acc send" [disabled]="sending()">{{ t(needsLogin() ? 'review.signIn' : 'review.send') }}</button>
   </form>
 </div>

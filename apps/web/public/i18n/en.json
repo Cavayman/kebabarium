@@ -152,6 +152,8 @@
     "errCooldown": "You already rated this spot. Next review here in {{days}} days.",
     "errRate": "Too many reviews in a row. Try again a bit later.",
     "errBanned": "You can't post reviews.",
+    "signInHint": "Sign in to post a review. Your text and rating will stay in the form.",
+    "signIn": "Sign in with Google",
     "errBot": "Bot check failed. Reload the page.",
     "errClosed": "This spot is closed.",
     "errNetwork": "Something went wrong. Try again.",

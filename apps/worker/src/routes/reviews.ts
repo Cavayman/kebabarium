@@ -48,7 +48,9 @@ async function openPlace(db: D1Database, id: number) {
   return place;
 }
 
-reviewRoutes.post('/places/:id/reviews', async (c) => {
+// Keep the guest flow confined to local development, even if Turnstile is configured.
+reviewRoutes.post('/places/:id/reviews', (c, next) =>
+  c.env.ENVIRONMENT === 'dev' ? next() : requireUser(c, next), async (c) => {
   const id = placeId(c.req.param('id'));
   const input = await body(c, reviewSchema);
   const place = await openPlace(c.env.DB, id);

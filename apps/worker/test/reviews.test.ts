@@ -2,6 +2,7 @@ import { env, SELF } from 'cloudflare:test';
 import type { FeedResponse, PlaceDetail, ReviewResult } from '@kebabarium/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { publishDue } from '../src/services/publisher';
+import { app } from '../src/index';
 import { verifyTurnstile } from '../src/abuse/turnstile';
 import { cookieFrom, googleIdToken, MUTATE_HEADERS, seedDev } from './helpers';
 
@@ -130,6 +131,19 @@ describe('anonymous reviews', () => {
   it('refuse reviews for dead places', async () => {
     const r = await review(12, { ip: '172.24.0.1' }, { stars: 5 });
     expect(r.res.status).toBe(409);
+  });
+});
+
+describe('production review access', () => {
+  it('requires a session even if a guest provides a Turnstile token', async () => {
+    const prod = { ...env, ENVIRONMENT: 'production' as const };
+    const config = await app.request('/api/config', {}, prod);
+    expect(await config.json()).toMatchObject({allowGuestReviews:false, turnstileSiteKey:null});
+    const res = await app.request('/api/places/1/reviews', {
+      method:'POST', headers:MUTATE_HEADERS, body:JSON.stringify({stars:5,turnstileToken:'guest'}),
+    }, prod);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({error:{code:'unauthenticated'}});
   });
 });
 
