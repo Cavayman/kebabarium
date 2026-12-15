@@ -42,6 +42,8 @@ import { Graphics, modes } from './graphics';
   `,
   styles:`
     :host { position:absolute; top:72px; left:12px; z-index:7; font-size:13px; font-variant-numeric:tabular-nums }
+    @media(min-width:801px) and (max-width:1119px) { :host { left:320px } }
+    @media(min-width:1120px) { :host { top:16px } }
     button { font:inherit; font-weight:750; color:inherit; background:transparent; border:none; padding:9px; border-radius:16px; cursor:pointer }
     button.toggle { display:flex; gap:6px; align-items:center; min-height:38px; padding:8px 13px; background:#16161dcc; border:1px solid #ffffff36 }
     svg,b { color:#ffb751 }
