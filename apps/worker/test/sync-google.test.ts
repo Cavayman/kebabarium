@@ -126,6 +126,8 @@ describe('discovery', () => {
     expect(await loadStats(env.DB,city)).toMatchObject({spots:before.spots,reviews:before.reviews});
     await env.DB.prepare("UPDATE places SET status='open' WHERE id=?").bind(row!.id).run();
     expect((await loadStats(env.DB,city)).reviews).toBe(before.reviews+2);
+    await env.DB.prepare("UPDATE places SET status='closed_temp' WHERE id=?").bind(row!.id).run();
+    expect(await loadStats(env.DB,city)).toMatchObject({open:before.open,spots:before.spots+1});
   });
 
   it('deduplicates OSM leads without merging different brands at one address', async () => {
