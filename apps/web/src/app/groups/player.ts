@@ -4,6 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import type { PlaceSummary } from '@kebabarium/shared';
 
 export interface Player {
+  paidAt?: number;
+  serverTime?: number;
+  wages?: number;
+  rookie?: number;
+  regular?: number;
+  ace?: number;
   auto?: number;
   power?: number;
   id: number;

@@ -18,7 +18,21 @@ export type { AppEnv } from './env';
 
 export const app = new Hono<AppEnv>();
 
-app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard, withUser);
+app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard);
+// Public score distribution only. Never include private profile data or read session cookies here.
+app.get('/api/grill/top', async (c) => {
+  const key = new Request(new URL('/api/grill/top', c.req.url));
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, hit);
+  const { results } = await c.env.DB.prepare(
+    'SELECT cuts,skin FROM players WHERE cuts>0 ORDER BY cuts DESC,user_id LIMIT 50',
+  ).all();
+  const response = c.json({ results, at: Date.now() }, 200, { 'Cache-Control': 'public, max-age=30' });
+  c.executionCtx.waitUntil(cache.put(key, response.clone()));
+  return response;
+});
+app.use('/api/*', withUser);
 app.get('/api/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 app.route('/api', publicRoutes);
 app.route('/api', authRoutes);

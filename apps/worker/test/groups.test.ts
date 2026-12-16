@@ -191,7 +191,7 @@ it.each([false, true])(
     await req(guest, '/groups/join', 'POST', { invite, slug: 'friend-crew-' + existing });
     await req(guest, '/player', 'PUT', { revision: 0, delta: 14, skin: 2 });
     await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'power' }, 409);
-    await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'auto' });
+    const bought = await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'auto' });
     await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'auto' }, 409);
     await req(guest, '/player/stamps/1', 'PUT', {});
     await req(guest, url + '/posts', 'PUT', { placeId: 1, note: 'yum', stars: 5 });
@@ -201,7 +201,13 @@ it.each([false, true])(
     await req(linked, '/auth/logout', 'POST', {});
     const again = await login('returning-' + existing);
     const p = await req(again, '/player');
-    expect(p).toMatchObject({ cuts: existing ? 19 : 14, auto: 1, power: 0, skin: 2, guest: 0 });
+    expect(p).toMatchObject({
+      cuts: (existing ? 19 : 14) + p.paidAt - bought.paidAt,
+      auto: 1,
+      power: 0,
+      skin: 2,
+      guest: 0,
+    });
     expect(p.items[0].id).toBe(1);
     expect(await req(again, '/groups')).toMatchObject([{ id, members: 2 }]);
     const board = await req(again, url);
@@ -210,3 +216,31 @@ it.each([false, true])(
     expect((await req(again, url + '/activity')).messages[0].author).toBe(p.id);
   },
 );
+it('settles closed grills once, clips expired shifts, limits idle time and caches anonymous scores', async () => {
+  await seedDev();
+  const cookie = await login('idle');
+  const id = (await req(cookie, '/player')).id;
+  await req(cookie, '/player/start', 'POST', {});
+  await env.DB.prepare(
+    'UPDATE players SET cuts=1000,auto=1,paid_at=unixepoch()-90000,rookie=unixepoch()-89400 WHERE user_id=?',
+  )
+    .bind(id)
+    .run();
+  const claim = () => req(cookie, '/player/start', 'POST', {});
+  const pair = await Promise.all([claim(), claim()]);
+  expect(pair[0].earned + pair[1].earned).toBeGreaterThanOrEqual(87000);
+  expect(pair[0].earned + pair[1].earned).toBeLessThan(87005);
+  const hire = await req(cookie, '/player/upgrade', 'POST', { revision: 0, kind: 'rookie' });
+  expect(hire.wages).toBe(60);
+  await req(cookie, '/player/upgrade', 'POST', { revision: 1, kind: 'rookie' }, 409);
+  await env.DB.prepare('UPDATE players SET paid_at=unixepoch()-600,rookie=unixepoch()-300 WHERE user_id=?')
+    .bind(id)
+    .run();
+  const p = await claim();
+  expect(p.earned).toBeGreaterThanOrEqual(900);
+  expect(p.earned).toBeLessThan(905);
+  const top = await req(cookie, '/grill/top');
+  expect(top.results.length).toBeGreaterThan(0);
+  expect(Object.keys(top.results[0]).sort()).toEqual(['cuts', 'skin']);
+  expect((await req('', '/grill/top')).at).toBe(top.at);
+});

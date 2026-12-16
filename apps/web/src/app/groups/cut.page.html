@@ -22,8 +22,16 @@
         <small>{{ t('next') }} {{ target() - cuts() }} ✦</small><small>{{ extra() ? t('saving') : t('synced') }}</small>
       </div>
     </section>
+    @if (welcome()) {
+      <button class="glass welcome" (click)="welcome.set(0)">
+        <span>🌯</span
+        ><span
+          >{{ t('idleWelcome') }}<strong>+{{ Math.floor(welcome() / 10) }} 🌯 · +{{ welcome() }} ✦</strong></span
+        ><b>×</b>
+      </button>
+    }
     <nav class="glass">
-      @for (k of ['cook', 'hero', 'book']; track k) {
+      @for (k of ['cook', 'hero', 'book', 'race']; track k) {
         <button class="chip" [class.acc]="tab() === k" (click)="change(k)">{{ t(k) }}</button>
       }
     </nav>
@@ -43,6 +51,26 @@
           (pointercancel)="up()"
           (click)="$event.detail === 0 && slice()"
         >
+          @for (i of slots; track i) {
+            @if (auto() > i) {
+              <span
+                aria-hidden="true"
+                class="satellite spit"
+                [style.top.%]="16 + i * 16"
+                [style.left.%]="6 + (i - 2) ** 2 * 2.8"
+                ><em></em
+              ></span>
+            }
+            @if (power() > i) {
+              <span
+                aria-hidden="true"
+                class="satellite bolt"
+                [style.top.%]="16 + i * 16"
+                [style.right.%]="6 + (i - 2) ** 2 * 2.8"
+                >⚡</span
+              >
+            }
+          }
           <canvas #grill [hidden]="!grilled()"></canvas>
           @if (!grilled()) {
             <span class="fallback">🥙</span>
@@ -56,6 +84,17 @@
             }
           }
         </button>
+        <div class="production">
+          <span>⚙ {{ auto() }} · +{{ rate() }} ✦/{{ t('sec') }}</span>
+          <span>
+            @for (k of workers; track k) {
+              @if (remaining(k)) {
+                {{ staffIcons[k] }}
+              }
+            }
+          </span>
+          <span>⚡ ×{{ power() + 1 }}</span>
+        </div>
         <div class="meter">
           @for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track n) {
             <i [class.fill]="cuts() % 10 >= n"></i>
@@ -80,6 +119,48 @@
           </button>
         }
         <small>{{ t('shopHint') }}</small>
+        <h2>{{ t('hire') }}</h2>
+        @for (k of workers; track k) {
+          <button
+            [class.hired]="remaining(k) > 0"
+            (click)="buy(k)"
+            [disabled]="busy() || remaining(k) > 0 || balance() < shifts[k].price"
+          >
+            <span class="badge">{{ staffIcons[k] }}</span>
+            <span
+              ><strong>{{ t(k) }}</strong
+              ><small>+{{ shifts[k].rate }} ✦/{{ t('sec') }} · {{ duration(shifts[k].seconds) }}</small></span
+            >
+            <b>{{ remaining(k) ? duration(remaining(k)) : shifts[k].price + ' ✦' }}</b>
+          </button>
+        }
+        <small>{{ t('shiftHint') }}</small>
+      </section>
+    } @else if (tab() === 'race') {
+      <section class="glass league">
+        <h2>🏆 {{ t('grillTop') }}</h2>
+        @if (scoreError()) {
+          <p>{{ t('offline') }}</p>
+        }
+        @if (refreshed() && !scoreError()) {
+          <div class="standing">
+            <strong>{{ t('myPlace') }} {{ !cuts() ? '—' : position() > 50 ? '50+' : '#' + position() }}</strong
+            ><b>{{ cuts() }} ✦</b>
+          </div>
+          <p>{{ t('raceNote') }}</p>
+          <small>↻ {{ snapshotTime() }}</small>
+          @for (row of top(); track $index) {
+            <div class="racer">
+              <b>{{ $index < 3 ? ['🥇', '🥈', '🥉'][$index] : '#' + ($index + 1) }}</b>
+              <span>{{ names[row.skin] }}<progress [value]="row.cuts" [max]="top()[0]!.cuts"></progress></span>
+              <strong>{{ row.cuts }} ✦</strong>
+            </div>
+          } @empty {
+            <p>{{ t('cut') }}</p>
+          }
+        } @else if (!scoreError()) {
+          <p>{{ t('loading') }}</p>
+        }
       </section>
     } @else if (tab() === 'hero') {
       <section class="glass">

@@ -312,3 +312,133 @@ kb-ninja {
     animation: none;
   }
 }
+nav .chip {
+  padding: 0 4px;
+  font-size: 12px;
+}
+.stats b {
+  overflow-wrap: anywhere;
+}
+.stats span {
+  white-space: nowrap;
+}
+.production,
+.welcome,
+.standing,
+.racer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.production {
+  font-size: 13px;
+  color: #ffd18c;
+  font-weight: 800;
+}
+.satellite {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  translate: 0 -50%;
+  width: clamp(25px, 4.5dvh, 38px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(#702500, #211419);
+  border: 1px solid #ff9e43aa;
+  box-shadow: 0 0 13px #ff732858;
+}
+.bolt {
+  background: radial-gradient(#69419c, #211531);
+  border-color: #dcb2ff;
+  box-shadow: 0 0 14px #af7aff66;
+  font-size: 18px;
+}
+.spit::before {
+  content: '';
+  width: 2px;
+  height: 88%;
+  background: #ffd88d;
+  border-radius: 2px;
+}
+.spit em {
+  position: absolute;
+  width: 54%;
+  height: 62%;
+  background: repeating-linear-gradient(4deg, #ffb44c 0 2px, #b14b19 2px 4px, #f77e24 4px 5px);
+  clip-path: polygon(0 0, 100% 0, 73% 100%, 27% 100%);
+  border-radius: 25%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spit em {
+    animation: roast 1.6s ease-in-out infinite alternate;
+  }
+  .bolt {
+    animation: pulsebolt 1.4s ease-in-out infinite alternate;
+  }
+  .satellite:nth-child(odd) {
+    animation-delay: -0.7s;
+  }
+}
+@keyframes roast {
+  to {
+    transform: scaleX(0.77) rotate(6deg);
+    filter: brightness(1.26);
+  }
+}
+@keyframes pulsebolt {
+  to {
+    transform: scale(0.91);
+    box-shadow: 0 0 18px #bc84ff99;
+  }
+}
+.welcome,
+.standing {
+  padding: 14px;
+  border-radius: 18px;
+  text-align: left;
+  background: linear-gradient(115deg, #ac502466, #ffad2815);
+  color: #fff1cc;
+  cursor: pointer;
+}
+.welcome span:first-child {
+  font-size: 26px;
+}
+.welcome strong {
+  display: block;
+  margin-top: 4px;
+  color: #ffc05b;
+}
+.shop h2,
+.league h2 {
+  margin-top: 6px;
+}
+.shop .hired b {
+  color: #92ecca;
+}
+.racer {
+  padding: 12px 0;
+  border-bottom: 1px solid #ffffff14;
+  text-align: left;
+  font-size: 14px;
+}
+.racer span {
+  flex: 1;
+}
+.racer b {
+  width: 35px;
+}
+.racer progress {
+  display: block;
+  margin: 5px 0 0;
+  height: 6px;
+}
+.league p {
+  font-size: 13px;
+}
+.standing {
+  margin-top: 16px;
+  cursor: auto;
+}

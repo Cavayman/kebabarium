@@ -9,6 +9,43 @@ import { level, unlock } from './player';
 import { CutPage } from './cut.page';
 
 describe('Social game', () => {
+  it('previews only the first day and never sends the preview as manual taps', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
+    const f = TestBed.createComponent(CutPage),
+      c = f.componentInstance;
+    const p = {
+      id: 412,
+      name: 'Shift',
+      guest: 1,
+      items: [],
+      skin: 0,
+      revision: 3,
+      cuts: 100,
+      auto: 1,
+      paidAt: 100,
+      rookie: 700,
+      wages: 60,
+    };
+    c.player.set(p);
+    c.clock.set(90100);
+    expect(c.pending()).toBe(87000);
+    expect(c.balance()).toBe(87030);
+    expect(c.remaining('rookie')).toBe(0);
+    const saved = c.save();
+    const put = http.expectOne('/api/player');
+    expect(put.request.body.delta).toBe(0);
+    put.flush({ ...p, revision: 4, cuts: 87100, paidAt: 90100, serverTime: 90100 });
+    await saved;
+    expect(c.pending()).toBe(0);
+    expect(c.cuts()).toBe(87100);
+    f.destroy();
+    http.verify();
+    localStorage.removeItem('kb.round.412');
+  });
   it('parses bills in kopiykas without accepting fractional cents or exponents', () => {
     expect(amount('120,09')).toBe(12009);
     expect(amount('100000.00')).toBe(10000000);
@@ -29,7 +66,7 @@ describe('Social game', () => {
     const p = { id: 4321, name: 'Chef', guest: 1, items: [], skin: 0, revision: 0, cuts: 0 };
     c.player.set(p);
     const start = c.begin();
-    http.expectOne('/api/player/start').flush({});
+    http.expectOne('/api/player/start').flush({ ...p, earned: 0 });
     await start;
     c.slice();
     const saving = c.save();

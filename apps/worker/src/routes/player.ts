@@ -6,7 +6,7 @@ import { ApiError } from '../errors';
 import { identity } from '../abuse/identity';
 import { isBanned } from '../abuse/rules';
 import { issueSession } from '../auth/session';
-import { grillCosts, grillSpent } from '@kebabarium/shared';
+import { grillCosts, grillSpent, shifts, workers, idleCap } from '@kebabarium/shared';
 
 export const playerRoutes = new Hono<AppEnv>();
 export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -17,6 +17,21 @@ export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
+// Charge only the overlap between each shift and the unpaid window.
+const until = 'min(unixepoch(),paid_at+' + idleCap + ')';
+const income =
+  `(auto*max(0,${until}-paid_at)+` +
+  workers.map((k) => `${shifts[k].rate}*max(0,min(${k},${until})-paid_at)`).join('+') +
+  ')';
+function settle(db: D1Database, id: number) {
+  return db
+    .prepare(
+      `UPDATE players SET cuts=cuts+${income},paid_at=unixepoch()
+ WHERE user_id=? AND paid_at<unixepoch() AND (auto>0 OR rookie>paid_at OR regular>paid_at OR ace>paid_at)`,
+    )
+    .bind(id);
+}
+
 async function profile(db: D1Database, id: number) {
   const [row, items] = await db.batch([
     db
@@ -24,6 +39,8 @@ async function profile(db: D1Database, id: number) {
         `SELECT u.id,coalesce(u.nickname,u.first_name,'★') AS name,
       u.google_sub LIKE 'guest:%' AS guest,coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin,
       coalesce(p.auto,0) auto,coalesce(p.power,0) power,
+      coalesce(p.paid_at,0) paidAt,unixepoch() serverTime,coalesce(p.wages,0) wages,
+      coalesce(p.rookie,0) rookie,coalesce(p.regular,0) regular,coalesce(p.ace,0) ace,
       coalesce(p.revision,0) revision FROM users u LEFT JOIN players p ON u.id=p.user_id WHERE u.id=?`,
       )
       .bind(id),
@@ -76,8 +93,14 @@ playerRoutes.post('/player/guest', async (c) => {
   return c.json(await profile(db, guest!), 201);
 });
 playerRoutes.post('/player/start', requirePlayer, async (c) => {
-  await c.env.DB.prepare('INSERT OR IGNORE INTO players(user_id) VALUES(?)').bind(c.get('user')!.id).run();
-  return c.json({ ok: true });
+  const db = c.env.DB,
+    id = c.get('user')!.id;
+  const [, before] = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO players(user_id,paid_at) VALUES(?,unixepoch())').bind(id),
+    db.prepare(`SELECT ${income} earned FROM players WHERE user_id=?`).bind(id),
+    settle(db, id),
+  ]);
+  return c.json({ ...(await profile(db, id)), ...(before!.results[0] as { earned: number }) });
 });
 playerRoutes.put('/player', requirePlayer, async (c) => {
   const id = c.get('user')!.id,
@@ -90,16 +113,16 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
       skin: z.number().int().min(0).max(5),
     }),
   );
-  // Eight taps/s plus passive income. Cap burst credit at one minute.
-  const budget = 'min(60*(8*(1+power)+auto),credit+max(0,unixepoch()-tick)*(8*(1+power)+auto))';
+  // Eight taps/s. Passive income is computed separately. Cap burst credit at one minute.
+  const budget = 'min(60*(8*(1+power)),credit+max(0,unixepoch()-tick)*(8*(1+power)))';
   const [_, saved] = await db.batch([
-    db.prepare('INSERT OR IGNORE INTO players(user_id) VALUES(?)').bind(id),
+    db.prepare('INSERT OR IGNORE INTO players(user_id,paid_at) VALUES(?,unixepoch())').bind(id),
     db
       .prepare(
-        `UPDATE players SET cuts=cuts+?,skin=?,revision=revision+1,
+        `UPDATE players SET cuts=cuts+?+${income},paid_at=unixepoch(),skin=?,revision=revision+1,
  credit=${budget}-?,tick=unixepoch()
  WHERE user_id=? AND revision=? AND ${budget}>=?
- AND cuts+?>=?`,
+ AND cuts+?+${income}>=?`,
       )
       .bind(delta, skin, delta, id, revision, delta, delta, [0, 0, 0, 40, 120, 300][skin]!),
   ]);
@@ -109,7 +132,7 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
 playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
   const { revision, kind } = await body(
     c,
-    z.object({ revision: z.number().int().nonnegative(), kind: z.enum(['auto', 'power']) }),
+    z.object({ revision: z.number().int().nonnegative(), kind: z.enum(['auto', 'power', 'rookie', 'regular', 'ace']) }),
   );
   const id = c.get('user')!.id,
     db = c.env.DB;
@@ -118,12 +141,14 @@ playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
     .bind(id, revision)
     .first<{ auto: number; power: number }>();
   if (!p) throw new ApiError(409, 'sync_conflict');
-  const price = grillCosts[kind][p[kind]];
+  const hire = kind === 'auto' || kind === 'power' ? null : shifts[kind];
+  const price = kind === 'auto' || kind === 'power' ? grillCosts[kind][p[kind]] : shifts[kind].price;
   if (price === undefined) throw new ApiError(409, 'max_level');
+  const change = hire ? `${kind}=unixepoch()+${hire.seconds},wages=wages+${hire.price}` : `${kind}=${kind}+1`;
   const result = await db
     .prepare(
-      `UPDATE players SET ${kind}=${kind}+1,revision=revision+1
-    WHERE user_id=? AND revision=? AND cuts>=?`,
+      `UPDATE players SET ${change},revision=revision+1,cuts=cuts+${income},paid_at=unixepoch()
+    WHERE user_id=? AND revision=? AND cuts+${income}-wages>=? ${hire ? 'AND ' + kind + '<=unixepoch()' : ''}`,
     )
     .bind(id, revision, grillSpent(p.auto, p.power) + price)
     .run();
@@ -153,6 +178,8 @@ playerRoutes.put('/player/stamps/:place', requirePlayer, async (c) => {
 export async function linkPlayer(db: D1Database, old: number, id: number) {
   const sql = (q: string, ...args: number[]) => db.prepare(q).bind(...args);
   await db.batch([
+    settle(db, old),
+    settle(db, id),
     sql(`INSERT OR IGNORE INTO friend_members SELECT group_id,? FROM friend_members WHERE user_id=?`, id, old),
     sql('UPDATE friend_groups SET owner_id=? WHERE owner_id=?', id, old),
     sql('UPDATE OR IGNORE friend_posts SET user_id=? WHERE user_id=?', id, old),
@@ -167,8 +194,12 @@ export async function linkPlayer(db: D1Database, old: number, id: number) {
     sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
     sql('DELETE FROM passport WHERE user_id=?', old),
     sql(
-      `INSERT INTO players(user_id,cuts,skin,auto,power) SELECT ?,cuts,skin,auto,power FROM players WHERE user_id=?
+      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,rookie,regular,ace) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,rookie,regular,ace FROM players WHERE user_id=?
  ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1,
+ paid_at=unixepoch(),wages=players.wages+excluded.wages,
+ rookie=max(unixepoch(),players.rookie)+max(0,excluded.rookie-unixepoch()),
+ regular=max(unixepoch(),players.regular)+max(0,excluded.regular-unixepoch()),
+ ace=max(unixepoch(),players.ace)+max(0,excluded.ace-unixepoch()),
  auto=max(players.auto,excluded.auto),power=max(players.power,excluded.power),
  skin=CASE WHEN excluded.skin!=0 THEN excluded.skin ELSE players.skin END`,
       id,
