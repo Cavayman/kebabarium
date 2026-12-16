@@ -6,7 +6,7 @@
     <section class="glass">
       <div class="line">
         <h2>{{ t('league') }}</h2>
-        <a class="chip acc" routerLink="/cut" [queryParams]="{ city: city() }">Cut Kebab ↗</a>
+        <a class="chip acc" routerLink="/cut" [queryParams]="{ city: city(), league: 'friends' }">Cut Kebab ↗</a>
       </div>
       @for (m of members(); track m.id) {
         <div class="line post">

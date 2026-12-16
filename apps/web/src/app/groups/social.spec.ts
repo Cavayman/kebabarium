@@ -6,9 +6,38 @@ import { provideTestI18n } from '../core/testing';
 import { ConfigStore } from '../core/config.store';
 import { amount } from './room';
 import { level, unlock } from './player';
-import { CutPage } from './cut.page';
+import { CutPage, standings } from './cut.page';
 
 describe('Social game', () => {
+  it('ranks ties equally and counts the extra cut needed to pass a friend', () => {
+    const mine = { nick: 'Chef', skin: 0, cuts: 10 };
+    const rows = standings(
+      [
+        { nick: 'Buddy', skin: 1, cuts: 17 },
+        { nick: 'Tie', skin: 2, cuts: 10 },
+        { nick: 'Slow', skin: 3, cuts: 8 },
+      ],
+      mine,
+      true,
+    );
+    expect(rows.map((r) => r.rank)).toEqual([1, 2, 2, 4]);
+    expect(rows.map((r) => r.delta)).toEqual([7, 0, 0, -2]);
+    expect(rows[0]!.actor.name).toBe('Appa');
+    expect(rows.filter((r) => r.mine)).toHaveLength(1);
+    const tied = standings(
+      [
+        { ...mine, tag: 'other', nick: null },
+        { ...mine, tag: 'self', nick: null, cuts: 7 },
+      ],
+      { ...mine, tag: 'self' },
+      false,
+    );
+    expect(tied.map((r) => [r.mine, r.nick, r.cuts])).toEqual([
+      [false, null, 10],
+      [true, 'Chef', 10],
+    ]);
+    expect(standings([{ ...mine, nick: null }], { ...mine, nick: null }, false)[0]?.mine).toBe(false);
+  });
   it('previews only the first day and never sends the preview as manual taps', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],

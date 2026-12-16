@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import type { PlaceSummary } from '@kebabarium/shared';
 
 export interface Player {
+  tag?: string;
   paidAt?: number;
   serverTime?: number;
   wages?: number;

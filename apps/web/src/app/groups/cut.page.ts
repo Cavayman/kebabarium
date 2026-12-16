@@ -24,6 +24,35 @@ import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
 import { grillCosts, grillSpent, type GrillUpgrade, workers, shifts, type Shift, idleCap } from '@kebabarium/shared';
 
+interface Racer {
+  tag?: string;
+  id?: number;
+  nick: string | null;
+  cuts: number;
+  skin: number;
+  mine?: boolean;
+}
+type League = 'global' | 'friends';
+interface Scores {
+  at: number;
+  results: Racer[];
+}
+export function standings(rows: Racer[], mine: Racer, privateLeague: boolean) {
+  const entries = rows.map((r) => ({ ...r, mine: !privateLeague && !!mine.tag && mine.tag === r.tag }));
+  if (privateLeague) entries.push({ ...mine, mine: true });
+  for (const r of entries)
+    if (r.mine) {
+      r.nick = mine.nick;
+      r.cuts = mine.cuts;
+      r.skin = mine.skin;
+    }
+  entries.sort((a, b) => b.cuts - a.cuts);
+  let rank = 1;
+  return entries.map((r, i) => {
+    if (i && entries[i - 1]!.cuts !== r.cuts) rank = i + 1;
+    return { ...r, rank, delta: r.cuts - mine.cuts, actor: mascot(r.skin, r.cuts) };
+  });
+}
 @Component({
   selector: 'kb-cut',
   imports: [RouterLink, StageComponent, Ninja, TranslocoDirective],
@@ -44,7 +73,7 @@ export class CutPage {
   readonly stamp = Number(this.route.queryParamMap.get('stamp'));
   readonly stampName = signal('');
   private api = inject(ApiService);
-  readonly tab = signal(this.stamp ? 'book' : 'cook');
+  readonly tab = signal(this.stamp ? 'book' : this.route.queryParamMap.get('league') === 'friends' ? 'race' : 'cook');
   readonly player = this.store.player;
   readonly nick = signal('');
   readonly valid = computed(() => /^[\p{L}\p{N}_.-]{2,24}$/u.test(this.nick().trim()));
@@ -66,27 +95,62 @@ export class CutPage {
   readonly welcome = signal(0);
   readonly clock = signal(0);
   private offset = 0;
-  readonly top = signal<{ cuts: number; skin: number }[]>([]);
-  readonly scoreError = signal(false);
-  readonly refreshed = signal(0);
-  readonly snapshotTime = signal('');
-  private checking = false;
-  readonly position = computed(() => this.top().filter((row) => row.cuts > this.cuts()).length + 1);
+  readonly league = signal<League>(this.route.queryParamMap.get('league') === 'friends' ? 'friends' : 'global');
+  private boards = signal<Partial<Record<League, Scores>>>({});
+  private requests = new Set<League>();
+  private lastCheck = { global: 0, friends: 0 };
+  readonly board = computed(() => this.boards()[this.league()]);
+  readonly snapshotTime = computed(() => new Date(this.board()?.at ?? 0).toLocaleTimeString());
+  readonly scoreError = signal<League | null>(null);
+  readonly top = computed(() =>
+    standings(
+      this.board()?.results ?? [],
+      {
+        nick: this.player()?.guest ? this.player()!.name : (this.auth.me()?.nickname ?? null),
+        tag: this.player()?.tag,
+        cuts: this.cuts(),
+        skin: this.skin(),
+      },
+      this.league() === 'friends',
+    ),
+  );
+  readonly position = computed(() => this.top().filter((r) => r.delta > 0).length + 1);
+  readonly nearest = computed(() =>
+    this.top()
+      .filter((r) => r.delta > 0)
+      .at(-1),
+  );
+  switchLeague(key: League) {
+    this.league.set(key);
+    void this.scores();
+  }
   private async scores() {
-    if (this.tab() !== 'race' || document.hidden || this.checking || Date.now() - this.refreshed() < 30000) return;
-    this.checking = true;
+    const key = this.league(),
+      id = this.player()?.id;
+    if (
+      !id ||
+      this.tab() !== 'race' ||
+      document.hidden ||
+      this.requests.has(key) ||
+      Date.now() - this.lastCheck[key] < 30000
+    )
+      return;
+    this.requests.add(key);
     try {
       await this.save();
-      if (document.hidden || this.tab() !== 'race') return;
-      const data = await firstValueFrom(this.http.get<{ at: number; results: { cuts: number; skin: number }[] }>('/api/grill/top'));
-      this.snapshotTime.set(new Date(data.at).toLocaleTimeString());
-      this.top.set(data.results);
-      this.scoreError.set(false);
+      if (document.hidden || this.tab() !== 'race' || key !== this.league() || id !== this.player()?.id) return;
+      this.lastCheck[key] = Date.now();
+      const data = await firstValueFrom(
+        this.http.get<Scores>(key === 'friends' ? '/api/player/friends' : '/api/grill/top'),
+      );
+      if (id !== this.player()?.id) return;
+      this.boards.update((b) => ({ ...b, [key]: data }));
+      if (this.scoreError() === key) this.scoreError.set(null);
     } catch {
-      this.scoreError.set(true);
+      this.scoreError.set(key);
+      this.boards.update((b) => ({ ...b, [key]: undefined }));
     } finally {
-      this.refreshed.set(Date.now());
-      this.checking = false;
+      this.requests.delete(key);
     }
   }
   private sync(data: Player) {
@@ -218,6 +282,8 @@ export class CutPage {
     });
   }
   async init() {
+    this.boards.set({});
+    this.lastCheck = { global: 0, friends: 0 };
     this.roundReady = false;
     this.loading.set(true);
     this.error.set('');
@@ -254,6 +320,7 @@ export class CutPage {
     this.skin.set(fresh.skin);
     this.welcome.set(fresh.earned >= 10 ? fresh.earned : 0);
     this.roundReady = true;
+    if (this.tab() === 'race') void this.scores();
     try {
       const draft = JSON.parse(localStorage.getItem(this.key) ?? 'null');
       if (

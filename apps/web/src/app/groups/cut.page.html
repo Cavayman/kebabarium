@@ -139,26 +139,63 @@
     } @else if (tab() === 'race') {
       <section class="glass league">
         <h2>🏆 {{ t('grillTop') }}</h2>
-        @if (scoreError()) {
+        <nav class="glass">
+          <button class="chip" [class.acc]="league() === 'global'" (click)="switchLeague('global')">
+            {{ t('allGrills') }}
+          </button>
+          <button class="chip" [class.acc]="league() === 'friends'" (click)="switchLeague('friends')">
+            {{ t('grillFriends') }}
+          </button>
+        </nav>
+        @if (scoreError() === league()) {
           <p>{{ t('offline') }}</p>
-        }
-        @if (refreshed() && !scoreError()) {
+        } @else if (board()) {
           <div class="standing">
-            <strong>{{ t('myPlace') }} {{ !cuts() ? '—' : position() > 50 ? '50+' : '#' + position() }}</strong
-            ><b>{{ cuts() }} ✦</b>
+            <strong
+              >{{ t('myPlace') }}
+              {{
+                !cuts() && league() === 'global'
+                  ? '—'
+                  : position() > 50 && league() === 'global'
+                    ? '50+'
+                    : '#' + position()
+              }}</strong
+            >
+            <b>{{ cuts() }} ✦</b>
           </div>
-          <p>{{ t('raceNote') }}</p>
-          <small>↻ {{ snapshotTime() }}</small>
+          @if (nearest(); as next) {
+            <p class="chase">
+              {{ t('pass') }} <strong>{{ next.nick || names[next.skin] }}</strong> · <b>+{{ next.delta + 1 }} ✦</b>
+            </p>
+          }
+          @if (league() === 'friends' && top().length === 1) {
+            <p>{{ t('noPeers') }}</p>
+            <a class="chip acc" routerLink="/groups">{{ t('mine') }} ↗</a>
+          }
           @for (row of top(); track $index) {
-            <div class="racer">
-              <b>{{ $index < 3 ? ['🥇', '🥈', '🥉'][$index] : '#' + ($index + 1) }}</b>
-              <span>{{ names[row.skin] }}<progress [value]="row.cuts" [max]="top()[0]!.cuts"></progress></span>
+            <div class="racer" [class.myRow]="row.mine">
+              <b>{{ row.rank <= 3 ? ['🥇', '🥈', '🥉'][row.rank - 1] : '#' + row.rank }}</b>
+              <kb-ninja [place]="row.actor" [attr.title]="names[row.skin]" />
+              <span
+                ><strong>{{ row.nick || names[row.skin] }}</strong>
+                @if (row.mine) {
+                  <small>{{ t('youRace') }}</small>
+                } @else if (row.delta >= 0) {
+                  <small
+                    >{{ row.delta === 0 ? t('tieRace') : t('catchRace') + ' ' + row.delta + ' ✦' }} ·
+                    {{ t('passRace') }} {{ row.delta + 1 }} ✦</small
+                  >
+                } @else {
+                  <small>{{ t('aheadRace') }} {{ -row.delta }} ✦</small>
+                }
+                <progress [value]="row.cuts" [max]="top()[0]!.cuts || 1"></progress>
+              </span>
               <strong>{{ row.cuts }} ✦</strong>
             </div>
-          } @empty {
-            <p>{{ t('cut') }}</p>
           }
-        } @else if (!scoreError()) {
+          <p>{{ t(league() === 'friends' ? 'friendsNote' : 'raceNote') }}</p>
+          <small>↻ {{ snapshotTime() }}</small>
+        } @else {
           <p>{{ t('loading') }}</p>
         }
       </section>

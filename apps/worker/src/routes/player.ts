@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { body } from '../validate';
 import { ApiError } from '../errors';
-import { identity } from '../abuse/identity';
+import { identity, hashIp } from '../abuse/identity';
 import { isBanned } from '../abuse/rules';
 import { issueSession } from '../auth/session';
 import { grillCosts, grillSpent, shifts, workers, idleCap } from '@kebabarium/shared';
@@ -32,7 +32,12 @@ function settle(db: D1Database, id: number) {
     .bind(id);
 }
 
-async function profile(db: D1Database, id: number) {
+export async function grillTag(secret: string | undefined, id: number) {
+  if (!secret) throw new ApiError(503, 'not_configured');
+  return (await hashIp(secret, 'grill-rank:' + id)).slice(0, 24);
+}
+
+async function profile(db: D1Database, id: number, secret: string | undefined) {
   const [row, items] = await db.batch([
     db
       .prepare(
@@ -51,7 +56,7 @@ async function profile(db: D1Database, id: number) {
       )
       .bind(id),
   ]);
-  return { ...(row!.results[0] as Record<string, unknown>), items: items!.results };
+  return { tag: await grillTag(secret, id), ...(row!.results[0] as Record<string, unknown>), items: items!.results };
 }
 playerRoutes.use('/player/*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store');
@@ -59,7 +64,26 @@ playerRoutes.use('/player/*', async (c, next) => {
 });
 playerRoutes.get('/player', async (c) => {
   const id = c.get('user')?.id ?? c.get('guest');
-  return c.json(id ? await profile(c.env.DB, id) : null);
+  return c.json(id ? await profile(c.env.DB, id, c.env.IP_HASH_SECRET) : null);
+});
+// This response must never enter the public leaderboard cache.
+playerRoutes.get('/player/friends', requirePlayer, async (c) => {
+  const me = c.get('user')!.id;
+  const { results } = await c.env.DB.prepare(
+    `
+    WITH peers AS (
+      SELECT DISTINCT other.user_id AS id FROM friend_members mine
+      JOIN friend_groups g ON g.id=mine.group_id AND g.locked=0
+      JOIN friend_members other ON other.group_id=mine.group_id
+      WHERE mine.user_id=? AND other.user_id<>?
+    )
+    SELECT peers.id, u.nickname nick, coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin
+    FROM peers JOIN users u ON u.id=peers.id LEFT JOIN players p ON p.user_id=peers.id
+    ORDER BY cuts DESC,peers.id`,
+  )
+    .bind(me, me)
+    .all();
+  return c.json({ results, at: Date.now() });
 });
 playerRoutes.post('/player/guest', async (c) => {
   const { name } = await body(
@@ -90,7 +114,7 @@ playerRoutes.post('/player/guest', async (c) => {
     .bind('guest:' + uid, name)
     .first<number>('id');
   await issueSession(c, guest!);
-  return c.json(await profile(db, guest!), 201);
+  return c.json(await profile(db, guest!, c.env.IP_HASH_SECRET), 201);
 });
 playerRoutes.post('/player/start', requirePlayer, async (c) => {
   const db = c.env.DB,
@@ -100,7 +124,7 @@ playerRoutes.post('/player/start', requirePlayer, async (c) => {
     db.prepare(`SELECT ${income} earned FROM players WHERE user_id=?`).bind(id),
     settle(db, id),
   ]);
-  return c.json({ ...(await profile(db, id)), ...(before!.results[0] as { earned: number }) });
+  return c.json({ ...(await profile(db, id, c.env.IP_HASH_SECRET)), ...(before!.results[0] as { earned: number }) });
 });
 playerRoutes.put('/player', requirePlayer, async (c) => {
   const id = c.get('user')!.id,
@@ -127,7 +151,7 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
       .bind(delta, skin, delta, id, revision, delta, delta, [0, 0, 0, 40, 120, 300][skin]!),
   ]);
   if (!saved?.meta.changes) throw new ApiError(409, 'sync_conflict');
-  return c.json(await profile(db, id));
+  return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
 });
 playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
   const { revision, kind } = await body(
@@ -153,7 +177,7 @@ playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
     .bind(id, revision, grillSpent(p.auto, p.power) + price)
     .run();
   if (!result.meta.changes) throw new ApiError(409, 'upgrade_unavailable');
-  return c.json(await profile(db, id));
+  return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
 });
 playerRoutes.put('/player/stamps/:place', requirePlayer, async (c) => {
   const db = c.env.DB,
@@ -170,7 +194,7 @@ playerRoutes.put('/player/stamps/:place', requirePlayer, async (c) => {
     !(await db.prepare('SELECT 1 FROM passport WHERE user_id=? AND place_id=?').bind(id, c.req.param('place')).first())
   )
     throw new ApiError(404, 'missing');
-  return c.json(await profile(db, id));
+  return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
 });
 
 // D1 batch is atomic. Existing account votes take priority. Never reuse a guest

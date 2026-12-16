@@ -442,3 +442,46 @@ nav .chip {
   margin-top: 16px;
   cursor: auto;
 }
+.racer kb-ninja {
+  width: 42px;
+  flex: none;
+}
+.racer small {
+  display: block;
+  font-size: 11px;
+  margin: 3px 0;
+}
+.racer span,
+.chase {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.racer b {
+  width: 27px;
+  text-align: center;
+}
+.racer > strong {
+  font-size: 13px;
+}
+.myRow {
+  background: #ffa43f12;
+  border-radius: 12px;
+  color: #ffc165;
+}
+.league .chase {
+  color: #f9d7aa;
+}
+.league nav {
+  margin-top: 12px;
+}
+.league .chip.acc {
+  color: #201405;
+}
+@media (max-width: 360px) {
+  .racer {
+    gap: 4px;
+  }
+  .racer kb-ninja {
+    width: 34px;
+  }
+}

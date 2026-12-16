@@ -9,7 +9,7 @@ import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { chatRoutes } from './routes/chat';
 import { groupRoutes } from './routes/groups';
-import { playerRoutes } from './routes/player';
+import { playerRoutes, grillTag } from './routes/player';
 import { publicRoutes } from './routes/public';
 import { reviewRoutes } from './routes/reviews';
 import { apiBodyLimit, apiSecurityHeaders } from './security';
@@ -19,16 +19,22 @@ export type { AppEnv } from './env';
 export const app = new Hono<AppEnv>();
 
 app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard);
-// Public score distribution only. Never include private profile data or read session cookies here.
+// Shared cache: no guest nicknames, Google names, IDs or viewer-specific fields.
 app.get('/api/grill/top', async (c) => {
-  const key = new Request(new URL('/api/grill/top', c.req.url));
+  const key = new Request(new URL('/api/grill/top?v=2', c.req.url));
   const cache = caches.default;
   const hit = await cache.match(key);
   if (hit) return new Response(hit.body, hit);
   const { results } = await c.env.DB.prepare(
-    'SELECT cuts,skin FROM players WHERE cuts>0 ORDER BY cuts DESC,user_id LIMIT 50',
-  ).all();
-  const response = c.json({ results, at: Date.now() }, 200, { 'Cache-Control': 'public, max-age=30' });
+    `SELECT p.user_id,p.cuts,p.skin,CASE WHEN u.google_sub NOT LIKE 'guest:%' AND u.hide_from_leaderboard=0 THEN u.nickname END AS nick
+     FROM players p INDEXED BY grill_top JOIN users u ON u.id=p.user_id
+     WHERE p.cuts>0 AND (u.hide_from_leaderboard=0 OR u.google_sub LIKE 'guest:%')
+     ORDER BY p.cuts DESC,p.user_id LIMIT 50`,
+  ).all<{ user_id: number; nick: string | null; cuts: number; skin: number }>();
+  const scores = await Promise.all(
+    results.map(async ({ user_id, ...r }) => ({ ...r, tag: await grillTag(c.env.IP_HASH_SECRET, user_id) })),
+  );
+  const response = c.json({ results: scores, at: Date.now() }, 200, { 'Cache-Control': 'public, max-age=30' });
   c.executionCtx.waitUntil(cache.put(key, response.clone()));
   return response;
 });

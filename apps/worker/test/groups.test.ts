@@ -241,6 +241,40 @@ it('settles closed grills once, clips expired shifts, limits idle time and cache
   expect(p.earned).toBeLessThan(905);
   const top = await req(cookie, '/grill/top');
   expect(top.results.length).toBeGreaterThan(0);
-  expect(Object.keys(top.results[0]).sort()).toEqual(['cuts', 'skin']);
+  expect(Object.keys(top.results[0]).sort()).toEqual(['cuts', 'nick', 'skin', 'tag']);
   expect((await req('', '/grill/top')).at).toBe(top.at);
+});
+it('deduplicates room friends, scopes guest nicks and respects public privacy settings', async () => {
+  await seedDev();
+  const owner = await login('raceowner'),
+    stranger = await login('stranger');
+  const guest = cookieFrom(
+    await SELF.fetch('http://kb.test/api/player/guest', {
+      method: 'POST',
+      headers: MUTATE_HEADERS,
+      body: JSON.stringify({ name: 'PrivateBuddy' }),
+    }),
+    'kb_session',
+  )!;
+  await req(guest, '/player', 'PUT', { revision: 0, delta: 9, skin: 2 });
+  for (const name of ['Race A', 'Race B']) {
+    const { id } = await req(owner, '/groups', 'POST', { name }, 201);
+    await req(guest, '/groups/join', 'POST', { invite: (await req(owner, '/groups/' + id)).invite });
+  }
+  await req('', '/player/friends', 'GET', undefined, 401);
+  expect((await req(owner, '/player/friends')).results).toMatchObject([{ nick: 'PrivateBuddy', skin: 2, cuts: 9 }]);
+  expect((await req(stranger, '/player/friends')).results).toEqual([]);
+  await req(owner, '/me', 'PATCH', { nickname: 'PublicGrill', hideFromLeaderboard: false });
+  await req(stranger, '/me', 'PATCH', { nickname: 'HiddenGrill', hideFromLeaderboard: true });
+  for (const who of [owner, stranger]) await req(who, '/player', 'PUT', { revision: 0, delta: 12, skin: 1 });
+  await caches.default.delete(new Request('http://kb.test/api/grill/top?v=2'));
+  const top = await req('', '/grill/top');
+  expect(top.results).toContainEqual({
+    nick: 'PublicGrill',
+    cuts: 12,
+    skin: 1,
+    tag: (await req(owner, '/player')).tag,
+  });
+  expect(top.results).toContainEqual({ nick: null, cuts: 9, skin: 2, tag: (await req(guest, '/player')).tag });
+  expect(JSON.stringify(top)).not.toMatch(/PrivateBuddy|HiddenGrill/);
 });
