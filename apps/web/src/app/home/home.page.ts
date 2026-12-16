@@ -119,8 +119,7 @@ export class HomePage {
       this.places.set([]);
       this.statsLoaded = false;
       this.stats.set(null);
-      // A review on the standalone place page may have changed the cached city scores.
-      untracked(() => this.loadPlaces(slug, true));
+      untracked(() => this.loadPlaces(slug));
       const t = setInterval(() => { if (!document.hidden) this.loadPlaces(slug); }, PLACES_REFRESH_MS);
       onCleanup(() => clearInterval(t));
     });

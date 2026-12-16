@@ -1,3 +1,4 @@
+import { ChatPoll } from '../core/chat-poll';
 import { Component, ChangeDetectionStrategy, computed, signal, input, inject, effect, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
@@ -17,6 +18,7 @@ interface Member {
   guest: number;
 }
 interface Activity {
+  chatVersion?: number;
   plans: {
     id: number;
     title: string;
@@ -81,6 +83,7 @@ export class RoomPanel {
   readonly erase = signal(0);
   private stream = viewChild<ElementRef<HTMLElement>>('stream');
   private seq = 0;
+  private poll?: ChatPoll;
   private scrollToRecent(force = false) {
     const el = this.stream()?.nativeElement;
     if (el && (force || el.scrollHeight - el.scrollTop - el.clientHeight < 70))
@@ -100,15 +103,16 @@ export class RoomPanel {
       this.data.set(null);
       this.erase.set(0);
       if (mode === 'party') return;
-      untracked(() => void this.load());
-      const timer =
-        mode === 'talk'
-          ? setInterval(() => {
-              if (!document.hidden && !this.busy()) void this.load(true);
-            }, 15000)
-          : null;
+      untracked(() => {
+        if (mode !== 'talk') void this.load();
+        else this.poll = new ChatPoll(done => {
+          if (this.busy()) return done(true);
+          void this.load(true).then(changed => done(!!changed));
+        });
+      });
       clean(() => {
-        if (timer) clearInterval(timer);
+        this.poll?.stop();
+        this.poll = undefined;
         this.seq++;
       });
     });
@@ -117,10 +121,14 @@ export class RoomPanel {
     const ticket = ++this.seq;
     try {
       if (chatOnly && this.data()) {
-        const { messages } = await firstValueFrom(this.http.get<Pick<Activity, 'messages'>>(this.path + '?only=chat'));
-        if (ticket === this.seq) this.scrollToRecent();
-        if (ticket === this.seq) this.data.update((data) => (data ? { ...data, messages } : null));
-        return;
+        const version = this.data()?.chatVersion ?? -1;
+        const result = await firstValueFrom(this.http.get<Pick<Activity,'chatVersion'|'messages'> & {unchanged?:boolean}>(
+          this.path + '?only=chat&version=' + version,
+        ));
+        if (ticket !== this.seq || result.unchanged) return false;
+        this.scrollToRecent();
+        this.data.update(data => data ? { ...data, messages:result.messages, chatVersion:result.chatVersion } : null);
+        return true;
       }
       const result = await firstValueFrom(this.http.get<Activity>(this.path));
       if (ticket === this.seq) {
@@ -129,11 +137,13 @@ export class RoomPanel {
         this.error.set(false);
         this.upcoming.emit(result.plans.find((x) => x.starts * 1000 >= Date.now()) ?? null);
       }
+      return ticket === this.seq;
     } catch {
       if (ticket === this.seq) {
         this.error.set(true);
         this.data.set(null);
       }
+      return false;
     }
   }
   name(id: number) {
@@ -169,9 +179,10 @@ export class RoomPanel {
     this.busy.set(true);
     this.error.set(false);
     this.saved.set(false);
-    this.seq++;
+    const ticket = ++this.seq;
     try {
       await firstValueFrom(this.http.post(this.path, cmd));
+      if (ticket !== this.seq) return;
       if (cmd.action === 'say' && this.text() === cmd['message']) this.text.set('');
       if (cmd.action === 'plan') {
         this.title.set('');
@@ -183,9 +194,10 @@ export class RoomPanel {
         this.bill.set('');
         this.saved.set(true);
       }
-      await this.load();
+      await this.load(cmd.action === 'say' || cmd.action === 'erase');
+      this.poll?.active();
     } catch {
-      this.error.set(true);
+      if (ticket === this.seq) this.error.set(true);
     } finally {
       this.busy.set(false);
     }

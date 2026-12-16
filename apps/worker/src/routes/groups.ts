@@ -26,15 +26,15 @@ groupRoutes.use('/groups/*', requirePlayer, async (c, next) => {
 export async function access(c: Context<AppEnv>, ownerOnly = false) {
   const user = c.get('user')!.id;
   const g = await c.env.DB.prepare(
-    `SELECT g.id,g.owner_id,g.locked FROM friend_groups g
+    `SELECT g.id,g.owner_id,g.locked,g.chat_version FROM friend_groups g
     JOIN friend_members m ON m.group_id=g.id WHERE m.user_id=? AND g.id=?`,
   )
     .bind(user, c.req.param('id'))
-    .first<{ id: string; owner_id: number; locked: number }>();
+    .first<{ id: string; owner_id: number; locked: number; chat_version: number }>();
   if (!g || (g.locked && c.req.method !== 'DELETE')) throw missing();
   const owner = g.owner_id === user;
   if (ownerOnly && !owner) throw new ApiError(403, 'owner_only');
-  return { id: g.id, user, owner };
+  return { id: g.id, user, owner, chatVersion: g.chat_version };
 }
 
 groupRoutes.get('/groups', async (c) => {
@@ -129,12 +129,16 @@ groupRoutes.get('/groups/:id', async (c) => {
 });
 
 groupRoutes.get('/groups/:id/activity', async (c) => {
-  const { id, user } = await access(c);
+  const { id, user, chatVersion } = await access(c);
   const db = c.env.DB;
   const chat = db
     .prepare('SELECT id,author,message,created FROM room_messages WHERE group_id=? ORDER BY id DESC LIMIT 40')
     .bind(id);
-  if (c.req.query('only') === 'chat') return c.json({ messages: (await chat.all()).results });
+  if (c.req.query('only') === 'chat') {
+    const version = c.req.query('version');
+    if (version === String(chatVersion)) return c.json({ unchanged: true, chatVersion });
+    return c.json({ messages: (await chat.all()).results, ...(version == null ? {} : { chatVersion }) });
+  }
   const [plans, debts, messages] = await db.batch([
     db
       .prepare(
@@ -150,7 +154,7 @@ groupRoutes.get('/groups/:id/activity', async (c) => {
       .bind(id, user, user),
     chat,
   ]);
-  return c.json({ plans: plans!.results, debts: debts!.results, messages: messages!.results });
+  return c.json({ chatVersion, plans: plans!.results, debts: debts!.results, messages: messages!.results });
 });
 
 const positive = z.number().int().positive();

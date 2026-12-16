@@ -136,7 +136,9 @@ describe('leaderboards', () => {
       await spot(903, 'Колись Топ', 4.95, 5000, ago(1100));
       await spot(904, 'Свіжий Топ', 4.9, 5000, ago(5));
 
-      const { body } = await get<LeaderboardRow[]>('/api/cities/lviv/leaderboard?kind=spots');
+      // These fixtures bypass the review API and its cache invalidation.
+      const response = await SELF.fetch('http://rank.test/api/cities/lviv/leaderboard?kind=spots');
+      const body = await response.json() as LeaderboardRow[];
       const rank = (name: string) => {
         const i = body.findIndex((r) => r.name === name);
         return i < 0 ? Infinity : i;
@@ -219,4 +221,17 @@ describe('stats, near, config', () => {
     const { body } = await get<RuntimeConfig>('/api/config');
     expect(body).toMatchObject({ mapProvider: 'maplibre', mapsBrowserKey: null });
   });
+});
+
+it('shares map snapshots by city and refreshes on demand', async () => {
+  const path = '/api/cities/lviv/places';
+  const first = await get<PlaceSummary[]>(path);
+  await env.DB.prepare("UPDATE places SET name='Updated' WHERE id=?").bind(first.body[0]!.id).run();
+  const hit = await get<PlaceSummary[]>(path);
+  expect(hit.res.headers.get('X-Map-Cache')).toBe('HIT');
+  expect(hit.body).toEqual(first.body);
+  expect((await get('/api/cities/sumy/places')).body).toEqual([]);
+  const fresh = await SELF.fetch('http://kb.test'+path, { headers: { 'X-Map-Refresh': '1' } });
+  expect(fresh.headers.get('X-Map-Cache')).toBe('REFRESH');
+  expect(await fresh.text()).toContain('Updated');
 });

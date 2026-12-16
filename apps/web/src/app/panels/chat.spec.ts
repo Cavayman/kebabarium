@@ -18,6 +18,23 @@ describe('ChatPanel', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('waits for a pending request and slows down after silence', () => {
+    vi.useFakeTimers();
+    const f = open(false);
+    vi.advanceTimersByTime(5000);
+    const pending = http.expectOne(r => r.params.get('after') === '2');
+    vi.advanceTimersByTime(60000);
+    http.verify();
+    pending.flush({items:[],canPost:false});
+    vi.advanceTimersByTime(9999);
+    http.verify();
+    vi.advanceTimersByTime(1);
+    http.expectOne(r => r.params.get('after') === '2').flush({items:[],canPost:false});
+    f.destroy();
+    vi.advanceTimersByTime(60000);
+    http.verify();
+  });
+
   function open(canPost: boolean, items: ChatMessage[] = [msg(1, 'taras', 'Де смачно?'), msg(2, 'olena', 'Кебаб Шеф')]) {
     const f = TestBed.createComponent(ChatPanel);
     f.componentRef.setInput('city', 'lviv');

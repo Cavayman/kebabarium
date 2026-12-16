@@ -19,7 +19,7 @@ import type {
   ReviewSubmit,
   RuntimeConfig,
 } from '@kebabarium/shared';
-import type { Observable } from 'rxjs';
+import { tap, type Observable } from 'rxjs';
 
 export interface MyRatings {
   history: Array<ReviewItem & { status: string }>;
@@ -52,8 +52,13 @@ export class ApiService {
   cities(): Observable<City[]> {
     return this.http.get<City[]>('/api/cities');
   }
+  private ratingsDirty = false;
   places(city: string, fresh = false): Observable<PlaceSummary[]> {
-    return this.http.get<PlaceSummary[]>(`/api/cities/${city}/places`, { cache: fresh ? 'reload' : 'default' });
+    const reload = fresh || this.ratingsDirty;
+    if (!reload) return this.http.get<PlaceSummary[]>(`/api/cities/${city}/places`);
+    return this.http.get<PlaceSummary[]>(`/api/cities/${city}/places`, {
+      cache: 'reload', headers: { 'X-Map-Refresh': '1' },
+    }).pipe(tap(() => { this.ratingsDirty = false; }));
   }
   place(id: number, limit?: number, offset?: number): Observable<PlaceDetail> {
     return this.http.get<PlaceDetail>(`/api/places/${id}`, { params: params({ limit, offset }) });
@@ -77,13 +82,13 @@ export class ApiService {
     return this.http.get<NearResponse>('/api/places/near', { params: params({ lat, lng, r }) });
   }
   submitReview(placeId: number, body: ReviewSubmit): Observable<ReviewResult> {
-    return this.http.post<ReviewResult>(`/api/places/${placeId}/reviews`, body);
+    return this.http.post<ReviewResult>(`/api/places/${placeId}/reviews`, body).pipe(tap(() => { this.ratingsDirty = true; }));
   }
   editRating(placeId: number, body: { stars: number; text?: string }): Observable<ReviewResult> {
-    return this.http.put<ReviewResult>(`/api/places/${placeId}/rating`, body);
+    return this.http.put<ReviewResult>(`/api/places/${placeId}/rating`, body).pipe(tap(() => { this.ratingsDirty = true; }));
   }
   deleteRating(placeId: number): Observable<void> {
-    return this.http.delete<void>(`/api/places/${placeId}/rating`);
+    return this.http.delete<void>(`/api/places/${placeId}/rating`).pipe(tap(() => { this.ratingsDirty = true; }));
   }
   me(): Observable<Me | null> {
     return this.http.get<Me | null>('/api/me');

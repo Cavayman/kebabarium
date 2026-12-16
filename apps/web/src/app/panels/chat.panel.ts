@@ -10,7 +10,7 @@ import { GlassPanelComponent } from '../ui/glass-panel.component';
 import { IconComponent } from '../ui/icon.component';
 import { asTimeLang, reviewTime } from '../ui/time';
 
-const POLL_MS = 5_000;
+import { ChatPoll } from '../core/chat-poll';
 const KEEP = 200;
 const AVATAR_COLORS = ['#ff7a00', '#4f8cff', '#3ee07a', '#b06bff', '#ffb347', '#ff6b8a'];
 const KNOWN_ERRORS = ['chat_cooldown', 'rate_limited', 'links_not_allowed', 'nickname_required', 'banned', 'unauthenticated'];
@@ -38,7 +38,7 @@ export class ChatPanel {
   private readonly t = inject(TranslocoService);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('box');
-  private poll?: ReturnType<typeof setInterval>;
+  private poll?: ChatPoll;
   private sub?: Subscription;
 
   constructor() {
@@ -56,32 +56,32 @@ export class ChatPanel {
   }
 
   private stop(): void {
-    clearInterval(this.poll);
+    this.poll?.stop();
     this.sub?.unsubscribe();
   }
 
   private start(city: string): void {
     this.stop();
     this.items.set([]);
-    this.sub = this.api.chat(city).subscribe({
-      next: (r) => {
-        this.items.set(r.items);
-        this.canPost.set(r.canPost);
-      },
-      error: () => this.items.set([]),
-    });
-    this.poll = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      const last = this.items().at(-1)?.id;
-      this.sub = this.api.chat(city, last).subscribe({
-        next: (r) => {
-          const known = new Set(this.items().map((m) => m.id));
-          const fresh = r.items.filter((m) => !known.has(m.id));
-          if (fresh.length) this.items.update((all) => [...all, ...fresh].slice(-KEEP));
+    this.sending.set(false);
+    this.canPost.set(false);
+    // Advance only on reads, so a local send cannot skip a concurrent reply.
+    let cursor: number | undefined;
+    let initial = true;
+    this.poll = new ChatPoll(done => {
+      this.sub = this.api.chat(city, cursor).subscribe({
+        next: r => {
+          const known = new Set(this.items().map(m => m.id));
+          const fresh = r.items.filter(m => !known.has(m.id));
+          if (fresh.length) this.items.update(all => [...all, ...fresh].sort((a,b) => a.id-b.id).slice(-KEEP));
+          cursor = r.items.at(-1)?.id ?? cursor;
           this.canPost.set(r.canPost);
+          done(initial || fresh.length > 0);
+          initial = false;
         },
+        error: () => done(false),
       });
-    }, POLL_MS);
+    });
   }
 
   onKey(e: KeyboardEvent): void {
@@ -96,8 +96,11 @@ export class ChatPanel {
     if (!text || this.sending()) return;
     this.sending.set(true);
     this.error.set(null);
+    const poll = this.poll;
     this.api.say(this.city(), text).subscribe({
       next: (m) => {
+        if (poll !== this.poll) return;
+        poll?.active();
         this.items.update((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]).slice(-KEEP));
         this.draft.set('');
         const box = this.box()?.nativeElement;
@@ -105,6 +108,7 @@ export class ChatPanel {
         this.sending.set(false);
       },
       error: (e: HttpErrorResponse) => {
+        if (poll !== this.poll) return;
         const code = (e.error as { error?: { code?: string } } | null)?.error?.code ?? '';
         this.error.set(this.t.translate(`chat.err.${KNOWN_ERRORS.includes(code) ? code : 'generic'}`));
         this.sending.set(false);

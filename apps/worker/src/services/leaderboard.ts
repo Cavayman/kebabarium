@@ -23,11 +23,12 @@ function groupAverage(places: ScoredPlace[], key: (p: ScoredPlace) => { id: numb
 
 /** Latest published review per place (ours or external), for the freshness part of the ranking. */
 async function lastReviewAt(db: D1Database, cityId: number): Promise<Map<number, string>> {
+  // The city index scans unrelated venues once per place. Seek by (place_id, published_at).
   const { results } = await db
     .prepare(
       `SELECT p.id, NULLIF(MAX(
          COALESCE((SELECT r.created_at FROM ratings r WHERE r.place_id=p.id AND r.status='published' ORDER BY r.created_at DESC LIMIT 1),''),
-         COALESCE((SELECT e.published_at FROM external_reviews e WHERE e.place_id=p.id AND e.city_id=p.city_id ORDER BY e.published_at DESC LIMIT 1),'')
+         COALESCE((SELECT e.published_at FROM external_reviews e INDEXED BY external_place WHERE e.place_id=p.id AND e.city_id=p.city_id ORDER BY e.published_at DESC LIMIT 1),'')
        ),'') AS last FROM places p WHERE p.city_id=?1 AND p.status NOT IN ('hidden','dead')`,
     )
     .bind(cityId)

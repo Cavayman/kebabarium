@@ -10,7 +10,7 @@ import { authRoutes } from './routes/auth';
 import { chatRoutes } from './routes/chat';
 import { groupRoutes } from './routes/groups';
 import { playerRoutes, grillTag } from './routes/player';
-import { publicRoutes } from './routes/public';
+import { mapRoutes, publicRoutes } from './routes/public';
 import { reviewRoutes } from './routes/reviews';
 import { apiBodyLimit, apiSecurityHeaders } from './security';
 
@@ -38,6 +38,7 @@ app.get('/api/grill/top', async (c) => {
   c.executionCtx.waitUntil(cache.put(key, response.clone()));
   return response;
 });
+app.route('/api', mapRoutes);
 app.use('/api/*', withUser);
 app.get('/api/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 app.route('/api', publicRoutes);

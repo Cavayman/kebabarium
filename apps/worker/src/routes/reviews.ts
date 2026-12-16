@@ -1,3 +1,4 @@
+import { invalidateMap } from './public';
 import type { PlaceSummary, ReviewItem, ReviewResult } from '@kebabarium/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -15,6 +16,14 @@ import { loadCityPlaces } from '../services/places';
 import { body } from '../validate';
 
 export const reviewRoutes = new Hono<AppEnv>();
+
+reviewRoutes.use('/places/:id/:action', async (c, next) => {
+  const { id, action } = c.req.param();
+  await next();
+  if (c.res.ok && c.req.method !== 'GET' && (action === 'reviews' || action === 'rating')) {
+    await invalidateMap(c, id).catch(() => console.warn('Map invalidation failed'));
+  }
+});
 
 const text = z
   .string()
