@@ -1,3 +1,4 @@
+import type { spitScene } from './spit-effects';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -73,6 +74,22 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
   shape(new T.CylinderGeometry(0.77, 0.65, 0.12, 32), -1.64);
   shape(new T.CylinderGeometry(1.85, 1.65, 0.14, 48), -2.22);
   shape(new T.CylinderGeometry(1.66, 1.7, 0.05, 48), -2.12, new T.MeshStandardMaterial({ color: 0xffcf83 }));
+  // Share a single mesh for each ornament, even with all the gems unlocked.
+  const enamel = new T.MeshStandardMaterial({ metalness: .25, roughness: .2 });
+  const bands = shape(mergeGeometries([1.79, 1.63].map((radius, i) =>
+    new T.TorusGeometry(radius, .034, 6, 64).rotateX(Math.PI / 2).translate(0, i * .14, 0)
+  )), -2.19, enamel);
+  const facets = (count: number, radius: number, make: () => T.BufferGeometry) =>
+    mergeGeometries(Array.from({ length: count }, (_, i) =>
+      make().translate(0, 0, radius).rotateY(i * Math.PI * 2 / count)
+    ));
+  const jewels = shape(facets(16, 1.74, () => new T.OctahedronGeometry(.105).scale(1, 1.2, 1)), -2.1, enamel);
+  const crown = shape(mergeGeometries([
+    new T.CylinderGeometry(.49, .42, .16, 16),
+    facets(8, .41, () => new T.ConeGeometry(.175, .32, 4).translate(0, .21, 0)),
+  ]), 2.1);
+  const ruby = shape(new T.OctahedronGeometry(.16), 2.45, enamel);
+  bands.visible = jewels.visible = crown.visible = ruby.visible = false;
   const strip = new T.BoxGeometry(0.46, 0.085, 0.21);
   const crispy = new T.MeshStandardMaterial({ color: 0xf39444 });
   const bits = Array.from({ length: 18 }, () => ({ obj: shape(strip, -5, crispy), start: -10000, v: 0 }));
@@ -94,6 +111,9 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
     coals.intensity = 1.2 + heat * .9 + impact * 3 + (calm ? 0 : .42*Math.sin(now*.014));
     rim.intensity = 3.5 + glow * (1 + impact + (calm ? 0 : 0.22*Math.sin(now*0.003)));
     metal.emissiveIntensity = glow * (0.08 + impact * 0.12);
+    enamel.emissiveIntensity = .62 + impact * 1.6;
+    jewels.rotation.y = -meat.rotation.y * .55;
+    crown.rotation.y = ruby.rotation.y = meat.rotation.y;
     for (const b of bits) {
       const t = (now - b.start) / 1000;
       b.obj.visible = t >= 0 && t < 1.8;
@@ -105,13 +125,22 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
   }
   frame = requestAnimationFrame(draw);
   return {
-    illuminate(level: number, tint: string, sauce: number, multiplier: number) {
+    illuminate(level: number, tint: string, sauce: number, multiplier: number, stage: ReturnType<typeof spitScene>) {
       heat = multiplier;
       dressing.visible=sauce>0;
       dressing.geometry.setDrawRange(0, (45+sauce*23)*36);
-      glow = level;
-      rim.color.set(level ? tint : '#ff642b');
-      metal.emissive.set(tint);
+      glow = level + stage.tier * .42;
+      rim.color.set(level ? tint : stage.light);
+      metal.color.set(stage.steel);
+      metal.emissive.set(level ? tint : stage.light);
+      mat.roughness = .68 - stage.tier * .055;
+      enamel.color.set(stage.light);
+      enamel.emissive.set(stage.tier === 5 ? '#ff3076' : stage.light);
+      bands.visible = stage.tier >= 1;
+      jewels.visible = stage.tier >= 2;
+      ruby.visible = stage.tier >= 3;
+      crown.visible = stage.tier >= 5;
+      crown.scale.setScalar(stage.tier === 7 ? 1.16 : 1);
       last = 0;
     },
     cut(progress: number) {

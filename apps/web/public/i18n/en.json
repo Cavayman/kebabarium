@@ -8,6 +8,8 @@
     "powerUnit": "cuts per tap",
     "tomato": "Next slice ×2!",
     "tapHint": "Keep tapping · every 8th slice 🍅 ×2",
+    "sliceSound": "Slice sound",
+    "realms": {"0":"Embers","1":"Sunset","2":"Sakura","3":"Torii","4":"Aurora","5":"Temple","6":"Eclipse","7":"Cosmos"},
     "gamePoints": "Ranking points",
     "balance": "Game hryvnias",
     "toHeat": "Taps to next multiplier",

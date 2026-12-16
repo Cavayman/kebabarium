@@ -16,6 +16,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { StageComponent } from '../ninja/stage.component';
+import { SliceSound, spitScene } from './spit-effects';
 import { Ninja } from '../ninja/ninja';
 import { AuthStore } from '../auth/auth.store';
 import { AuthUiStore } from '../auth/auth-ui.store';
@@ -294,6 +295,8 @@ export class CutPage {
   readonly names = skins;
   readonly unlock = unlock;
   readonly lvl = computed(() => level(this.cuts()));
+  readonly sound = new SliceSound();
+  readonly scene = computed(() => spitScene(this.lvl()), { equal: (a, b) => a.tier === b.tier });
   readonly target = computed(() => 10 * this.lvl() ** 2);
   readonly actors = computed(() => [
     { place: mascot(this.skin(), this.cuts()), x: 0, y: 0, size: 0 },
@@ -357,7 +360,7 @@ export class CutPage {
     this.store.flushGame = flushGame;
     effect(() => {
       if (this.grilled())
-        this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b', this.sauce(), this.heat());
+        this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b', this.sauce(), this.heat(), this.scene());
     });
     const tick = () => {
       if (document.hidden || !this.roundReady || this.busy()) return;
@@ -393,6 +396,7 @@ export class CutPage {
       clearTimeout(this.reset);
       document.removeEventListener('visibilitychange', flush);
       void this.save();
+      this.sound.dispose();
     });
   }
   async init() {
@@ -528,6 +532,7 @@ export class CutPage {
     const n = this.strength() * sliceUnits(streak);
     const bonus = streak % 8 === 0;
     this.extra.update((x) => x + n);
+    this.sound.play();
     this.animate(n, bonus);
     this.persist();
     if (this.taps.length >= batchTaps / 2 && !this.error()) void this.save();

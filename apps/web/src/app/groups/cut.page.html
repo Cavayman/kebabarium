@@ -50,7 +50,7 @@
       }
     </nav>
     @if (tab() === 'cook') {
-      <section class="glass play" [style.--heat]="heat()" [style.--fire]="heatColor()">
+      <section class="glass play" [attr.data-tier]="scene().tier" [style.--sky]="scene().sky" [style.--glow]="scene().light" [style.--heat]="heat()" [style.--fire]="heatColor()">
         @let floor = 10 * (lvl() - 1) ** 2;
         <div class="hud">
           @for (rank of [lvl()]; track rank) {
@@ -71,6 +71,17 @@
         </div>
         <div class="line">
           <b class="wraps">🌯 {{ Math.floor(cuts() / 10) }}</b>
+          <button type="button" class="sfx" [attr.aria-label]="t('sliceSound')" [attr.title]="t('sliceSound')"
+            [attr.aria-pressed]="sound.enabled()" (click)="sound.toggle()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z"/>
+              @if (sound.enabled()) { <path d="M16 8q4 4 0 8M19 5q7 7 0 14"/> }
+              @else { <path d="M16 10l5 5m0-5-5 5"/> }
+            </svg>
+          </button>
+          <span class="realm">{{ t('realms.' + scene().tier) }}
+            @if (scene().next; as next) { <small>→ LV {{ next }}</small> }
+          </span>
           <b class="chain" [class.live]="streak()"
             >🔥 {{ streak() }} <em>×{{ heat() }}</em></b
           >
@@ -94,6 +105,14 @@
           (pointercancel)="up()"
           (click)="$event.detail === 0 && slice()"
         >
+          <span class="vista" aria-hidden="true">
+            @if (scene().tier >= 1) { <i class="sun"></i><i class="peaks"></i> }
+            @if (scene().tier >= 2) { <i class="embers"></i> }
+            @if (scene().tier >= 3) { <i class="gate"></i> }
+            @if (scene().tier >= 4) { <i class="curtain"></i> }
+            @if (scene().tier >= 5) { <i class="shrine"></i> }
+            @if (scene().tier === 7) { <i class="stars"></i> }
+          </span>
           @if (neon()) {
             <span class="halo" aria-hidden="true" [style.--level]="neon()">
               @for (i of spices; track i) {
