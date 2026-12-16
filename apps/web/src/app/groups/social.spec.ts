@@ -82,6 +82,48 @@ describe('Social game', () => {
     http.verify();
     localStorage.removeItem('kb.round.412');
   });
+  it('shows every machine and charges only the active part of each contract', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestI18n(),
+      ],
+    });
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
+    const f = TestBed.createComponent(CutPage),
+      c = f.componentInstance;
+    c.player.set({
+      id: 44,
+      name: 'Test',
+      guest: 1,
+      items: [],
+      skin: 0,
+      revision: 0,
+      cuts: 0,
+      paidAt: 100,
+      auto: 5,
+      line: 5,
+      neon: 1,
+      sauce: 1,
+      rookie: 120,
+      rookie2: 107,
+      rookie3: 130,
+      rookie4: 140,
+    });
+    c.clock.set(105);
+    expect(c.cost('rookie')).toBeUndefined();
+    expect(c.ovens()).toBe(15);
+    expect(c.crew().length).toBe(4);
+    c.clock.set(110);
+    expect(c.remaining('rookie')).toBe(10);
+    expect(c.rate()).toBe(24);
+    expect(c.pending()).toBe(254);
+    expect(c.cost('rookie')).toBe(60);
+    c.player.set(null);
+    f.destroy();
+  });
   it('parses bills in kopiykas without accepting fractional cents or exponents', () => {
     expect(amount('120,09')).toBe(12009);
     expect(amount('100000.00')).toBe(10000000);

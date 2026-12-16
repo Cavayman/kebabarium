@@ -118,8 +118,11 @@ svg {
   }
 }
 @keyframes stir {
-  50% {
-    transform: rotate(-60deg);
+  30% {
+    transform: rotate(12deg);
+  }
+  52% {
+    transform: rotate(-61deg);
   }
 }
 @keyframes rotate {
@@ -161,5 +164,21 @@ svg {
   }
   .roll {
     display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glint {
+    animation: glint 1.8s var(--delay) infinite;
+  }
+}
+@keyframes glint {
+  0%,
+  58%,
+  100% {
+    opacity: 0;
+  }
+  68%,
+  76% {
+    opacity: 1;
   }
 }

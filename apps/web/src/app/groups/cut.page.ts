@@ -25,6 +25,7 @@ import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
 import {
   grillCosts,
+  shiftSlots,
   grillSpent,
   type GrillUpgrade,
   workers,
@@ -99,14 +100,25 @@ export class CutPage {
   readonly ready = signal(false);
   readonly grilled = signal(false);
   readonly streak = signal(0);
-  readonly upgrades = ['auto', 'power'] as const;
+  readonly upgrades = ['auto', 'power', 'line', 'neon', 'sauce'] as const;
+  readonly icons = { auto: '⚙', power: '⚡', line: '🔥', neon: '✧', sauce: '🌶️' };
+  readonly line = computed(() => this.player()?.line ?? 0);
+  readonly neon = computed(() => this.player()?.neon ?? 0);
+  readonly sauce = computed(() => this.player()?.sauce ?? 0);
+  readonly ovens = computed(() => this.auto() + 2 * this.line());
+  readonly baseRate = computed(() => this.ovens() + 3 * this.neon());
+  readonly aura = computed(() =>
+    this.neon()
+      ? ['', '#45ffe8', '#ff61c8', '#ab83ff', '#48d5ff', '#ffd352'][this.neon()]
+      : ['#ff9945', '#ffa537', '#ff5f38', '#ff5ba9', '#b077ff', '#45efff'][this.power()],
+  );
   readonly earned = signal(0);
   readonly flash = signal(0);
   readonly auto = computed(() => this.player()?.auto ?? 0);
   readonly power = computed(() => this.player()?.power ?? 0);
   readonly workers = workers;
   readonly shifts = shifts;
-  readonly crew = computed(() => workers.filter((k) => this.remaining(k) > 0));
+  readonly crew = computed(() => workers.flatMap((k) => this.deadlines(k).map(() => k)));
   readonly served = signal(0);
   readonly portions = signal(0);
   readonly golden = signal(false);
@@ -188,8 +200,14 @@ export class CutPage {
     this.clock.set(data.serverTime ?? 0);
     this.player.set(data);
   }
+  deadlines(k: Shift) {
+    return shiftSlots(k)
+      .map((s) => this.player()?.[s] ?? 0)
+      .filter((t) => t > this.clock())
+      .sort((a, b) => a - b);
+  }
   remaining(k: Shift) {
-    return Math.max(0, (this.player()?.[k] ?? 0) - this.clock());
+    return (this.deadlines(k)[0] ?? this.clock()) - this.clock();
   }
   duration(n: number) {
     return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]
@@ -197,7 +215,7 @@ export class CutPage {
       .join(':');
   }
   readonly rate = computed(() =>
-    workers.reduce((r, k) => r + (this.remaining(k) ? shifts[k].rate : 0), this.auto()),
+    this.crew().reduce((r, k) => r + shifts[k].rate + this.sauce(), this.baseRate()),
   );
   readonly pending = computed(() => {
     const p = this.player(),
@@ -206,16 +224,28 @@ export class CutPage {
     const from = p.paidAt,
       until = Math.min(now, from + idleCap);
     return workers.reduce(
-      (sum, k) => sum + Math.max(0, Math.min(p[k] ?? 0, until) - from) * shifts[k].rate,
-      Math.max(0, until - from) * this.auto(),
+      (sum, k) =>
+        shiftSlots(k).reduce(
+          (total, s) =>
+            total +
+            Math.max(0, Math.min(p[s] ?? 0, until) - from) * (shifts[k].rate + this.sauce()),
+          sum,
+        ),
+      Math.max(0, until - from) * this.baseRate(),
     );
   });
   readonly balance = computed(
-    () => this.cuts() + (this.player()?.shopCredit ?? 0) - (this.player()?.wages ?? 0) - grillSpent(this.auto(), this.power()),
+    () =>
+      this.cuts() +
+      (this.player()?.shopCredit ?? 0) -
+      (this.player()?.wages ?? 0) -
+      grillSpent(this.auto(), this.power(), this.line(), this.neon(), this.sauce()),
   );
   cost(kind: GrillUpgrade | Shift) {
-    if (kind !== 'auto' && kind !== 'power')
-      return this.remaining(kind) ? undefined : shifts[kind].price;
+    if (kind === 'ace' || kind === 'regular' || kind === 'rookie')
+      return this.deadlines(kind).length >= shiftSlots(kind).length
+        ? undefined
+        : shifts[kind].price;
     return grillCosts[kind][this.player()?.[kind] ?? 0];
   }
   async buy(kind: GrillUpgrade | Shift) {
@@ -303,13 +333,17 @@ export class CutPage {
     });
     const flushGame = async () => (await this.save()) && (await this.save());
     this.store.flushGame = flushGame;
+    effect(() => {
+      if (this.grilled()) this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b');
+    });
     const tick = () => {
       if (document.hidden || !this.roundReady || this.busy()) return;
-      const old = this.pending();
+      const old = this.pending(),
+        before = this.clock();
       this.clock.set(Math.floor((Date.now() + this.offset) / 1000));
       const gain = this.pending() - old;
       if (gain > 0 && this.tab() === 'cook') this.animate(gain, false, true);
-      if (gain >= 60) {
+      if (gain >= 60 && this.clock() - before > 2) {
         this.welcome.set(gain);
         void this.save();
       }

@@ -1,20 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { PlaceSummary } from '@kebabarium/shared';
+import type { PlaceSummary, ShiftSlot, GrillUpgrade } from '@kebabarium/shared';
 
-export interface Player {
+export interface Player extends Partial<Record<ShiftSlot | GrillUpgrade, number>> {
   tag?: string;
   badge?: string | null;
   paidAt?: number;
   serverTime?: number;
   wages?: number;
   shopCredit?: number;
-  rookie?: number;
-  regular?: number;
-  ace?: number;
-  auto?: number;
-  power?: number;
   id: number;
   name: string;
   guest: number;

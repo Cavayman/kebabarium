@@ -55,11 +55,9 @@
         </div>
         <button
           class="grill"
-          [class.boosted]="auto() > 0"
+          [class.boosted]="ovens() > 0"
           [style.--power]="power()"
-          [style.--aura]="
-            ['#ff9945', '#ffa537', '#ff5f38', '#ff5ba9', '#b077ff', '#45efff'][power()]
-          "
+          [style.--aura]="aura()"
           [attr.aria-label]="t('cut')"
           (pointerdown)="down($event)"
           (pointermove)="move($event)"
@@ -67,6 +65,15 @@
           (pointercancel)="up()"
           (click)="$event.detail === 0 && slice()"
         >
+          @if (neon()) {
+            <span class="halo" aria-hidden="true" [style.--level]="neon()">
+              @for (i of spices; track i) {
+                @if (i < neon()) {
+                  <i [style.rotate]="i * 72 + 'deg'"></i>
+                }
+              }
+            </span>
+          }
           <canvas #grill [hidden]="!grilled()"></canvas>
           @if (!grilled()) {
             <span class="fallback">🥙</span>
@@ -82,7 +89,7 @@
           }
           <kb-kitchen
             aria-hidden="true"
-            [auto]="auto()"
+            [auto]="ovens()"
             [crew]="crew()"
             [progress]="cuts() % 10"
             [wrap]="served()"
@@ -114,11 +121,11 @@
           }
         </button>
         <div class="production">
-          <span>⚙ {{ auto() }} · +{{ rate() }} ✦/{{ t('sec') }}</span>
+          <span>⚙ {{ ovens() }} · +{{ rate() }} ✦/{{ t('sec') }}</span>
           <span>
             @for (k of workers; track k) {
               @if (remaining(k)) {
-                {{ staffIcons[k] }}
+                {{ staffIcons[k] }}{{ deadlines(k).length }}
               }
             }
           </span>
@@ -139,12 +146,10 @@
         </div>
         @for (kind of upgrades; track kind) {
           <button [disabled]="busy() || balance() < (cost(kind) ?? Infinity)" (click)="buy(kind)">
-            <span class="badge">{{ kind === 'auto' ? '⚙' : '⚡' }}</span>
+            <span class="badge">{{ icons[kind] }}</span>
             <span
               ><strong>{{ t(kind) }}</strong
-              ><small
-                >{{ t(kind + 'Unit') }} · {{ kind === 'auto' ? auto() : power() + 1 }}</small
-              ></span
+              ><small>{{ t(kind + 'Unit') }} · {{ player()?.[kind] ?? 0 }}/5</small></span
             >
             <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ✦' : 'MAX' }}</b>
           </button>
@@ -155,16 +160,20 @@
           <button
             [class.hired]="remaining(k) > 0"
             (click)="buy(k)"
-            [disabled]="busy() || remaining(k) > 0 || balance() < shifts[k].price"
+            [disabled]="busy() || !cost(k) || balance() < shifts[k].price"
           >
             <span class="badge">{{ staffIcons[k] }}</span>
             <span
-              ><strong>{{ t(k) }}</strong
+              ><strong>{{ t(k) }} · {{ deadlines(k).length }}/4</strong
               ><small
-                >+{{ shifts[k].rate }} ✦/{{ t('sec') }} · {{ duration(shifts[k].seconds) }}</small
-              ></span
-            >
-            <b>{{ remaining(k) ? duration(remaining(k)) : shifts[k].price + ' ✦' }}</b>
+                >+{{ shifts[k].rate + sauce() }} ✦/{{ t('sec') }} ·
+                {{ duration(shifts[k].seconds) }}</small
+              >
+              @if (remaining(k)) {
+                <small class="timer">{{ t('shiftEnds') }} {{ duration(remaining(k)) }}</small>
+              }
+            </span>
+            <b>{{ cost(k) ? '+1 · ' + shifts[k].price + ' ✦' : 'MAX' }}</b>
           </button>
         }
         <small>{{ t('shiftHint') }}</small>

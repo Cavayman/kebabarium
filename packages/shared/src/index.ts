@@ -1,7 +1,10 @@
 export * from './types';
 export * from './scale';
 export * from './scoring';
-export const grillCosts = { auto: [10, 50, 200, 800, 3200], power: [20, 80, 320, 1280, 5120] };
+export const grillCosts = { auto: [10, 50, 200, 800, 3200], power: [20, 80, 320, 1280, 5120],
+  line: [2400, 9500, 38000, 152000, 608000],
+  neon: [1500, 7500, 37500, 187500, 937500],
+  sauce: [3600, 18000, 90000, 450000, 2250000] };
 export type GrillUpgrade = keyof typeof grillCosts;
 export const shifts = {
   rookie: { price: 60, seconds: 600, rate: 1 },
@@ -10,7 +13,9 @@ export const shifts = {
 };
 export type Shift = keyof typeof shifts;
 export const workers = Object.keys(shifts) as Shift[];
+export const shiftSlots = (kind: Shift) => [kind, `${kind}2`, `${kind}3`, `${kind}4`] as const;
+export type ShiftSlot = ReturnType<typeof shiftSlots>[number];
 export const idleCap = 86400;
-export function grillSpent(auto: number, power: number) {
-  return [...grillCosts.auto.slice(0, auto), ...grillCosts.power.slice(0, power)].reduce((n, v) => n + v, 0);
+export function grillSpent(auto: number, power: number, line = 0, neon = 0, sauce = 0) {
+  return [...grillCosts.auto.slice(0, auto), ...grillCosts.power.slice(0, power), ...grillCosts.line.slice(0,line), ...grillCosts.neon.slice(0,neon), ...grillCosts.sauce.slice(0,sauce)].reduce((n, v) => n + v, 0);
 }

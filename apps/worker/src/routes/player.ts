@@ -6,7 +6,7 @@ import { ApiError } from '../errors';
 import { identity, hashIp } from '../abuse/identity';
 import { isBanned } from '../abuse/rules';
 import { issueSession } from '../auth/session';
-import { grillCosts, grillSpent, shifts, workers, idleCap } from '@kebabarium/shared';
+import { grillCosts, grillSpent, shifts, workers, idleCap, shiftSlots, type GrillUpgrade } from '@kebabarium/shared';
 
 export const playerRoutes = new Hono<AppEnv>();
 export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -19,15 +19,16 @@ export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
 
 // Charge only the overlap between each shift and the unpaid window.
 const until = 'min(unixepoch(),paid_at+' + idleCap + ')';
+const slots = workers.flatMap(k => [...shiftSlots(k)]);
 const income =
-  `(auto*max(0,${until}-paid_at)+` +
-  workers.map((k) => `${shifts[k].rate}*max(0,min(${k},${until})-paid_at)`).join('+') +
+  `((auto+2*line+3*neon)*max(0,${until}-paid_at)+` +
+  workers.map(k => `(${shifts[k].rate}+sauce)*(${shiftSlots(k).map(slot => `max(0,min(${slot},${until})-paid_at)`).join('+')})`).join('+') +
   ')';
 function settle(db: D1Database, id: number) {
   return db
     .prepare(
       `UPDATE players SET cuts=cuts+${income},paid_at=unixepoch()
- WHERE user_id=? AND paid_at<unixepoch() AND (auto>0 OR rookie>paid_at OR regular>paid_at OR ace>paid_at)`,
+ WHERE user_id=? AND paid_at<unixepoch() AND (auto+line+neon>0 OR ${slots.map(slot=>slot+'>paid_at').join(' OR ')})`,
     )
     .bind(id);
 }
@@ -45,7 +46,7 @@ async function profile(db: D1Database, id: number, secret: string | undefined) {
       u.google_sub LIKE 'guest:%' AS guest,coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin,
       coalesce(p.auto,0) auto,coalesce(p.power,0) power,
       coalesce(p.paid_at,0) paidAt,unixepoch() serverTime,coalesce(p.wages,0) wages,
-      coalesce(p.rookie,0) rookie,coalesce(p.regular,0) regular,coalesce(p.ace,0) ace,
+      ${[...slots,'line','neon','sauce'].map(col=>`coalesce(p.${col},0) ${col}`).join(',')},
       coalesce(p.revision,0) revision FROM users u LEFT JOIN players p ON u.id=p.user_id WHERE u.id=?`,
       )
       .bind(id),
@@ -156,25 +157,37 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
 playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
   const { revision, kind } = await body(
     c,
-    z.object({ revision: z.number().int().nonnegative(), kind: z.enum(['auto', 'power', 'rookie', 'regular', 'ace']) }),
+    z.object({ revision: z.number().int().nonnegative(), kind: z.enum(['auto', 'power', 'line', 'neon', 'sauce', 'rookie', 'regular', 'ace']) }),
   );
   const id = c.get('user')!.id,
     db = c.env.DB;
   const p = await db
-    .prepare('SELECT auto,power FROM players WHERE user_id=? AND revision=?')
+    .prepare('SELECT auto,power,line,neon,sauce FROM players WHERE user_id=? AND revision=?')
     .bind(id, revision)
-    .first<{ auto: number; power: number }>();
+    .first<Record<GrillUpgrade, number>>();
   if (!p) throw new ApiError(409, 'sync_conflict');
-  const hire = kind === 'auto' || kind === 'power' ? null : shifts[kind];
-  const price = kind === 'auto' || kind === 'power' ? grillCosts[kind][p[kind]] : shifts[kind].price;
+  let price: number | undefined, change: string, available = '';
+  if (kind === 'rookie' || kind === 'regular' || kind === 'ace') {
+    const hire = shifts[kind];
+    price = hire.price;
+    const seats = shiftSlots(kind);
+    // All RHS expressions see the old row. Only the first expired seat can start.
+    change = seats.map((seat,i) => {
+      const firstFree = [...seats.slice(0,i).map(s=>s+'>unixepoch()'),seat+'<=unixepoch()'].join(' AND ');
+      return `${seat}=CASE WHEN ${firstFree} THEN unixepoch()+${hire.seconds} ELSE ${seat} END`;
+    }).join(',') + ',wages=wages+' + price;
+    available = ' AND min(' + seats.join(',') + ')<=unixepoch()';
+  } else {
+    price = grillCosts[kind][p[kind]];
+    change = `${kind}=${kind}+1`;
+  }
   if (price === undefined) throw new ApiError(409, 'max_level');
-  const change = hire ? `${kind}=unixepoch()+${hire.seconds},wages=wages+${hire.price}` : `${kind}=${kind}+1`;
   const result = await db
     .prepare(
       `UPDATE players SET ${change},revision=revision+1,cuts=cuts+${income},paid_at=unixepoch()
-    WHERE user_id=? AND revision=? AND cuts+${income}+shop_credit-wages>=? ${hire ? 'AND ' + kind + '<=unixepoch()' : ''}`,
+    WHERE user_id=? AND revision=? AND cuts+${income}+shop_credit-wages>=? ${available}`,
     )
-    .bind(id, revision, grillSpent(p.auto, p.power) + price)
+    .bind(id, revision, grillSpent(p.auto, p.power,p.line,p.neon,p.sauce) + price)
     .run();
   if (!result.meta.changes) throw new ApiError(409, 'upgrade_unavailable');
   return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
@@ -218,13 +231,12 @@ export async function linkPlayer(db: D1Database, old: number, id: number) {
     sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
     sql('DELETE FROM passport WHERE user_id=?', old),
     sql(
-      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,rookie,regular,ace,shop_credit,badge) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,rookie,regular,ace,shop_credit,badge FROM players WHERE user_id=?
+      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,${slots.join(',')},line,neon,sauce,shop_credit,badge) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,${slots.join(',')},line,neon,sauce,shop_credit,badge FROM players WHERE user_id=?
  ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1,
  shop_credit=players.shop_credit+excluded.shop_credit,badge=coalesce(players.badge,excluded.badge),
  paid_at=unixepoch(),wages=players.wages+excluded.wages,
- rookie=max(unixepoch(),players.rookie)+max(0,excluded.rookie-unixepoch()),
- regular=max(unixepoch(),players.regular)+max(0,excluded.regular-unixepoch()),
- ace=max(unixepoch(),players.ace)+max(0,excluded.ace-unixepoch()),
+ ${slots.map(k=>`${k}=max(unixepoch(),players.${k})+max(0,excluded.${k}-unixepoch())`).join(',')},
+ line=max(players.line,excluded.line),neon=max(players.neon,excluded.neon),sauce=max(players.sauce,excluded.sauce),
  auto=max(players.auto,excluded.auto),power=max(players.power,excluded.power),
  skin=CASE WHEN excluded.skin!=0 THEN excluded.skin ELSE players.skin END`,
       id,

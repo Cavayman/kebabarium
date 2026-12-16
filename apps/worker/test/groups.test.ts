@@ -232,7 +232,7 @@ it('settles closed grills once, clips expired shifts, limits idle time and cache
   expect(pair[0].earned + pair[1].earned).toBeLessThan(87005);
   const hire = await req(cookie, '/player/upgrade', 'POST', { revision: 0, kind: 'rookie' });
   expect(hire.wages).toBe(60);
-  await req(cookie, '/player/upgrade', 'POST', { revision: 1, kind: 'rookie' }, 409);
+  await req(cookie, '/player/upgrade', 'POST', { revision: 0, kind: 'rookie' }, 409);
   await env.DB.prepare('UPDATE players SET paid_at=unixepoch()-600,rookie=unixepoch()-300 WHERE user_id=?')
     .bind(id)
     .run();
@@ -289,4 +289,28 @@ it('spends a shop gift once without affecting cuts or the ranking', async () => 
   const hire = await req(cookie, '/player/upgrade', 'POST', { revision: 0, kind: 'rookie' });
   expect(hire).toMatchObject({ cuts: 0, shopCredit: 60, wages: 60 });
   await req(cookie, '/player/upgrade', 'POST', { revision: 1, kind: 'power' }, 409);
+});
+
+it('prices kitchen upgrades and settles four independent shifts before reusing a seat', async () => {
+  await seedDev();
+  const cookie = await login('kitchen');
+  const { id } = await req(cookie, '/player/start', 'POST', {});
+  await env.DB.prepare('UPDATE players SET shop_credit=7740 WHERE user_id=?').bind(id).run();
+  const buy = (revision:number,kind:string,status=200) => req(cookie,'/player/upgrade','POST',{revision,kind},status);
+  await buy(0,'line');
+  await buy(1,'neon');
+  await buy(2,'sauce');
+  for(let i=0;i<4;i++) await buy(3+i,'rookie');
+  await buy(7,'regular',409);
+  await env.DB.prepare('UPDATE players SET shop_credit=10000 WHERE user_id=?').bind(id).run();
+  await buy(7,'rookie',409);
+  await env.DB.prepare('UPDATE players SET paid_at=unixepoch()-10,rookie2=unixepoch()-3 WHERE user_id=?').bind(id).run();
+  const paid = await req(cookie,'/player/start','POST',{});
+  expect(paid.earned).toBeGreaterThanOrEqual(124);
+  expect(paid.earned).toBeLessThan(150);
+  expect(paid.wages).toBe(240);
+  const hired=await buy(7,'rookie');
+  expect(hired.rookie2).toBeGreaterThan(paid.rookie2);
+  expect(hired.rookie).toBe(paid.rookie);
+  expect(hired.wages).toBe(300);
 });

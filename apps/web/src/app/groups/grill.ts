@@ -65,6 +65,7 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
     last = 0,
     frame = 0,
     hit = -500;
+  let glow = 0;
   function draw(now: number) {
     frame = requestAnimationFrame(draw);
     if (document.hidden || now - last < 33 || (calm && last && now - hit > 500)) return;
@@ -73,6 +74,8 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
     const impact = calm ? 0 : Math.max(0, 1 - (now - hit) / 180);
     meat.scale.x = meat.scale.z = 1 - portion * 0.033 - 0.1 * impact;
     meat.rotation.z = impact * 0.08;
+    rim.intensity = 3.5 + glow * (1 + impact + (calm ? 0 : 0.22*Math.sin(now*0.003)));
+    metal.emissiveIntensity = glow * (0.08 + impact * 0.12);
     for (const b of bits) {
       const t = (now - b.start) / 1000;
       b.obj.visible = t >= 0 && t < 1.8;
@@ -84,6 +87,12 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
   }
   frame = requestAnimationFrame(draw);
   return {
+    illuminate(level: number, tint: string) {
+      glow = level;
+      rim.color.set(level ? tint : '#ff642b');
+      metal.emissive.set(tint);
+      last = 0;
+    },
     cut(progress: number) {
       portion = progress;
       hit = performance.now();

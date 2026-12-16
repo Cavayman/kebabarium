@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Shift } from '@kebabarium/shared';
 
 @Component({
@@ -6,12 +6,14 @@ import type { Shift } from '@kebabarium/shared';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './kitchen.scss',
   template: `
-    @for (i of slots; track i) {
+    @for (i of racks; track i) {
       @if (i < auto()) {
         <svg
           class="oven"
           viewBox="0 0 60 56"
-          [style.top.%]="((i + 0.5) * 100) / auto()"
+          [style.top.%]="(((i % 5) + 0.5) * 100) / rows(auto(), 5, i)"
+          [style.left.%]="1 + ((i - (i % 5)) / 5) * (23 / columns())"
+          [style.width]="'min(18cqh,' + 21 / columns() + 'cqw)'"
           [style.--delay]="-i * 0.32 + 's'"
         >
           <ellipse cx="30" cy="51" rx="24" ry="4" fill="#110b19" />
@@ -56,12 +58,16 @@ import type { Shift } from '@kebabarium/shared';
         </svg>
       }
     }
-    @for (k of crew(); track k; let i = $index) {
+    @for (k of crew(); track $index; let i = $index) {
       <svg
         class="chef"
         [class]="k"
         viewBox="0 0 80 80"
-        [style.top.%]="((i + 0.5) * 100) / crew().length"
+        [style.top.%]="(((i % 6) + 0.5) * 100) / rows(crew().length, 6, i)"
+        [style.right.%]="i >= 6 ? 13 : 1"
+        [style.width]="
+          'min(' + 92 / rows(crew().length, 6, i) + 'cqh,' + (crew().length > 6 ? 11 : 19) + 'cqw)'
+        "
         [style.--delay]="-i * 0.35 + 's'"
       >
         <ellipse cx="42" cy="74" rx="26" ry="4" fill="#100913" opacity=".7" />
@@ -90,8 +96,25 @@ import type { Shift } from '@kebabarium/shared';
             <path d="M29 34v4M50 34v4" stroke-width="5" stroke-linecap="round" />
             <path d="M21 42h6m25 0h6" stroke="#ff8178" stroke-width="4" />
             <g class="work">
-              <path d="M23 55L8 33" stroke="#643d32" stroke-width="5" />
-              <ellipse cx="9" cy="30" rx="6" ry="10" transform="rotate(-30 9 30)" fill="#ffd46c" />
+              <path d="M23 55L14 41" stroke="#362337" stroke-width="7" />
+              @if (k === 'rookie') {
+                <path d="M17 44L-1 50L-13 21L6 18Z" fill="#c6e5f1" />
+                <path d="M-10 22L1 48" stroke="white" />
+                <circle cx="2" cy="24" r="2" fill="#394b62" stroke="none" />
+              } @else if (k === 'regular') {
+                <path d="M18 43L6 48Q-11 20 -8 2Z" fill="#d4f6ff" />
+                <path d="M7 44L-5 13" stroke="white" />
+              } @else {
+                <path d="M19 42Q-2 26 -13 0Q-18 27 9 49Z" fill="#b3afff" />
+                <path d="M8 45Q-8 30 -12 10" stroke="#fff" />
+                <path d="M4 50L23 39" stroke="#ffcb57" stroke-width="4" />
+              }
+              <path
+                class="glint"
+                d="M-5 15l2 6 7 2-7 2-2 7-2-7-7-2 7-2Z"
+                fill="#fff"
+                stroke="none"
+              />
               <circle cx="23" cy="55" r="7" fill="#ffe5af" />
             </g>
           </g>
@@ -137,6 +160,11 @@ import type { Shift } from '@kebabarium/shared';
   `,
 })
 export class Kitchen {
+  readonly racks = Array.from({ length: 15 }, (_, i) => i);
+  readonly columns = computed(() => Math.max(1, Math.ceil(this.auto() / 5)));
+  rows(count: number, limit: number, index: number) {
+    return Math.min(limit, count - index + (index % limit));
+  }
   readonly slots = [0, 1, 2, 3, 4];
   readonly auto = input.required<number>();
   readonly crew = input.required<Shift[]>();

@@ -477,6 +477,7 @@ nav .chip {
   border-radius: 14px;
 }
 .grill {
+  container-type: size;
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in srgb, var(--aura) calc(9% + 5% * var(--power)), transparent),
@@ -564,4 +565,63 @@ nav .chip {
   .slash {
     display: none;
   }
+}
+.halo {
+  position: absolute;
+  width: min(88cqh, 58cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--aura);
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 5deg,
+    transparent 0deg 10deg,
+    color-mix(in srgb, currentColor 13%, transparent) 11deg 12deg,
+    transparent 14deg 20deg
+  );
+  box-shadow:
+    inset 0 0 35px color-mix(in srgb, currentColor 35%, transparent),
+    0 0 30px color-mix(in srgb, currentColor 25%, transparent);
+  border: 1px solid currentColor;
+  i {
+    position: absolute;
+    inset: 3%;
+    border-radius: 50%;
+    border-top: 3px solid currentColor;
+    clip-path: polygon(18% 0, 82% 0, 50% 50%);
+  }
+  i::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    background: #fff;
+    box-shadow: 0 0 12px 4px currentColor;
+    rotate: 45deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .halo {
+    animation: spin-grill 19s linear infinite;
+  }
+}
+.shop .timer {
+  color: #83efd0;
+}
+.shop button b {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.shop button {
+  gap: 8px;
+}
+.shop .badge {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+}
+.production {
+  font-size: 12px;
 }
