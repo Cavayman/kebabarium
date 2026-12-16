@@ -1,0 +1,53 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideTestI18n } from '../core/testing';
+import { ConfigStore } from '../core/config.store';
+import { amount } from './room';
+import { level, unlock } from './player';
+import { CutPage } from './cut.page';
+
+describe('Social game', () => {
+  it('parses bills in kopiykas without accepting fractional cents or exponents', () => {
+    expect(amount('120,09')).toBe(12009);
+    expect(amount('100000.00')).toBe(10000000);
+    for (const input of ['Infinity', '-1', '1.123', '100000.01', '12e1', '']) expect(amount(input)).toBe(0);
+  });
+  it('levels up at complete wrap milestones', () => {
+    expect([0, 9, 10, 39, 40, 90].map(level)).toEqual([1, 1, 2, 2, 3, 4]);
+    expect(unlock.filter((x) => x <= 40)).toHaveLength(4);
+  });
+  it('sends a single batch, keeping cuts made during the request', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
+    const f = TestBed.createComponent(CutPage);
+    const c = f.componentInstance;
+    const p = { id: 4321, name: 'Chef', guest: 1, items: [], skin: 0, revision: 0, cuts: 0 };
+    c.player.set(p);
+    const start = c.begin();
+    http.expectOne('/api/player/start').flush({});
+    await start;
+    c.slice();
+    const saving = c.save();
+    expect(c.save()).toBe(saving);
+    const req = http.expectOne('/api/player');
+    expect(req.request.body).toEqual({ revision: 0, delta: 1, skin: 0 });
+    c.extra.update((n) => n + 1);
+    req.flush({ ...p, revision: 1, cuts: 1 });
+    await saving;
+    expect(c.cuts()).toBe(2);
+    const again = c.save();
+    const retry = http.expectOne('/api/player');
+    expect(retry.request.body.revision).toBe(1);
+    retry.flush({ ...p, revision: 2, cuts: 2 });
+    await again;
+    expect(c.extra()).toBe(0);
+    f.destroy();
+    http.verify();
+    localStorage.removeItem('kb.round.4321');
+  });
+});

@@ -1,3 +1,64 @@
+.profile {
+  background: radial-gradient(ellipse at 5% 0%, #bd524334, transparent 58%), #ffffff08;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 62px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffae45, #c5407c);
+  font-size: 30px;
+  overflow: hidden;
+  box-shadow: 0 0 0 3px #ffa35942;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile h2 {
+  font-size: 19px;
+}
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.widgets button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 6px;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #69371699, #ae4c282b);
+  border: 1px solid #ffc17830;
+  padding: 12px;
+  color: #ffcb88;
+  cursor: pointer;
+}
+.widgets button + button {
+  background: linear-gradient(130deg, #47357f99, #5847ae26);
+  border-color: #ac99fe38;
+  color: #d8caff;
+}
+.widgets small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: inherit;
+}
+.widgets strong {
+  color: white;
+  font-size: 15px;
+}
+.widgets progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #ff9d40;
+}
 :host {
   display: block;
   height: 100%;
@@ -77,6 +138,27 @@ p {
 small {
   display: block;
   font-size: 12px;
+}
+.rooms,
+.guest {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 7px;
+  border-radius: 22px;
+}
+.rooms .chip {
+  flex: 1;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.guest {
+  margin-bottom: 12px;
+  color: var(--acc2);
+  font-size: 13px;
+}
+.empty input {
+  max-width: 310px;
 }
 .layout {
   display: grid;
@@ -252,6 +334,41 @@ kb-ninja {
   color: var(--acc2);
 }
 @media (max-width: 680px) {
+  .compact {
+    .intro {
+      margin: 0;
+    }
+    .intro p,
+    .switch h2 {
+      display: none;
+    }
+    .guest {
+      padding: 0;
+      margin: 0;
+    }
+    .switch {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding: 5px;
+    }
+    .switch button {
+      white-space: nowrap;
+      flex: none;
+    }
+    .switch strong {
+      max-width: 60vw;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .rooms .chip {
+      padding: 0 5px;
+      font-size: 12px;
+    }
+    .profile .chip {
+      font-size: 12px;
+      padding: 0 10px;
+    }
+  }
   main {
     padding: 16px 12px 64px;
   }

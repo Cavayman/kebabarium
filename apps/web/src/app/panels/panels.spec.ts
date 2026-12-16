@@ -76,7 +76,7 @@ describe('panels', () => {
     http.expectOne(() => true).flush({ items: [], threadsStatus: 'ok', now: '2026-11-06T09:00:00.000Z' });
     const changed = vi.fn();
     f.componentInstance.ratingsChanged.subscribe(changed);
-    vi.advanceTimersByTime(8000);
+    vi.advanceTimersByTime(20000);
     http.expectOne((r) => r.params.get('since') === '2026-11-06T09:00:00.000Z').flush({ items: [item('r2', 5, 1), item('r1', 2, null)], threadsStatus: 'ok', now: '' });
     f.detectChanges();
     expect(f.nativeElement.querySelector('.typing')).not.toBeNull();

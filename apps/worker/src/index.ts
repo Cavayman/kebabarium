@@ -9,6 +9,7 @@ import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { chatRoutes } from './routes/chat';
 import { groupRoutes } from './routes/groups';
+import { playerRoutes } from './routes/player';
 import { publicRoutes } from './routes/public';
 import { reviewRoutes } from './routes/reviews';
 import { apiBodyLimit, apiSecurityHeaders } from './security';
@@ -24,6 +25,7 @@ app.route('/api', authRoutes);
 app.route('/api', reviewRoutes);
 app.route('/api', chatRoutes);
 app.route('/api', groupRoutes);
+app.route('/api', playerRoutes);
 app.route('/api', adminRoutes);
 
 app.notFound((c) => {

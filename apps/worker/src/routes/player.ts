@@ -1,0 +1,151 @@
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import type { AppEnv } from '../env';
+import { body } from '../validate';
+import { ApiError } from '../errors';
+import { identity } from '../abuse/identity';
+import { isBanned } from '../abuse/rules';
+import { issueSession } from '../auth/session';
+
+export const playerRoutes = new Hono<AppEnv>();
+export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const guest = c.get('guest');
+  if (guest) c.set('user', { id: guest, role: 'user' });
+  if (!c.get('user')) throw new ApiError(401, 'player_required');
+  c.header('Cache-Control', 'private, no-store');
+  await next();
+};
+
+async function profile(db: D1Database, id: number) {
+  const [row, items] = await db.batch([
+    db
+      .prepare(
+        `SELECT u.id,coalesce(u.nickname,u.first_name,'★') AS name,
+      u.google_sub LIKE 'guest:%' AS guest,coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin,
+      coalesce(p.revision,0) revision FROM users u LEFT JOIN players p ON u.id=p.user_id WHERE u.id=?`,
+      )
+      .bind(id),
+    db
+      .prepare(
+        `SELECT p.id,p.name,c.slug city FROM passport s JOIN places p ON s.place_id=p.id
+      JOIN cities c ON c.id=p.city_id WHERE s.user_id=? AND p.status!='hidden' AND c.active=1 ORDER BY s.rowid DESC`,
+      )
+      .bind(id),
+  ]);
+  return { ...(row!.results[0] as Record<string, unknown>), items: items!.results };
+}
+playerRoutes.use('/player/*', async (c, next) => {
+  c.header('Cache-Control', 'private, no-store');
+  await next();
+});
+playerRoutes.get('/player', async (c) => {
+  const id = c.get('user')?.id ?? c.get('guest');
+  return c.json(id ? await profile(c.env.DB, id) : null);
+});
+playerRoutes.post('/player/guest', async (c) => {
+  const { name } = await body(
+    c,
+    z.object({
+      name: z
+        .string()
+        .trim()
+        .regex(/^[\p{L}\p{N}_.-]{2,24}$/u),
+    }),
+  );
+  if (c.get('user') || c.get('guest')) throw new ApiError(409, 'session_exists');
+  const db = c.env.DB,
+    who = await identity(c);
+  if (await isBanned(db, who)) throw new ApiError(403, 'banned');
+  const quota = await db
+    .prepare(
+      `INSERT INTO guest_limits VALUES(?,date('now'),1)
+ ON CONFLICT(ip) DO UPDATE SET day=excluded.day,n=CASE WHEN day=excluded.day THEN n+1 ELSE 1 END
+ WHERE day!=excluded.day OR n<25 RETURNING n`,
+    )
+    .bind(who.ipHash)
+    .first();
+  if (!quota) throw new ApiError(429, 'guest_limit');
+  const uid = crypto.randomUUID();
+  const guest = await db
+    .prepare("INSERT INTO users(google_sub,email,nickname,hide_from_leaderboard) VALUES(?,'',?,1) RETURNING id")
+    .bind('guest:' + uid, name)
+    .first<number>('id');
+  await issueSession(c, guest!);
+  return c.json(await profile(db, guest!), 201);
+});
+playerRoutes.post('/player/start', requirePlayer, async (c) => {
+  await c.env.DB.prepare('INSERT OR IGNORE INTO players(user_id) VALUES(?)').bind(c.get('user')!.id).run();
+  return c.json({ ok: true });
+});
+playerRoutes.put('/player', requirePlayer, async (c) => {
+  const id = c.get('user')!.id,
+    db = c.env.DB;
+  const { revision, delta, skin } = await body(
+    c,
+    z.object({
+      revision: z.number().int().nonnegative(),
+      delta: z.number().int().min(0).max(480),
+      skin: z.number().int().min(0).max(5),
+    }),
+  );
+  // Eight cuts/s, up to a minute of burst credit. The revision prevents duplicate awards.
+  const [_, saved] = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO players(user_id) VALUES(?)').bind(id),
+    db
+      .prepare(
+        `UPDATE players SET cuts=cuts+?,skin=?,revision=revision+1,
+ credit=min(480,credit+max(0,unixepoch()-tick)*8)-?,tick=unixepoch()
+ WHERE user_id=? AND revision=? AND min(480,credit+max(0,unixepoch()-tick)*8)>=?
+ AND cuts+?>=?`,
+      )
+      .bind(delta, skin, delta, id, revision, delta, delta, [0, 0, 0, 40, 120, 300][skin]!),
+  ]);
+  if (!saved?.meta.changes) throw new ApiError(409, 'sync_conflict');
+  return c.json(await profile(db, id));
+});
+playerRoutes.put('/player/stamps/:place', requirePlayer, async (c) => {
+  const db = c.env.DB,
+    id = c.get('user')!.id;
+  const result = await db
+    .prepare(
+      `INSERT OR IGNORE INTO passport SELECT ?,p.id FROM places p JOIN cities c ON c.id=p.city_id
+ WHERE p.id=? AND p.status='open' AND c.active=1`,
+    )
+    .bind(id, c.req.param('place'))
+    .run();
+  if (
+    !result.meta.changes &&
+    !(await db.prepare('SELECT 1 FROM passport WHERE user_id=? AND place_id=?').bind(id, c.req.param('place')).first())
+  )
+    throw new ApiError(404, 'missing');
+  return c.json(await profile(db, id));
+});
+
+// D1 batch is atomic. Existing account votes take priority. Never reuse a guest
+// row ID: old signed cookies must not acquire access to a linked Google identity.
+export async function linkPlayer(db: D1Database, old: number, id: number) {
+  const sql = (q: string, ...args: number[]) => db.prepare(q).bind(...args);
+  await db.batch([
+    sql(`INSERT OR IGNORE INTO friend_members SELECT group_id,? FROM friend_members WHERE user_id=?`, id, old),
+    sql('UPDATE friend_groups SET owner_id=? WHERE owner_id=?', id, old),
+    sql('UPDATE OR IGNORE friend_posts SET user_id=? WHERE user_id=?', id, old),
+    sql('DELETE FROM friend_members WHERE user_id=?', old),
+    sql('UPDATE outings SET host=? WHERE host=?', id, old),
+    sql('UPDATE OR IGNORE attendance SET user_id=? WHERE user_id=?', id, old),
+    sql('DELETE FROM attendance WHERE user_id=?', old),
+    sql('UPDATE room_messages SET author=? WHERE author=?', id, old),
+    sql('UPDATE shares SET debtor=? WHERE debtor=?', id, old),
+    sql('UPDATE shares SET payer=? WHERE payer=?', id, old),
+    sql("UPDATE shares SET state='declined' WHERE debtor=payer AND debtor=? AND state IN ('pending','accepted')", id),
+    sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
+    sql('DELETE FROM passport WHERE user_id=?', old),
+    sql(
+      `INSERT INTO players(user_id,cuts,skin) SELECT ?,cuts,skin FROM players WHERE user_id=?
+ ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1`,
+      id,
+      old,
+    ),
+    sql('DELETE FROM players WHERE user_id=?', old),
+    sql("UPDATE users SET nickname=NULL,google_sub='retired:'||id WHERE id=?", old),
+  ]);
+}

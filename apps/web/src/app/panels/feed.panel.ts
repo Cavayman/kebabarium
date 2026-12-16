@@ -13,7 +13,7 @@ export interface DropEvent {
 }
 
 type Filter = 'all' | ReviewSource;
-const POLL_MS = 8_000;
+const POLL_MS = 20_000;
 const TYPING_MS = 550;
 const GAP_MS = 1_600;
 const KEEP = 30;
@@ -27,6 +27,7 @@ const AVATAR_COLORS = ['#ff7a00', '#4f8cff', '#3ee07a', '#b06bff', '#ffb347', '#
   styleUrl: './feed.panel.scss',
 })
 export class FeedPanel {
+  readonly active = input(true);
   readonly city = input.required<string>();
   readonly drop = output<DropEvent>();
   readonly ratingsChanged = output<void>();
@@ -52,7 +53,8 @@ export class FeedPanel {
     effect(() => {
       const city = this.city();
       const filter = this.filter();
-      untracked(() => this.restart(city, filter));
+      const active=this.active();
+      untracked(() => active ? this.restart(city, filter) : this.stop());
     });
     // chat behaviour: keep the newest message in view
     afterRenderEffect(() => {
@@ -93,6 +95,7 @@ export class FeedPanel {
   }
 
   private fetchNew(city: string, filter: Filter): void {
+    if (!this.active()) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     if (this.sub && !this.sub.closed) return;
     if (!this.since) return this.restart(city,filter);

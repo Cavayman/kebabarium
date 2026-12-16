@@ -8,6 +8,7 @@ import { getUserById, isNicknameTaken, toMe, updateProfile, upsertGoogleUser } f
 import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { body } from '../validate';
+import { linkPlayer } from './player';
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -39,6 +40,8 @@ authRoutes.post('/auth/google', async (c) => {
     avatarUrl: p.picture ?? null,
     role: isAdminEmail(c.env.ADMIN_EMAILS, p.email) ? 'admin' : 'user',
   });
+  const guest = c.get('guest');
+  if (guest) await linkPlayer(c.env.DB, guest, user.id);
   await issueSession(c, user.id);
   const res: LoginResponse = {
     me: toMe(user),

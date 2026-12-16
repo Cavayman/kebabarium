@@ -80,6 +80,7 @@ export class HomePage {
   readonly origin = signal<{x:number; y:number; height:number} | null>(null);
   readonly guest = computed(() => this.meeting() ? this.places().find(p => p.id === this.selectedId()) : undefined);
   readonly slotsOpen = signal(false);
+  arcade(){void this.router.navigate(['/cut'],{queryParams:{city:this.city()}})}
   readonly mapFailed = signal(false);
   readonly canShowMap = computed(() => !this.mapFailed() &&
     (this.cfg.config()?.mapProvider === 'google' || webglAvailable()));

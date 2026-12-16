@@ -1,0 +1,187 @@
+<ng-container *transloco="let t; prefix: 'groups'">
+  @if (error()) {
+    <p role="alert">{{ t('roomError') }} <button class="chip" (click)="load()">↻</button></p>
+  }
+  @if (mode() === 'party') {
+    <section class="glass">
+      <div class="line">
+        <h2>{{ t('league') }}</h2>
+        <a class="chip acc" routerLink="/cut" [queryParams]="{ city: city() }">Cut Kebab ↗</a>
+      </div>
+      @for (m of members(); track m.id) {
+        <div class="line post">
+          <kb-ninja [place]="mascot(m.skin, m.cuts)" />
+          <div class="grow">
+            <strong>{{ name(m.id) }}</strong
+            ><small>{{ m.cuts }} ✦ · {{ m.guest ? t('guest') : t('player') }}</small>
+          </div>
+          <b>Lv. {{ level(m.cuts) }}</b>
+        </div>
+      }
+    </section>
+  } @else if (mode() === 'plans') {
+    <section class="glass">
+      <h2>{{ t('planTitle') }}</h2>
+      <input
+        class="field"
+        [attr.aria-label]="t('event')"
+        [placeholder]="t('event')"
+        maxlength="64"
+        [value]="title()"
+        (input)="title.set($any($event.target).value)"
+      />
+      <select
+        class="field"
+        [attr.aria-label]="t('spot')"
+        [value]="place()"
+        (change)="place.set(+$any($event.target).value)"
+      >
+        <option value="0">{{ t('spot') }} · {{ city() }}</option>
+        @for (p of open(); track p.id) {
+          <option [value]="p.id">{{ p.name }} · {{ p.address }}</option>
+        }
+      </select>
+      <label
+        >{{ t('localTime')
+        }}<input class="field" type="datetime-local" [value]="when()" (input)="when.set($any($event.target).value)"
+      /></label>
+      <button
+        class="chip acc"
+        [disabled]="busy() || !title().trim() || !place() || !start()"
+        (click)="send({ action: 'plan', title: title(), placeId: place(), starts: start() })"
+      >
+        ＋ {{ t('planTitle') }}
+      </button>
+    </section>
+    @for (p of data()?.plans; track p.id) {
+      <section class="glass">
+        <b>{{ p.starts * 1000 | date: 'dd.MM.yyyy · HH:mm' }}</b>
+        <h2>{{ p.title }}</h2>
+        <span>{{ p.name }} · {{ p.address }}</span>
+        <small>{{ t('organizer') }} {{ name(p.host) }}</small>
+        <small>{{ t('coming') }} {{ who(p.participants) || '—' }}</small>
+        <div class="row">
+          <button
+            class="chip"
+            [class.acc]="!going(p.participants)"
+            [disabled]="busy()"
+            (click)="send({ action: 'attend', key: p.id, going: !going(p.participants) })"
+          >
+            {{ t(going(p.participants) ? 'skip' : 'joinPlan') }}
+          </button>
+          @if (p.host === me() || owner() === me()) {
+            <button class="link" (click)="send({ action: 'cancel', key: p.id })">{{ t('cancelPlan') }}</button>
+          }
+        </div>
+      </section>
+    }
+  } @else if (mode() === 'debts') {
+    <section class="glass">
+      <h2>{{ t('bank') }}</h2>
+      <small>{{ t('bankHint') }}</small>
+      <input
+        class="field"
+        maxlength="64"
+        [attr.aria-label]="t('order')"
+        [placeholder]="t('order')"
+        [value]="bill()"
+        (input)="bill.set($any($event.target).value)"
+      />
+      <input
+        class="field"
+        inputmode="decimal"
+        maxlength="9"
+        [attr.aria-label]="t('amount')"
+        [placeholder]="t('amount')"
+        [value]="total()"
+        (input)="total.set($any($event.target).value)"
+      />
+      <div class="row">
+        @for (m of members(); track m.id) {
+          <button
+            class="chip"
+            [disabled]="m.id === me()"
+            [attr.aria-pressed]="selected().includes(m.id)"
+            [class.acc]="selected().includes(m.id)"
+            (click)="toggle(m.id)"
+          >
+            {{ name(m.id) }}
+          </button>
+        }
+      </div>
+      @if (selected().length < 2) {
+        <small>{{ t('needTwo') }}</small>
+      } @else if (portion()) {
+        <strong>{{ t('each') }} {{ money(portion()) }}</strong
+        ><small>{{ t('myPart') }} {{ money(portion() + remainder()) }}</small>
+      }
+      <button
+        class="chip acc"
+        [disabled]="busy() || !bill().trim() || !portion() || selected().length < 2 || selected().length > 20"
+        (click)="split()"
+      >
+        {{ t('split') }}
+      </button>
+      @if (saved()) {
+        <b role="status">{{ t('requested') }}</b>
+      }
+    </section>
+    @for (d of data()?.debts; track d.id) {
+      <section class="glass">
+        <div class="line">
+          <h2>{{ d.label }}</h2>
+          <b>{{ money(d.cents) }}</b>
+        </div>
+        <span>{{ name(d.debtor) }} → {{ name(d.payer) }}</span
+        ><small>{{ t(d.state) }}</small>
+        <div class="row">
+          @if (d.state === 'pending') {
+            @if (d.debtor === me()) {
+              <button
+                class="chip acc"
+                [disabled]="busy()"
+                (click)="send({ action: 'settle', key: d.id, state: 'accepted' })"
+              >
+                {{ t('accept') }}
+              </button>
+            }
+            <button class="chip" [disabled]="busy()" (click)="send({ action: 'settle', key: d.id, state: 'declined' })">
+              {{ t(d.debtor === me() ? 'decline' : 'cancel') }}
+            </button>
+          } @else if (d.payer === me()) {
+            <button class="chip acc" [disabled]="busy()" (click)="send({ action: 'settle', key: d.id, state: 'paid' })">
+              {{ t('paid') }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+  } @else if (mode() === 'talk') {
+    <section class="glass">
+      <h2>{{ t('talk') }}</h2>
+      <form class="row" (submit)="$event.preventDefault(); send({ action: 'say', message: text() })">
+        <input
+          class="field grow"
+          maxlength="280"
+          required
+          [attr.aria-label]="t('say')"
+          [placeholder]="t('say')"
+          [value]="text()"
+          (input)="text.set($any($event.target).value)"
+        />
+        <button class="chip acc" [attr.aria-label]="t('send')" [disabled]="busy() || !text().trim()">➤</button>
+      </form>
+      @for (msg of data()?.messages; track msg.id) {
+        <div class="post">
+          <b>{{ name(msg.author) }}</b> · {{ msg.created * 1000 | date: 'dd.MM HH:mm' }}
+          @if (me() === msg.author || me() === owner()) {
+            <button class="link" (click)="send({ action: 'erase', key: msg.id })">{{ t('delete') }}</button>
+          }
+          <p>{{ msg.message }}</p>
+        </div>
+      } @empty {
+        <p>{{ t('firstMessage') }}</p>
+      }
+    </section>
+  }
+</ng-container>

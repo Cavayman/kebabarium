@@ -1,14 +1,14 @@
-<main *transloco="let t; prefix: 'groups'">
+<main *transloco="let t; prefix: 'groups'" [class.compact]="current() && !admin">
   <header>
     <a class="chip glass" [routerLink]="admin ? ['/admin'] : ['/', city()]">← {{ t('back') }}</a>
-    <a class="brand" routerLink="/"><kb-logo-mark /> {{ t('brand') }}</a>
+    <a class="chip acc" routerLink="/cut" [queryParams]="{ city: city() }">✦ Cut Kebab</a>
   </header>
   <div class="intro">
     <div>
       <h1>{{ t(admin ? 'moderation' : 'title') }}</h1>
       <p>{{ t(admin ? 'moderationHint' : 'hint') }}</p>
     </div>
-    @if (auth.me()) {
+    @if (me()) {
       <button class="chip" (click)="refresh()" [disabled]="busy()">↻ {{ t('refresh') }}</button>
     }
   </div>
@@ -18,7 +18,13 @@
   @if (busy()) {
     <div class="loading" role="status">{{ t('loading') }}</div>
   }
-  @if (auth.me(); as me) {
+  @if (me(); as me) {
+    @if (!auth.me()) {
+      <div class="line guest">
+        <span>{{ players.player()?.name }} · {{ t('guest') }}</span>
+        <button class="chip" (click)="ui.loginOpen.set(true)">{{ t('saveGoogle') }}</button>
+      </div>
+    }
     @if (decision(); as d) {
       <dialog #modal class="glass" aria-labelledby="question" (cancel)="decision.set(null)">
         <strong>{{ d.group.name }}</strong>
@@ -86,7 +92,24 @@
               [value]="title()"
               (input)="title.set($any($event.target).value)"
             />
-            <button class="chip acc wide" [disabled]="busy() || title().trim().length < 2" (click)="create()">
+            <label
+              ><small>{{ t('slug') }}</small>
+              <input
+                class="field"
+                maxlength="32"
+                placeholder="sykhiv-crew"
+                [value]="slug()"
+                (input)="slug.set($any($event.target).value.toLowerCase())"
+              />
+            </label>
+            @if (!slugValid()) {
+              <small>{{ t('slugRule') }}</small>
+            }
+            <button
+              class="chip acc wide"
+              [disabled]="busy() || !slugValid() || title().trim().length < 2"
+              (click)="create()"
+            >
               + {{ t('create') }}
             </button>
             <h2 class="join">{{ t(invite() ? 'invited' : 'join') }}</h2>
@@ -104,19 +127,76 @@
         </aside>
         <div class="stack">
           @if (current(); as g) {
-            <section class="glass">
-              <div class="line">
-                <h2>{{ g.name }}</h2>
-                <small>{{ t('members') }} · {{ g.members }}</small>
+            <section class="glass profile">
+              <div class="row">
+                <span class="avatar">
+                  @if (board()?.photo) {
+                    <img [src]="board()!.photo" alt="" />
+                  } @else {
+                    🌯
+                  }
+                </span>
+                <div class="grow">
+                  <h2>{{ g.name }}</h2>
+                  <small
+                    >{{ t('members') }} · {{ g.members }}
+                    @if (g.slug) {
+                      · /{{ g.slug }}
+                    }
+                  </small>
+                </div>
+                @if (board()?.invite) {
+                  <button class="chip" (click)="manage('rename')" [attr.aria-label]="t('rename')">✎</button>
+                }
               </div>
               @if (g.locked) {
                 <p>{{ t('locked') }}</p>
               }
               @if (board(); as b) {
+                @if (b.invite) {
+                  <div class="row">
+                    <button class="chip acc" (click)="copy()">↗ {{ t('copy') }}</button>
+                    <input
+                      hidden
+                      #file
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      (change)="changePhoto(file)"
+                    />
+                    <button class="chip" [disabled]="busy()" (click)="file.click()">＋ {{ t('photo') }}</button>
+                  </div>
+                }
+                @if (roomMode() === 'board') {
+                  <div class="widgets">
+                    <button (click)="roomMode.set('party')">
+                      <small>✦ {{ t('team') }}</small
+                      ><strong>{{ wraps() }} / {{ goal() }} 🌯</strong
+                      ><progress [value]="totalCuts() % 100" max="100"></progress>
+                      @if (b.members[0]; as m) {
+                        @if (m.cuts) {
+                          <small>👑 {{ m.name }} · {{ m.cuts }} ✦</small>
+                        }
+                      }
+                    </button>
+                    <button (click)="roomMode.set('plans')">
+                      <small>◷ {{ t('nextMeet') }}</small>
+                      @if (b.next; as event) {
+                        <strong>{{ event.starts * 1000 | date: 'dd.MM · HH:mm' }}</strong
+                        ><small>{{ event.title }} · {{ event.name }}</small>
+                      } @else {
+                        <strong>＋ {{ t('plans') }}</strong
+                        ><small>{{ t('hungry') }}</small>
+                      }
+                    </button>
+                  </div>
+                }
                 <details>
                   <summary>{{ t('manage') }}</summary>
                   @if (b.invite) {
                     <p>{{ t('inviteHint') }}</p>
+                    @if (b.photo) {
+                      <button class="chip" [disabled]="busy()" (click)="changePhoto()">{{ t('removePhoto') }}</button>
+                    }
                     <input
                       class="field"
                       readonly
@@ -150,124 +230,144 @@
               }
             </section>
             @if (board()) {
-              <section id="compose" class="glass">
-                @if (spot(); as picked) {
-                  <div class="line">
-                    <h2>{{ picked.name }}</h2>
-                    <button class="chip" (click)="cancel()">{{ t('cancel') }}</button>
-                  </div>
-                  <small>{{ picked.address }}</small>
-                  <div class="row">
-                    <div class="stars">
-                      @for (n of [1, 2, 3, 4, 5]; track n) {
-                        <button
-                          [class.lit]="n <= (stars() ?? 0)"
-                          [attr.aria-pressed]="stars() === n"
-                          [attr.aria-label]="n + ' / 5'"
-                          (click)="stars.set(stars() === n ? null : n)"
-                        >
-                          ★
-                        </button>
-                      }
+              <div class="rooms glass">
+                @for (tab of tabs; track tab) {
+                  <button class="chip" [class.acc]="roomMode() === tab" (click)="roomMode.set(tab)">
+                    {{ t(tab) }}
+                  </button>
+                }
+              </div>
+              @if (roomMode() !== 'board') {
+                <kb-room
+                  [mode]="roomMode()"
+                  [group]="g.id"
+                  [owner]="g.ownerId"
+                  [me]="me.id"
+                  [members]="board()!.members"
+                  [places]="places()"
+                  [city]="city()"
+                  (upcoming)="setNext(g.id, $event)"
+                />
+              } @else {
+                <section id="compose" class="glass">
+                  @if (spot(); as picked) {
+                    <div class="line">
+                      <h2>{{ picked.name }}</h2>
+                      <button class="chip" (click)="cancel()">{{ t('cancel') }}</button>
                     </div>
-                    <small>{{ t(stars() ? 'yourVote' : 'unrated') }}</small>
-                  </div>
-                  @if (stars() && !note().trim()) {
-                    <button class="quip" (click)="note.set(t('quip' + stars()))">＋ {{ t('quip' + stars()) }}</button>
-                  }
-                  <textarea
-                    class="field"
-                    maxlength="280"
-                    rows="2"
-                    [placeholder]="t('comment')"
-                    [attr.aria-label]="t('comment')"
-                    [value]="note()"
-                    (input)="note.set($any($event.target).value)"
-                  ></textarea>
-                  <div class="row">
-                    <button class="chip acc" (click)="publish()" [disabled]="busy()">{{ t('publish') }}</button
-                    ><small>{{ g.name }} · {{ t('private') }}</small>
-                  </div>
-                } @else {
-                  <h2>{{ t('share') }}</h2>
-                  <div class="search">
-                    <select
+                    <small>{{ picked.address }}</small>
+                    <div class="row">
+                      <div class="stars">
+                        @for (n of [1, 2, 3, 4, 5]; track n) {
+                          <button
+                            [class.lit]="n <= (stars() ?? 0)"
+                            [attr.aria-pressed]="stars() === n"
+                            [attr.aria-label]="n + ' / 5'"
+                            (click)="stars.set(stars() === n ? null : n)"
+                          >
+                            ★
+                          </button>
+                        }
+                      </div>
+                      <small>{{ t(stars() ? 'yourVote' : 'unrated') }}</small>
+                    </div>
+                    @if (stars() && !note().trim()) {
+                      <button class="quip" (click)="note.set(t('quip' + stars()))">＋ {{ t('quip' + stars()) }}</button>
+                    }
+                    <textarea
                       class="field"
-                      [value]="city()"
-                      [attr.aria-label]="t('city')"
-                      (change)="changeCity($any($event.target).value)"
-                      [disabled]="busy()"
-                    >
-                      @for (c of cfg.cities(); track c.id) {
-                        <option [value]="c.slug">{{ c.name }}</option>
+                      maxlength="280"
+                      rows="2"
+                      [placeholder]="t('comment')"
+                      [attr.aria-label]="t('comment')"
+                      [value]="note()"
+                      (input)="note.set($any($event.target).value)"
+                    ></textarea>
+                    <div class="row">
+                      <button class="chip acc" (click)="publish()" [disabled]="busy()">{{ t('publish') }}</button
+                      ><small>{{ g.name }} · {{ t('private') }}</small>
+                    </div>
+                  } @else {
+                    <h2>{{ t('share') }}</h2>
+                    <div class="search">
+                      <select
+                        class="field"
+                        [value]="city()"
+                        [attr.aria-label]="t('city')"
+                        (change)="changeCity($any($event.target).value)"
+                        [disabled]="busy()"
+                      >
+                        @for (c of cfg.cities(); track c.id) {
+                          <option [value]="c.slug">{{ c.name }}</option>
+                        }
+                      </select>
+                      <input
+                        class="field"
+                        type="search"
+                        [placeholder]="t('search')"
+                        [attr.aria-label]="t('search')"
+                        [value]="query()"
+                        (input)="query.set($any($event.target).value)"
+                      />
+                    </div>
+                    @if (query().trim()) {
+                      @for (p of results(); track p.id) {
+                        <button class="result" (click)="pick(p)">
+                          {{ p.name }} <small>{{ p.address }}</small>
+                        </button>
+                      } @empty {
+                        <p>{{ t('notFound') }}</p>
                       }
-                    </select>
-                    <input
-                      class="field"
-                      type="search"
-                      [placeholder]="t('search')"
-                      [attr.aria-label]="t('search')"
-                      [value]="query()"
-                      (input)="query.set($any($event.target).value)"
-                    />
-                  </div>
-                  @if (query().trim()) {
-                    @for (p of results(); track p.id) {
-                      <button class="result" (click)="pick(p)">
-                        {{ p.name }} <small>{{ p.address }}</small>
-                      </button>
-                    } @empty {
-                      <p>{{ t('notFound') }}</p>
                     }
                   }
+                </section>
+                <div class="seg">
+                  <button [class.on]="!ranked()" (click)="ranked.set(false)">{{ t('feed') }}</button>
+                  <button [class.on]="ranked()" (click)="ranked.set(true)">{{ t('top') }}</button>
+                </div>
+                @if (ranked()) {
+                  <small>{{ t('formula') }}</small>
                 }
-              </section>
-              <div class="seg">
-                <button [class.on]="!ranked()" (click)="ranked.set(false)">{{ t('feed') }}</button>
-                <button [class.on]="ranked()" (click)="ranked.set(true)">{{ t('top') }}</button>
-              </div>
-              @if (ranked()) {
-                <small>{{ t('formula') }}</small>
-              }
-              @for (card of cards(); track card.place.placeId; let index = $index) {
-                <section class="glass card">
-                  <div class="line">
-                    <kb-ninja [place]="card.actor" />
-                    <div class="grow">
-                      <a [routerLink]="['/', card.place.city, 'place', card.place.placeId]">
-                        @if (ranked()) {
-                          <b>#{{ index + 1 }}</b>
+                @for (card of cards(); track card.place.placeId; let index = $index) {
+                  <section class="glass card">
+                    <div class="line">
+                      <kb-ninja [place]="card.actor" />
+                      <div class="grow">
+                        <a [routerLink]="['/', card.place.city, 'place', card.place.placeId]">
+                          @if (ranked()) {
+                            <b>#{{ index + 1 }}</b>
+                          }
+                          {{ card.place.name }} ↗</a
+                        >
+                        <small>{{ card.place.city }} · {{ card.place.address }}</small>
+                      </div>
+                      <div>
+                        <strong class="rating">★ {{ card.score?.toFixed(1) ?? '—' }}</strong
+                        ><small>{{ t('votes') }} · {{ card.count }}</small>
+                      </div>
+                    </div>
+                    @for (entry of card.entries; track entry.id) {
+                      <div class="post">
+                        <strong>{{ author(entry.userId) }}</strong>
+                        @if (entry.stars) {
+                          <b> ★ {{ entry.stars }}</b>
                         }
-                        {{ card.place.name }} ↗</a
-                      >
-                      <small>{{ card.place.city }} · {{ card.place.address }}</small>
-                    </div>
-                    <div>
-                      <strong class="rating">★ {{ card.score?.toFixed(1) ?? '—' }}</strong
-                      ><small>{{ t('votes') }} · {{ card.count }}</small>
-                    </div>
-                  </div>
-                  @for (entry of card.entries; track entry.id) {
-                    <div class="post">
-                      <strong>{{ author(entry.userId) }}</strong>
-                      @if (entry.stars) {
-                        <b> ★ {{ entry.stars }}</b>
-                      }
-                      @if (entry.userId === me.id || me.id === g.ownerId) {
-                        <button class="link" (click)="manage('delete', entry.id)">{{ t('delete') }}</button>
-                      }
-                      @if (entry.note) {
-                        <p>{{ entry.note }}</p>
-                      }
-                    </div>
-                  }
-                  <button class="chip" (click)="edit(card.place)">{{ t('vote') }}</button>
-                </section>
-              } @empty {
-                <section class="glass empty">
-                  <kb-icon name="pin" [size]="30" />
-                  <p>{{ t(ranked() ? 'noVotes' : 'empty') }}</p>
-                </section>
+                        @if (entry.userId === me.id || me.id === g.ownerId) {
+                          <button class="link" (click)="manage('delete', entry.id)">{{ t('delete') }}</button>
+                        }
+                        @if (entry.note) {
+                          <p>{{ entry.note }}</p>
+                        }
+                      </div>
+                    }
+                    <button class="chip" (click)="edit(card.place)">{{ t('vote') }}</button>
+                  </section>
+                } @empty {
+                  <section class="glass empty">
+                    <kb-icon name="pin" [size]="30" />
+                    <p>{{ t(ranked() ? 'noVotes' : 'empty') }}</p>
+                  </section>
+                }
               }
             }
           } @else if (!busy()) {
@@ -285,7 +385,22 @@
       <kb-icon name="users" [size]="38" />
       <h2>{{ t(invite() ? 'invited' : 'first') }}</h2>
       <p>{{ t('loginHint') }}</p>
-      <button class="chip acc" (click)="ui.loginOpen.set(true)">{{ t('login') }}</button>
+      @if (!admin) {
+        <input
+          class="field"
+          maxlength="24"
+          [attr.aria-label]="t('nick')"
+          [placeholder]="t('nick')"
+          [value]="nick()"
+          (input)="nick.set($any($event.target).value)"
+          (keydown.enter)="enter()"
+        />
+        <small>{{ t('nickHint') }}</small>
+        <button class="chip acc" [disabled]="!nickValid() || busy() || entering()" (click)="enter()">
+          {{ t(invite() ? 'join' : 'enter') }}
+        </button>
+      }
+      <button class="chip" (click)="ui.loginOpen.set(true)">{{ t('login') }}</button>
     </section>
   }
 </main>

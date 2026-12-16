@@ -1,0 +1,179 @@
+import { Component, ChangeDetectionStrategy, computed, signal, input, inject, effect, untracked } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { TranslocoDirective } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
+import type { PlaceSummary } from '@kebabarium/shared';
+import { level, mascot } from './player';
+import { Ninja } from '../ninja/ninja';
+import { output } from '@angular/core';
+
+interface Member {
+  id: number;
+  name: string;
+  cuts: number;
+  skin: number;
+  guest: number;
+}
+interface Activity {
+  plans: {
+    id: number;
+    title: string;
+    starts: number;
+    host: number;
+    name: string;
+    address: string;
+    participants: string | null;
+  }[];
+  debts: { id: number; label: string; debtor: number; payer: number; cents: number; state: string }[];
+  messages: { id: number; message: string; author: number; created: number }[];
+}
+export function amount(text: string) {
+  if (!/^\d{1,6}([.,]\d{1,2})?$/.test(text)) return 0;
+  const cents = Math.round(Number(text.replace(',', '.')) * 100);
+  return cents <= 10000000 ? cents : 0;
+}
+@Component({
+  selector: 'kb-room',
+  imports: [TranslocoDirective, DatePipe, Ninja, RouterLink],
+  templateUrl: './room.html',
+  styleUrls: ['./groups.page.scss', './room.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RoomPanel {
+  readonly upcoming = output<Activity['plans'][number] | null>();
+  readonly mode = input.required<string>();
+  readonly group = input.required<string>();
+  readonly owner = input.required<number>();
+  readonly me = input.required<number>();
+  readonly members = input.required<Member[]>();
+  readonly places = input.required<PlaceSummary[]>();
+  readonly city = input.required<string>();
+  readonly level = level;
+  readonly mascot = mascot;
+  readonly open = computed(() =>
+    this.places()
+      .filter((p) => p.status === 'open')
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
+  readonly data = signal<Activity | null>(null);
+  readonly text = signal('');
+  readonly title = signal('');
+  readonly when = signal('');
+  readonly place = signal(0);
+  readonly bill = signal('');
+  readonly total = signal('');
+  readonly excluded = signal<number[]>([]);
+  readonly selected = computed(() =>
+    this.members()
+      .filter((m) => !this.excluded().includes(m.id))
+      .map((m) => m.id),
+  );
+  readonly portion = computed(() => Math.floor(amount(this.total()) / Math.max(1, this.selected().length)));
+  readonly remainder = computed(() => amount(this.total()) - this.portion() * this.selected().length);
+  readonly busy = signal(false);
+  readonly error = signal(false);
+  readonly saved = signal(false);
+  readonly start = computed(() => Math.floor(Date.parse(this.when()) / 1000) || 0);
+  private http = inject(HttpClient);
+  private seq = 0;
+  private nonce = '';
+  private previous = '';
+  private get path() {
+    return '/api/groups/' + this.group() + '/activity';
+  }
+  constructor() {
+    effect((clean) => {
+      const mode = this.mode();
+      this.group();
+      if (mode === 'party') return;
+      untracked(() => void this.load());
+      const timer =
+        mode === 'talk'
+          ? setInterval(() => {
+              if (!document.hidden && !this.busy()) void this.load(true);
+            }, 15000)
+          : null;
+      clean(() => {
+        if (timer) clearInterval(timer);
+        this.seq++;
+      });
+    });
+  }
+  async load(chatOnly = false) {
+    const ticket = ++this.seq;
+    try {
+      if (chatOnly && this.data()) {
+        const { messages } = await firstValueFrom(this.http.get<Pick<Activity, 'messages'>>(this.path + '?only=chat'));
+        if (ticket === this.seq) this.data.update((data) => (data ? { ...data, messages } : null));
+        return;
+      }
+      const result = await firstValueFrom(this.http.get<Activity>(this.path));
+      if (ticket === this.seq) {
+        this.data.set(result);
+        this.error.set(false);
+        this.upcoming.emit(result.plans.find((x) => x.starts * 1000 >= Date.now()) ?? null);
+      }
+    } catch {
+      if (ticket === this.seq) {
+        this.error.set(true);
+        this.data.set(null);
+      }
+    }
+  }
+  name(id: number) {
+    return (this.members().find((m) => m.id === id)?.name ?? '') + ' #' + id;
+  }
+  going(list: string | null) {
+    return list?.split(',').includes(String(this.me())) ?? false;
+  }
+  who(list: string | null) {
+    return list
+      ?.split(',')
+      .map((x) => this.name(Number(x)))
+      .join(', ');
+  }
+  money(c: number) {
+    return (c / 100).toFixed(2) + ' ₴';
+  }
+  toggle(id: number) {
+    this.excluded.update((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
+    this.saved.set(false);
+  }
+  split() {
+    const draft = { action: 'split', members: this.selected(), label: this.bill().trim(), cents: amount(this.total()) };
+    const key = JSON.stringify(draft);
+    if (this.previous !== key) {
+      this.previous = key;
+      this.nonce = crypto.randomUUID();
+    }
+    void this.send({ ...draft, nonce: this.nonce });
+  }
+  async send(cmd: { action: string; [key: string]: unknown }) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(false);
+    this.saved.set(false);
+    this.seq++;
+    try {
+      await firstValueFrom(this.http.post(this.path, cmd));
+      if (cmd.action === 'say') this.text.set('');
+      if (cmd.action === 'plan') {
+        this.title.set('');
+        this.when.set('');
+      }
+      if (cmd.action === 'split') {
+        this.previous = '';
+        this.total.set('');
+        this.bill.set('');
+        this.saved.set(true);
+      }
+      await this.load();
+    } catch {
+      this.error.set(true);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

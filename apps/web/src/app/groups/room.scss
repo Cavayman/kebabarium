@@ -1,0 +1,31 @@
+:host {
+  display: grid;
+  gap: 12px;
+  height: auto;
+  overflow: visible;
+  background: none;
+  min-width: 0;
+}
+section {
+  min-width: 0;
+}
+select.field {
+  width: 100%;
+  max-width: none;
+}
+label {
+  font-size: 13px;
+  color: var(--dim);
+}
+.chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+input {
+  max-width: 100%;
+  min-width: 0;
+}
+form {
+  flex-wrap: nowrap;
+}

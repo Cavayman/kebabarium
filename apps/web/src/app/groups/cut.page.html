@@ -1,0 +1,134 @@
+<main *transloco="let t; prefix: 'groups'">
+  <header>
+    <a class="glass chip" [routerLink]="['/', city]">← {{ t('map') }}</a
+    ><strong>Cut Kebab</strong
+    ><a class="glass chip" routerLink="/groups" [queryParams]="{ city: city }">{{ t('title') }} ↗</a>
+  </header>
+  @if (error()) {
+    <div role="alert">
+      {{ t(error()) }} <button class="chip" (click)="error() === 'offline' ? save() : init()">↻</button>
+    </div>
+  }
+  @if (loading()) {
+    <p>{{ t('loading') }}</p>
+  } @else if (player(); as p) {
+    <section class="glass stats">
+      <div class="line">
+        <b>{{ p.name }} · Lv. {{ lvl() }}</b
+        ><span>{{ cuts() }} ✦</span>
+      </div>
+      <progress [value]="cuts() - 10 * (lvl() - 1) ** 2" [max]="target() - 10 * (lvl() - 1) ** 2"></progress>
+      <div class="line">
+        <small>{{ t('next') }} {{ target() - cuts() }} ✦</small><small>{{ extra() ? t('saving') : t('synced') }}</small>
+      </div>
+    </section>
+    <nav class="glass">
+      @for (k of ['cook', 'hero', 'book']; track k) {
+        <button class="chip" [class.acc]="tab() === k" (click)="change(k)">{{ t(k) }}</button>
+      }
+    </nav>
+    @if (tab() === 'cook') {
+      <section class="glass play">
+        <div class="line">
+          <b>🌯 × {{ Math.floor(cuts() / 10) }}</b
+          ><b [class.hot]="streak() >= 5">{{ streak() >= 5 ? '🔥' : '✧' }} {{ streak() }} COMBO</b>
+        </div>
+        <button
+          class="grill"
+          [attr.aria-label]="t('cut')"
+          (pointerdown)="down($event)"
+          (pointermove)="move($event)"
+          (pointerup)="up()"
+          (pointercancel)="up()"
+          (click)="$event.detail === 0 && slice()"
+        >
+          <canvas #grill [hidden]="!grilled()"></canvas>
+          @if (!grilled()) {
+            <span class="fallback">🥙</span>
+          }
+          @if (streak()) {
+            <span class="gain" [style.left.%]="32 + (cuts() % 5) * 8">+1 ✦</span>
+          }
+        </button>
+        <div class="meter">
+          @for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track n) {
+            <i [class.fill]="cuts() % 10 >= n"></i>
+          }
+        </div>
+        <h2>{{ t(cuts() > 0 && cuts() % 10 === 0 ? 'wrapped' : 'cut') }}</h2>
+        <small>{{ t('cookHint') }}</small>
+      </section>
+    } @else if (tab() === 'hero') {
+      <section class="glass">
+        <div class="line">
+          <h2>{{ names[skin()] }}</h2>
+          <button class="chip" (click)="yaw.update(turn)" [attr.aria-label]="t('turn')">⟳</button>
+        </div>
+        <div class="portrait">
+          <kb-stage [actors]="actors()" [portrait]="true" [yaw]="yaw()" (active)="ready.set($event)" />
+          @if (!ready()) {
+            <kb-ninja [place]="actors()[0]!.place" />
+          }
+        </div>
+        <div class="skins">
+          @for (s of names; track s; let i = $index) {
+            <button
+              class="chip"
+              [class.acc]="skin() === i"
+              [disabled]="busy() || cuts() < unlock[i]!"
+              (click)="choose(i)"
+            >
+              {{ s }}
+              @if (cuts() < unlock[i]!) {
+                <small>{{ unlock[i] }} ✦</small>
+              }
+            </button>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="glass">
+        <h2>{{ t('collection') }} · {{ p.items.length }}</h2>
+        <p>{{ t('stampHint') }}</p>
+        @if (stampName()) {
+          <button class="chip acc" [disabled]="busy()" (click)="collect()">
+            ＋ {{ t('stamp') }} · {{ stampName() }}
+          </button>
+        }
+        @for (i of p.items; track i.id) {
+          <a class="stamp" [routerLink]="['/', i.city, 'place', i.id]"><b>✦</b> {{ i.name }} ↗</a>
+        } @empty {
+          <a class="chip acc" [routerLink]="['/', city]">{{ t('map') }}</a>
+        }
+      </section>
+    }
+    @if (p.guest) {
+      <button class="chip glass save" (click)="login()" [disabled]="busy()">{{ t('saveGoogle') }}</button>
+    }
+  } @else {
+    <section class="glass intro">
+      <div class="portrait">
+        <kb-stage [actors]="actors()" [portrait]="true" (active)="ready.set($event)" />
+        @if (!ready()) {
+          <kb-ninja [place]="actors()[0]!.place" />
+        }
+      </div>
+      <h1>{{ t(stamp ? 'collection' : 'cutTitle') }}</h1>
+      <p>{{ t(stamp ? 'stampHint' : 'gameHint') }}</p>
+      <input
+        class="field"
+        [attr.aria-label]="t('nick')"
+        [placeholder]="t('nick')"
+        maxlength="24"
+        [value]="nick()"
+        (input)="nick.set($any($event.target).value)"
+        (keydown.enter)="join()"
+      />
+      <small>{{ t('nickHint') }}</small>
+      <button class="chip acc" [disabled]="busy() || !valid()" (click)="join()">
+        {{ t(stamp ? 'stamp' : 'play') }} →
+      </button>
+      <button class="chip" (click)="login()">{{ t('login') }}</button>
+    </section>
+  }
+</main>

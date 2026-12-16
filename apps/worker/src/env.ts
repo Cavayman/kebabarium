@@ -23,4 +23,4 @@ export interface SessionUser {
   role: 'user' | 'admin';
 }
 
-export type AppEnv = { Bindings: Env; Variables: { user: SessionUser | null } };
+export type AppEnv = { Bindings: Env; Variables: { user: SessionUser | null; guest: number | null } };

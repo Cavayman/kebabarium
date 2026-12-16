@@ -17,7 +17,9 @@ export const csrfGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const withUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   const s = await readSession(c);
   const user = s ? await getUserById(c.env.DB, s.userId) : null;
-  c.set('user', user ? { id: user.id, role: user.role } : null);
+  // A room session grants no public review, city chat or admin privileges.
+  c.set('guest', user?.googleSub.startsWith('guest:') ? user.id : null);
+  c.set('user', user && !user.googleSub.includes(':') ? { id: user.id, role: user.role } : null);
   await next();
 };
 

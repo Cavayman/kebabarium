@@ -1,0 +1,105 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+// One draw call for the grilled layers. A small, reusable pool for falling slices.
+export function roast(canvas: HTMLCanvasElement) {
+  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setSize(300, 320, false);
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-2.6, 2.6, 2.77, -2.77, 0.1, 50);
+  camera.position.set(0, 1.55, 9);
+  camera.lookAt(0, 0, 0);
+  const light = new T.DirectionalLight(0xffe5bc, 2.7);
+  light.position.set(-4, 5, 4);
+  const rim = new T.DirectionalLight(0xff642b, 3.5);
+  rim.position.set(2, 1, -2);
+  scene.add(light, rim, new T.HemisphereLight(0xffefd8, 0xaa4730, 1.65));
+  const meat = new T.Group();
+  scene.add(meat);
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 });
+  const metal = new T.MeshStandardMaterial({ color: 0xe9e6ea, metalness: 0.45, roughness: 0.27 });
+  const layers: T.BufferGeometry[] = [];
+  let seed = 12;
+  const rand = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
+  const col = new T.Color();
+  for (let i = 0; i < 42; i++) {
+    const y = -1.52 + i * 0.083,
+      r = 0.68 + 0.012 * i + 0.08 * Math.sin(i * 0.28) + rand() * 0.055;
+    const layer = new T.CylinderGeometry(r + 0.02, r, 0.12, 32, 1, false).toNonIndexed();
+    const a = layer.getAttribute('position');
+    const colors = [];
+    const shade = [0xaf4720, 0xc65822, 0xed9547, 0xa33b1e, 0xde7330][i % 5]!;
+    for (let k = 0; k < a.count; k++) {
+      const x = a.getX(k),
+        z = a.getZ(k),
+        angle = Math.atan2(x, z);
+      const d = 1 + 0.05 * Math.sin(angle * 6 + i * 0.7) + 0.04 * Math.cos(angle * 9 + i * 0.16);
+      a.setXYZ(k, x * d, a.getY(k) + 0.042 * Math.sin(angle * 4 + i * 0.16), z * d);
+      col.setHex(shade).multiplyScalar((0.63 + rand() * 0.7) * (Math.sin(angle * 8 + i * 0.12) > 0.82 ? 0.31 : 1));
+      colors.push(col.r, col.g, col.b);
+    }
+    layer.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    layer.computeVertexNormals();
+    layer.translate(0, y, 0);
+    layers.push(layer);
+  }
+  meat.add(new T.Mesh(mergeGeometries(layers), mat));
+  layers.forEach((l) => l.dispose());
+  const shape = (g: T.BufferGeometry, y: number, m: T.Material = metal) => {
+    const mesh = new T.Mesh(g, m);
+    mesh.position.y = y;
+    scene.add(mesh);
+    return mesh;
+  };
+  shape(new T.CylinderGeometry(0.067, 0.067, 4.8, 12), 0.12);
+  shape(new T.CylinderGeometry(0.38, 0.42, 0.12, 32), 2.04);
+  shape(new T.CylinderGeometry(0.77, 0.65, 0.12, 32), -1.64);
+  shape(new T.CylinderGeometry(1.85, 1.65, 0.14, 48), -2.22);
+  shape(new T.CylinderGeometry(1.66, 1.7, 0.05, 48), -2.12, new T.MeshStandardMaterial({ color: 0xffcf83 }));
+  const strip = new T.BoxGeometry(0.46, 0.085, 0.21);
+  const crispy = new T.MeshStandardMaterial({ color: 0xf39444 });
+  const bits = Array.from({ length: 18 }, () => ({ obj: shape(strip, -5, crispy), start: -10000, v: 0 }));
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let next = 0,
+    last = 0,
+    frame = 0,
+    hit = -500;
+  function draw(now: number) {
+    frame = requestAnimationFrame(draw);
+    if (document.hidden || now - last < 33 || (calm && last && now - hit > 500)) return;
+    last = now;
+    meat.rotation.y = calm ? 0 : now * 0.00087;
+    meat.scale.x = meat.scale.z = 1 - 0.065 * Math.max(0, 1 - (now - hit) / 150);
+    for (const b of bits) {
+      const t = (now - b.start) / 1000;
+      b.obj.visible = t >= 0 && t < 1.8;
+      if (!b.obj.visible) continue;
+      b.obj.position.set(b.v * (0.55 + Math.min(0.6, t)), Math.max(-2.03, 0.7 + 0.6 * t - 13 * t * t), 1.08);
+      b.obj.rotation.set(Math.min(t, 0.5) * 6, b.v * 2, Math.min(t, 0.5) * 12);
+    }
+    renderer.render(scene, camera);
+  }
+  frame = requestAnimationFrame(draw);
+  return {
+    cut() {
+      hit = performance.now();
+      if (calm) return;
+      for (let i = 0; i < 3; i++) {
+        const b = bits[next++ % bits.length]!;
+        b.start = hit + i * 35;
+        b.v = rand() * 2 - 1;
+      }
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      scene.traverse((o) => {
+        if (o instanceof T.Mesh) {
+          o.geometry.dispose();
+          o.material.dispose();
+        }
+      });
+      renderer.dispose();
+    },
+  };
+}

@@ -5,6 +5,8 @@ import { PlacePage } from './pages/place/place.page';
 import { adminGuard, authGuard } from './auth/guards';
 
 export const routes: Routes = [
+  {path:'r/:slug',loadComponent:()=>import('./groups/groups.page').then(m=>m.GroupsPage),title:'Кебабаріум · Кімната'},
+  {path:'cut',loadComponent:()=>import('./groups/cut.page').then(m=>m.CutPage),title:'Cut Kebab · Кебабаріум'},
   { path: '', pathMatch: 'full', redirectTo: 'lviv' },
   { path: 'privacy', component: PrivacyPage, title: 'Кебабаріум · Privacy' },
   { path: 'groups', loadComponent: () => import('./groups/groups.page').then(m=>m.GroupsPage), title:'Кебабаріум · Групи' },

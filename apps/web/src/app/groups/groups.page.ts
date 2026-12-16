@@ -18,10 +18,14 @@ import { AuthStore } from '../auth/auth.store';
 import { AuthUiStore } from '../auth/auth-ui.store';
 import { ConfigStore } from '../core/config.store';
 import { ApiService } from '../core/api.service';
-import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
+import { IconComponent } from '../ui/icon.component';
 import { Ninja } from '../ninja/ninja';
+import { PlayerStore } from './player';
+import { RoomPanel } from './room';
+import { DatePipe } from '@angular/common';
 
 interface Group {
+  slug?: string;
   id: string;
   name: string;
   ownerId: number;
@@ -43,8 +47,10 @@ export interface Post extends Spot {
   updatedAt: string;
 }
 interface Board {
+  photo?: string | null;
+  next?: { title: string; starts: number; name: string } | null;
   invite: string | null;
-  members: { id: number; name: string }[];
+  members: { id: number; name: string; cuts: number; skin: number; guest: number }[];
   posts: Post[];
 }
 
@@ -71,7 +77,7 @@ export function groupSpots(posts: Post[], ranked: boolean) {
 
 @Component({
   selector: 'kb-groups',
-  imports: [RouterLink, TranslocoDirective, IconComponent, LogoMarkComponent, Ninja],
+  imports: [RouterLink, TranslocoDirective, IconComponent, Ninja, RoomPanel, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './groups.page.html',
   styleUrl: './groups.page.scss',
@@ -92,10 +98,75 @@ export class GroupsPage {
   }
   private readonly route = inject(ActivatedRoute).snapshot;
   readonly admin = this.route.data['moderate'] === true;
+  readonly players = inject(PlayerStore);
+  readonly me = computed(
+    () => this.auth.me() ?? (this.admin || !this.players.player()?.guest ? null : this.players.player()),
+  );
+  readonly nick = signal('');
+  readonly slug = signal('');
+  readonly roomMode = signal<'board' | 'plans' | 'debts' | 'party' | 'talk'>('board');
+  readonly tabs = ['board', 'plans', 'debts', 'party', 'talk'] as const;
+  readonly nickValid = computed(() => /^[\p{L}\p{N}_.-]{2,24}$/u.test(this.nick().trim()));
+  readonly slugValid = computed(() => !this.slug() || /^[a-z0-9][a-z0-9-]{2,31}$/.test(this.slug()));
+  async enter() {
+    if (!this.nickValid() || this.busy() || this.entering()) return;
+    this.entering.set(true);
+    this.joinOnEntry = !!this.invite();
+    try {
+      await this.players.guest(this.nick());
+    } catch {
+      this.joinOnEntry = false;
+      this.error.set('failed');
+    } finally {
+      this.entering.set(false);
+    }
+  }
+  readonly entering = signal(false);
+  private joinOnEntry = false;
   readonly city = signal(this.route.queryParamMap.get('city') || 'lviv');
   readonly groups = signal<Group[]>([]);
   readonly current = signal<Group | null>(null);
   readonly board = signal<Board | null>(null);
+  setNext(id: string, next: Board['next']) {
+    if (this.current()?.id === id) this.board.update((b) => (b ? { ...b, next } : null));
+  }
+  readonly totalCuts = computed(() => this.board()?.members.reduce((n, m) => n + (m.cuts || 0), 0) ?? 0);
+  readonly wraps = computed(() => Math.floor(this.totalCuts() / 10));
+  readonly goal = computed(() => 10 * (1 + Math.floor(this.wraps() / 10)));
+  async changePhoto(input?: HTMLInputElement) {
+    const file = input?.files?.[0];
+    if (input) input.value = '';
+    if (input && !file) return;
+    await this.run(async () => {
+      let photo: string | null = null;
+      if (file) {
+        try {
+          if (file.size > 12 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error();
+          const img = await createImageBitmap(file);
+          try {
+            const size = Math.min(img.width, img.height);
+            const canvas = document.createElement('canvas');
+            for (const side of [160, 128, 96, 72]) {
+              canvas.width = canvas.height = side;
+              canvas
+                .getContext('2d')!
+                .drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, side, side);
+              photo = canvas.toDataURL('image/jpeg', side > 100 ? 0.76 : 0.62);
+              if (photo.length <= 7900) break;
+            }
+            if (!photo || photo.length > 7900) throw Error();
+          } finally {
+            img.close();
+          }
+        } catch {
+          this.error.set('photoError');
+          return;
+        }
+      }
+      await firstValueFrom(this.http.patch(this.url, { photo }));
+      this.board.update((b) => (b ? { ...b, photo } : null));
+    });
+  }
   readonly ranked = signal(false);
   readonly cards = computed(() => groupSpots(this.board()?.posts ?? [], this.ranked()));
   readonly query = signal('');
@@ -116,7 +187,13 @@ export class GroupsPage {
   readonly busy = signal(false);
   readonly notice = signal('');
   readonly error = signal('');
-  readonly link = computed(() => location.origin + '/groups#' + (this.board()?.invite ?? ''));
+  readonly link = computed(
+    () =>
+      location.origin +
+      (this.current()?.slug ? '/r/' + this.current()!.slug : '/groups') +
+      '#' +
+      (this.board()?.invite ?? ''),
+  );
   private pending = Number(this.route.queryParamMap.get('place'));
   private get base() {
     return this.admin ? '/api/admin/groups' : '/api/groups';
@@ -126,8 +203,13 @@ export class GroupsPage {
   }
 
   constructor() {
+    if (!this.admin && !this.auth.me()) {
+      this.players.player.set(null);
+      void this.players.load().catch(() => this.error.set('failed'));
+    }
     effect(() => {
-      const me = this.auth.me();
+      const me = this.me();
+      if (this.auth.me() && this.players.player()?.guest) this.players.player.set(null);
       if (me)
         untracked(
           () =>
@@ -137,7 +219,11 @@ export class GroupsPage {
                 const city = this.cfg.cities().find((c) => c.slug === this.city()) ?? this.cfg.cities()[0];
                 if (city) await this.catalog(city.slug);
               }
-              await this.load();
+              const activeId = this.current()?.id;
+              if (this.joinOnEntry && this.invite()) {
+                this.joinOnEntry = false;
+                await this.submitGroup(true);
+              } else await this.load(activeId);
             }),
         );
       else {
@@ -160,7 +246,17 @@ export class GroupsPage {
     } catch (e) {
       const status = e instanceof HttpErrorResponse ? e.status : 0;
       if (status === 401 || status === 403 || status === 404) this.board.set(null);
-      this.error.set(status === 404 ? 'unavailable' : status === 403 ? 'denied' : status === 429 ? 'limit' : 'failed');
+      this.error.set(
+        status === 409
+          ? 'slugTaken'
+          : status === 404
+            ? 'unavailable'
+            : status === 403
+              ? 'denied'
+              : status === 429
+                ? 'limit'
+                : 'failed',
+      );
     } finally {
       this.busy.set(false);
     }
@@ -207,6 +303,7 @@ export class GroupsPage {
     void this.run(() => this.open(group));
   }
   private async open(group: Group) {
+    if (this.current()?.id !== group.id) this.roomMode.set('board');
     this.board.set(null);
     this.current.set(group);
     this.reset();
@@ -220,20 +317,28 @@ export class GroupsPage {
     this.board.set(await firstValueFrom(this.http.get<Board>(this.url)));
   }
   create(join = false) {
-    void this.run(async () => {
-      const data = join ? { invite: this.invite().trim().split('#').pop() } : { name: this.title().trim() };
-      const { id } = await firstValueFrom(this.http.post<{ id: string }>(this.base + (join ? '/join' : ''), data));
-      this.title.set('');
-      this.invite.set('');
-      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
-      await this.load(id);
-    });
+    void this.run(() => this.submitGroup(join));
+  }
+  private async submitGroup(join: boolean) {
+    const raw = this.invite().trim();
+    const alias = raw.includes('#')
+      ? raw.split('#')[0]?.match(/\/r\/([a-z0-9-]+)$/)?.[1]
+      : this.route.paramMap.get('slug');
+    const data = join
+      ? { invite: raw.split('#').pop(), ...(alias ? { slug: alias } : {}) }
+      : { name: this.title().trim(), ...(this.slug() ? { slug: this.slug() } : {}) };
+    const { id } = await firstValueFrom(this.http.post<{ id: string }>(this.base + (join ? '/join' : ''), data));
+    this.title.set('');
+    this.slug.set('');
+    this.invite.set('');
+    if (location.hash) history.replaceState(history.state, '', '/groups' + location.search);
+    await this.load(id);
   }
   pick(p: PlaceSummary) {
     this.edit({ placeId: p.id, city: this.city(), name: p.name, address: p.address });
   }
   edit(p: Spot) {
-    const mine = this.board()?.posts.find((x) => x.placeId === p.placeId && x.userId === this.auth.me()?.id);
+    const mine = this.board()?.posts.find((x) => x.placeId === p.placeId && x.userId === this.me()?.id);
     this.spot.set(p);
     this.note.set(mine?.note ?? '');
     this.stars.set(mine?.stars ?? null);

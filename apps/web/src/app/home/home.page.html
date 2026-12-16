@@ -41,6 +41,9 @@
   @if (dash()) {
     <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" />
   } @else {
+    @if(!selectedId()&&!layout.isOpen('chat')&&!nearby.result()&&nearby.phase()==='idle'&&!slotsOpen()){
+      <button class="chip glass arcade" (click)="arcade()">✦ Cut Kebab</button>
+    }
     @if (layout.hasCustomLayout() && !layout.mobile()) {
       <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
     }
@@ -48,7 +51,7 @@
     @if (layout.isOpen('lb') && !layout.isOpen('chat')) {
       <kb-leaderboard-panel [city]="city()" [cityName]="title()" [places]="places()" (pick)="focusPlace($event)" />
     }
-    <kb-feed-panel [class.off]="!layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
+    <kb-feed-panel [active]="layout.isOpen('feed') && !(nearby.result() && layout.isOpen('near'))" [class.off]="!layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
     @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
       <kb-nearby-panel [manual]="nearby.manual()" [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" />
     }

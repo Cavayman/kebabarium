@@ -69,7 +69,7 @@ export class BootScreenComponent {
     let clock = 0;
     const tick = () => {
       const now = performance.now();
-      clock += Math.min(now - last, 1000);
+      clock += Math.min(now - last, 1000) * (this.ready() ? 5 : 2);
       last = now;
       if (!this.ready() && clock > hold) clock = hold;
       const f = bootFrame(steps, clock, this.stats());

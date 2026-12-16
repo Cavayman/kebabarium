@@ -25,15 +25,14 @@ function groupAverage(places: ScoredPlace[], key: (p: ScoredPlace) => { id: numb
 async function lastReviewAt(db: D1Database, cityId: number): Promise<Map<number, string>> {
   const { results } = await db
     .prepare(
-      `SELECT place_id AS id, MAX(at) AS last FROM (
-         SELECT r.place_id, r.created_at AS at FROM ratings r JOIN places p ON p.id = r.place_id WHERE p.city_id = ?1 AND r.status = 'published'
-         UNION ALL
-         SELECT place_id, published_at FROM external_reviews WHERE city_id = ?1 AND place_id IS NOT NULL
-       ) GROUP BY place_id`,
+      `SELECT p.id, NULLIF(MAX(
+         COALESCE((SELECT r.created_at FROM ratings r WHERE r.place_id=p.id AND r.status='published' ORDER BY r.created_at DESC LIMIT 1),''),
+         COALESCE((SELECT e.published_at FROM external_reviews e WHERE e.place_id=p.id AND e.city_id=p.city_id ORDER BY e.published_at DESC LIMIT 1),'')
+       ),'') AS last FROM places p WHERE p.city_id=?1 AND p.status NOT IN ('hidden','dead')`,
     )
     .bind(cityId)
-    .all<{ id: number; last: string }>();
-  return new Map(results.map((r) => [r.id, r.last]));
+    .all<{ id: number; last: string|null }>();
+  return new Map(results.flatMap((r) => r.last ? [[r.id,r.last] as const] : []));
 }
 
 /**
