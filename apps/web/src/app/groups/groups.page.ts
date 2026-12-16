@@ -125,7 +125,7 @@ export class GroupsPage {
   }
   readonly entering = signal(false);
   private joinOnEntry = false;
-  readonly city = signal(this.route.queryParamMap.get('city') || 'lviv');
+  readonly city = signal(this.route.paramMap?.get('city') || this.route.queryParamMap.get('city') || 'lviv');
   readonly groups = signal<Group[]>([]);
   readonly current = signal<Group | null>(null);
   readonly board = signal<Board | null>(null);
@@ -184,7 +184,7 @@ export class GroupsPage {
   readonly spot = signal<Spot | null>(null);
   readonly stars = signal<number | null>(null);
   readonly note = signal('');
-  readonly invite = signal(this.route.fragment ?? '');
+  readonly invite = signal(this.route.paramMap?.get('city') ? '' : this.route.fragment ?? '');
   readonly title = signal('');
   readonly busy = signal(false);
   readonly notice = signal('');
@@ -205,9 +205,12 @@ export class GroupsPage {
   }
 
   private reloadAfterWork = false;
+  async login() {
+    if (!this.players.flushGame || await this.players.flushGame()) this.ui.loginOpen.set(true);
+    else this.error.set('offline');
+  }
   constructor() {
-    if (!this.admin && !this.auth.me()) {
-      this.players.player.set(null);
+    if (!this.admin && !this.auth.me() && !this.players.player()?.guest) {
       void this.players.load().catch(() => this.error.set('failed'));
     }
     const identity = computed(() => this.me()?.id);
@@ -375,7 +378,7 @@ export class GroupsPage {
     this.title.set('');
     this.slug.set('');
     this.invite.set('');
-    if (location.hash) history.replaceState(history.state, '', '/groups' + location.search);
+    if (location.hash && !this.route.paramMap?.get('city')) history.replaceState(history.state, '', '/groups' + location.search);
     await this.load(id);
   }
   pick(p: PlaceSummary) {

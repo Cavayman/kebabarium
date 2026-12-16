@@ -66,6 +66,12 @@ h2 {
   display: flex;
   flex-direction: column;
 }
+:host(.social) .pb {padding:0;overflow:hidden;border-radius:0 0 var(--radius) var(--radius)}
+:host(.social.sheet) {
+  height:var(--sheet-height,57dvh);
+  max-height:calc(100dvh - 130px - var(--map-clearance,38px));
+}
+:host(.social.sheet) .ph{cursor:ns-resize}
 // resize: thin invisible strips on every edge, corners slightly larger; the two bottom corners show a grip
 .rs {
   position: absolute;

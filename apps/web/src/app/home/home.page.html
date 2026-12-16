@@ -41,17 +41,17 @@
   @if (dash()) {
     <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" />
   } @else {
-    @if(!selectedId()&&!layout.isOpen('chat')&&!nearby.result()&&nearby.phase()==='idle'&&!slotsOpen()){
-      <button class="chip glass arcade" (click)="arcade()">✦ Cut Kebab</button>
+    @if(!layout.isOpen('cut')&&!selectedId()&&!layout.isOpen('chat')&&!nearby.result()&&nearby.phase()==='idle'&&!slotsOpen()){
+      <button class="chip glass arcade" (click)="showPanel('cut')">✦ Cut Kebab</button>
     }
     @if (layout.hasCustomLayout() && !layout.mobile()) {
       <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
     }
 
-    @if (layout.isOpen('lb') && !layout.isOpen('chat')) {
+    @if (layout.isOpen('lb') && !layout.isOpen('chat') && !layout.isOpen('groups')) {
       <kb-leaderboard-panel [city]="city()" [cityName]="title()" [places]="places()" (pick)="focusPlace($event)" />
     }
-    <kb-feed-panel [active]="layout.isOpen('feed') && !(nearby.result() && layout.isOpen('near'))" [class.off]="!layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
+    <kb-feed-panel [active]="!layout.isOpen('cut') && layout.isOpen('feed') && !(nearby.result() && layout.isOpen('near'))" [class.off]="layout.isOpen('cut') || !layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
     @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
       <kb-nearby-panel [manual]="nearby.manual()" [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" />
     }
@@ -61,6 +61,20 @@
       </div>
     }
     @if (view.view() === '3d') { <kb-legend /> }
+  }
+  @if(layout.isOpen('groups')){
+    <kb-glass-panel class="social friends" panelId="groups" icon="users" [title]="t('groups.mine')" [closeLabel]="t('layout.collapse')">
+      <button panel-extra class="cross" type="button" (click)="showPanel('cut')">✦ Cut Kebab</button>
+      <a panel-extra class="mini" routerLink="/groups" [queryParams]="{city:city()}" [attr.aria-label]="t('groups.expand')">↗</a>
+      @defer(on immediate){<kb-groups class="embedded"/>} @loading {<small>{{t('groups.loading')}}</small>}
+    </kb-glass-panel>
+  }
+  @if(layout.isOpen('cut')){
+    <kb-glass-panel class="social grill" panelId="cut" icon="dice" title="Cut Kebab" [closeLabel]="t('layout.collapse')">
+      <button panel-extra class="cross" type="button" (click)="showPanel('groups')">{{t('groups.title')}}</button>
+      <a panel-extra class="mini" routerLink="/cut" [queryParams]="{city:city()}" [attr.aria-label]="t('groups.expand')">↗</a>
+      @defer(on immediate){<kb-cut class="embedded"/>} @loading {<small>{{t('groups.loading')}}</small>}
+    </kb-glass-panel>
   }
   @if (layout.isOpen('chat')) {
     <kb-chat-panel [city]="city()" />

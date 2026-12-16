@@ -333,7 +333,7 @@ kb-ninja {
 [role='status'] {
   color: var(--acc2);
 }
-@media (max-width: 680px) {
+@container (max-width: 680px) {
   .compact {
     .intro {
       margin: 0;
@@ -356,7 +356,7 @@ kb-ninja {
       flex: none;
     }
     .switch strong {
-      max-width: 60vw;
+      max-width: 60cqw;
       text-overflow: ellipsis;
       overflow: hidden;
     }
@@ -470,7 +470,7 @@ kb-ninja {
   margin: 0;
   padding: 0;
 }
-@media (max-width: 680px) {
+@container (max-width: 680px) {
   .compact:not(.inbox) aside,
   .compact:not(.inbox) .intro,
   .compact:not(.inbox) .guest,
@@ -518,8 +518,16 @@ header a.acc,
 .compact.inbox aside {
   display: contents;
 }
-@media (min-width: 681px) {
+@container (min-width: 681px) {
   .compact.inbox aside {
     display: flex;
   }
+}
+:host { container-type:inline-size }
+:host(.embedded) {
+  height:100%;min-height:0;flex:1;background:transparent;overscroll-behavior:contain;
+  main {padding:4px 8px 12px;gap:6px}
+  header,.intro p {display:none}
+  .conversation {height:100%;min-height:300px}
+  .intro {margin:2px 0 4px}
 }

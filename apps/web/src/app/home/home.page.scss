@@ -17,7 +17,8 @@
 @media(max-width:1150px){.arcade{top:72px;right:10px;font-size:12px}}
 .reset {
   position: absolute;
-  right: 12px;
+  left: 50%;
+  transform: translateX(-50%);
   top: 70px;
   z-index: 4;
   border: 1px solid var(--edge);
@@ -98,3 +99,14 @@
   text-align: center;
   button { flex-shrink: 0; }
 }
+.social{width:clamp(350px,28vw,420px);height:min(690px,calc(100% - 158px));bottom:82px}
+.social.friends{left:14px}
+.social.grill{right:14px}
+.social .cross,.social .mini{color:var(--acc2);text-decoration:none;cursor:pointer}
+.social .cross{font-size:12px;font-weight:750;border:0;background:#ffa14416;padding:6px 10px;border-radius:18px}
+.social .mini{display:grid;place-items:center}
+@media(min-width:801px) and (max-width:1119px){
+  .app:has(.friends){--graphics-left:calc(50% - 34px)}
+  .reset{top:auto;bottom:6px;left:10px;transform:none}
+}
+.app:has(.social) .reset{top:auto;bottom:6px;left:auto;right:12px;transform:none}

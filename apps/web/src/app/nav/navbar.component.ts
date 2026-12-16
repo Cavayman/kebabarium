@@ -41,7 +41,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
       <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" [attr.aria-label]="t('chat.title')" (click)="toggleChat()">
         <kb-icon name="chat" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
       </button>
-      <button class="chip" type="button" [attr.aria-label]="t('groups.title')" [title]="t('groups.title')" (click)="groups()">
+      <button class="chip chat" type="button" [class.on]="layout.isOpen('groups')" [attr.aria-pressed]="layout.isOpen('groups')" [attr.aria-label]="t('groups.title')" [title]="t('groups.title')" (click)="groups()">
         <kb-icon name="users" [size]="15"/><span class="lbl">{{ t('groups.title') }}</span>
       </button>
       <ng-content />
@@ -92,7 +92,7 @@ export class NavbarComponent {
   readonly chatToggled = output<void>();
   readonly cityOpen = signal(false);
   protected readonly view = inject(ViewStore);
-  private readonly layout = inject(LayoutStore);
+  protected readonly layout = inject(LayoutStore);
   readonly chatOpen = computed(() => this.layout.isOpen('chat'));
 
   toggleChat(): void {
@@ -100,7 +100,7 @@ export class NavbarComponent {
     if (this.layout.isOpen('chat')) this.layout.collapse('chat');
     else this.layout.open('chat');
   }
-  groups(){void this.router.navigate(['/groups'],{queryParams:{city:this.current()?.slug}});}
+  groups(){this.chatToggled.emit();if(this.layout.isOpen('groups'))this.layout.collapse('groups');else this.layout.open('groups')}
   private readonly router = inject(Router);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 

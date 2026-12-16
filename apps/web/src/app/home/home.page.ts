@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ratingColor, type PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
@@ -29,13 +29,16 @@ import { NearbyService } from '../nearby/nearby.service';
 import { DashboardView } from '../dashboard/dashboard.view';
 import { ChatPanel } from '../panels/chat.panel';
 import { ViewStore } from '../state/view.store';
+import { CutPage } from '../groups/cut.page';
+import { GroupsPage } from '../groups/groups.page';
+import { GlassPanelComponent } from '../ui/glass-panel.component';
 import { SlotsComponent } from './slots.component';
 
 const PLACES_REFRESH_MS = 120_000;
 
 @Component({
   selector: 'kb-home',
-  imports: [Encounter, SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
+  imports: [RouterLink, GlassPanelComponent, GroupsPage, CutPage, Encounter, SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
   providers: [NearbyService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.page.html',
@@ -80,7 +83,10 @@ export class HomePage {
   readonly origin = signal<{x:number; y:number; height:number} | null>(null);
   readonly guest = computed(() => this.meeting() ? this.places().find(p => p.id === this.selectedId()) : undefined);
   readonly slotsOpen = signal(false);
-  arcade(){void this.router.navigate(['/cut'],{queryParams:{city:this.city()}})}
+  showPanel(id:'groups'|'cut'){
+    this.selectedId.set(null);
+    this.layout.open(id);
+  }
   readonly mapFailed = signal(false);
   readonly canShowMap = computed(() => !this.mapFailed() &&
     (this.cfg.config()?.mapProvider === 'google' || webglAvailable()));

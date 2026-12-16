@@ -38,6 +38,7 @@ export function mascot(skin: number, cuts: number) {
 export class PlayerStore {
   private http = inject(HttpClient);
   readonly player = signal<Player | null>(null);
+  flushGame?: () => Promise<boolean>;
   private request = 0;
   async load() {
     const id = ++this.request;

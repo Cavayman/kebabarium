@@ -1,6 +1,6 @@
 import { computed, Injectable, signal } from '@angular/core';
 
-export type PanelId = 'lb' | 'feed' | 'near' | 'chat';
+export type PanelId = 'lb' | 'feed' | 'near' | 'chat' | 'groups' | 'cut';
 export interface Pos {
   x: number;
   y: number;
@@ -13,7 +13,7 @@ export interface Size {
 const MOBILE_QUERY = '(max-width: 800px)';
 const KEY = (id: string) => `kb.pos.${id}`;
 const SIZE_KEY = (id: string) => `kb.size.${id}`;
-const IDS = ['lb', 'feed', 'near', 'chat'];
+const IDS = ['lb', 'feed', 'near', 'chat','groups','cut'];
 const DOCKABLE: PanelId[] = ['lb', 'feed', 'chat'];
 /** Open on desktop at start; the chat waits in the dock as a pill. */
 const OPEN_AT_START: PanelId[] = ['lb', 'feed'];
@@ -25,6 +25,7 @@ const OPEN_AT_START: PanelId[] = ['lb', 'feed'];
 @Injectable({ providedIn: 'root' })
 export class LayoutStore {
   readonly mobile = signal(matchMedia(MOBILE_QUERY).matches);
+  readonly front = signal<PanelId|null>(null);
   private readonly positions = signal<Record<string, Pos>>(this.load());
   private readonly sizes = signal<Record<string, Size>>(this.loadSizes());
   private readonly openSet = signal<Set<PanelId>>(new Set(this.mobile() ? [] : OPEN_AT_START));
@@ -101,6 +102,7 @@ export class LayoutStore {
   }
 
   open(id: PanelId): void {
+    this.front.set(id);
     this.openSet.update((s) => (this.mobile() ? new Set([id]) : new Set([...s, id])));
   }
 

@@ -27,7 +27,7 @@
     @if (!auth.me()) {
       <div class="line guest">
         <span>{{ players.player()?.name }} · {{ t('guest') }}</span>
-        <button class="chip" (click)="ui.loginOpen.set(true)">{{ t('saveGoogle') }}</button>
+        <button class="chip" (click)="login()">{{ t('saveGoogle') }}</button>
       </div>
     }
     @if (decision(); as d) {
@@ -248,7 +248,7 @@
                 <button class="link" (click)="manage('leave', me.id)">{{ t('leave') }}</button>
               }
               @if (info() && !auth.me()) {
-                <button class="chip" (click)="ui.loginOpen.set(true)">{{ t('saveGoogle') }}</button>
+                <button class="chip" (click)="login()">{{ t('saveGoogle') }}</button>
               }
               @if (notice()) {
                 <p role="status">{{ t(notice()) }}</p>
@@ -426,7 +426,7 @@
           {{ t(invite() ? 'join' : 'enter') }}
         </button>
       }
-      <button class="chip" (click)="ui.loginOpen.set(true)">{{ t('login') }}</button>
+      <button class="chip" (click)="login()">{{ t('login') }}</button>
     </section>
   }
 </main>

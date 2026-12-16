@@ -14,6 +14,9 @@ const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'glass',
+    '(pointerdown)': 'layout.front.set(panelId())',
+    '(focusin)': 'layout.front.set(panelId())',
+    '[style.z-index]': 'layout.front()===panelId()?4:null',
     '[class.sheet]': 'layout.mobile()',
     '[class.dragged]': '!!pos()',
     '[class.sized]': '!!size()',
@@ -84,6 +87,7 @@ export class GlassPanelComponent {
     });
   }
   readonly size = computed(() => this.layout.size(this.panelId()));
+  private get social(){return this.panelId()==='cut'||this.panelId()==='groups'}
 
   readonly edges = EDGES;
 
@@ -106,14 +110,14 @@ export class GlassPanelComponent {
       const dx = ev.clientX - e.clientX;
       const dy = ev.clientY - e.clientY;
       const b = { ...box, x: x0, y: y0, w: Math.round(r.width), h: Math.round(r.height) };
-      if (dir.includes('e')) b.w = clamp(r.width + dx, MIN_W, parent.width - x0 - 6);
+      if (dir.includes('e')) b.w = clamp(r.width + dx, this.social?330:MIN_W, parent.width - x0 - 6);
       if (dir.includes('w')) {
-        b.w = clamp(r.width - dx, MIN_W, x0 + r.width - 6);
+        b.w = clamp(r.width - dx, this.social?330:MIN_W, x0 + r.width - 6);
         b.x = Math.round(x0 + r.width - b.w);
       }
-      if (dir.includes('s')) b.h = clamp(r.height + dy, MIN_H, parent.height - y0 - 78);
+      if (dir.includes('s')) b.h = clamp(r.height + dy, this.social?340:MIN_H, parent.height - y0 - 78);
       if (dir.includes('n')) {
-        b.h = clamp(r.height - dy, MIN_H, y0 + r.height - 72);
+        b.h = clamp(r.height - dy, this.social?340:MIN_H, y0 + r.height - 72);
         b.y = Math.round(y0 + r.height - b.h);
       }
       box = b;
@@ -121,6 +125,9 @@ export class GlassPanelComponent {
     };
     const up = () => {
       host.classList.remove('dragging');
+      // The dragged class anchors the panel until the layout is reset.
+      host.style.removeProperty('right');
+      host.style.removeProperty('bottom');
       grip.removeEventListener('pointermove', move);
       grip.removeEventListener('pointerup', up);
       grip.removeEventListener('pointercancel', up);
@@ -133,7 +140,26 @@ export class GlassPanelComponent {
   }
 
   dragStart(e: PointerEvent): void {
-    if (this.layout.mobile() || (e.target as HTMLElement).closest('button,a,input,select,[data-nodrag],.seg')) return;
+    if ((e.target as HTMLElement).closest('button,a,input,select,[data-nodrag],.seg')) return;
+    if(this.layout.mobile()){
+      if(!this.social)return;
+      const host=this.el.nativeElement, handle=e.currentTarget as HTMLElement;
+      const initial=host.offsetHeight;
+      handle.setPointerCapture?.(e.pointerId);
+      const resize=(event:PointerEvent)=>{
+        const height=Math.min(innerHeight-150,Math.max(210,initial+e.clientY-event.clientY));
+        host.style.setProperty('--sheet-height',height+'px');
+      };
+      const finish=()=>{
+        handle.removeEventListener('pointermove',resize);
+        handle.removeEventListener('pointerup',finish);
+        handle.removeEventListener('pointercancel',finish);
+      };
+      handle.addEventListener('pointermove',resize);
+      handle.addEventListener('pointerup',finish);
+      handle.addEventListener('pointercancel',finish);
+      return;
+    }
     const host = this.el.nativeElement;
     const r = host.getBoundingClientRect();
     const parent = host.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
@@ -155,6 +181,9 @@ export class GlassPanelComponent {
     };
     const up = () => {
       host.classList.remove('dragging');
+      // The dragged class anchors the panel until the layout is reset.
+      host.style.removeProperty('right');
+      host.style.removeProperty('bottom');
       header.removeEventListener('pointermove', move);
       header.removeEventListener('pointerup', up);
       header.removeEventListener('pointercancel', up);

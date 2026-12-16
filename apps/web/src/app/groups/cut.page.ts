@@ -69,7 +69,7 @@ export class CutPage {
   private ui = inject(AuthUiStore);
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute).snapshot;
-  readonly city = this.route.queryParamMap.get('city') || 'lviv';
+  readonly city = this.route.paramMap?.get('city') || this.route.queryParamMap.get('city') || 'lviv';
   readonly stamp = Number(this.route.queryParamMap.get('stamp'));
   readonly stampName = signal('');
   private api = inject(ApiService);
@@ -247,6 +247,14 @@ export class CutPage {
       this.auth.me();
       untracked(() => void this.init());
     });
+    // A guest can also join in the adjacent friends panel.
+    effect(() => {
+      if (this.player()?.guest && !this.loading() && !this.busy() && !this.roundReady && !this.error()) {
+        untracked(() => void this.begin().catch(() => this.error.set('failed')));
+      }
+    });
+    const flushGame = async () => (await this.save()) && (await this.save());
+    this.store.flushGame = flushGame;
     const tick = () => {
       if (document.hidden || !this.roundReady || this.busy()) return;
       const old = this.pending();
@@ -274,6 +282,7 @@ export class CutPage {
     }, 30000);
     document.addEventListener('visibilitychange', flush);
     this.life.onDestroy(() => {
+      if (this.store.flushGame === flushGame) this.store.flushGame = undefined;
       clearInterval(timer);
       clearInterval(passive);
       clearTimeout(this.reset);

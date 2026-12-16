@@ -28,6 +28,7 @@ describe('Published map reviews', () => {
         <kb-review-modal [places]="places()" [placeId]="id" (submitted)="onReviewed($event)" />
       }
     ` } });
+    await TestBed.compileComponents();
     const http = TestBed.inject(HttpTestingController);
     const cfg = TestBed.inject(ConfigStore);
     vi.spyOn(cfg, 'load').mockResolvedValue();

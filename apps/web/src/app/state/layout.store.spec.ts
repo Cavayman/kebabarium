@@ -61,6 +61,23 @@ describe('LayoutStore', () => {
     expect(TestBed.inject(LayoutStore).collapsedPills()).toEqual(['lb','feed','chat']);
   });
 
+  it('lets friends and the grill coexist on desktop and share a single sheet on phones', () => {
+    setWidth(1280);
+    const s = TestBed.inject(LayoutStore);
+    s.open('groups');
+    s.open('cut');
+    expect(s.isOpen('groups')).toBe(true);
+    expect(s.front()).toBe('cut');
+    s.collapse('groups');
+    expect(s.isOpen('cut')).toBe(true);
+    setWidth(390);
+    const phone = TestBed.runInInjectionContext(() => new LayoutStore());
+    phone.open('groups');
+    phone.open('cut');
+    expect(phone.isOpen('groups')).toBe(false);
+    expect(phone.isOpen('cut')).toBe(true);
+  });
+
   it('keeps several windows open on desktop', () => {
     setWidth(1280);
     const s = TestBed.inject(LayoutStore);
