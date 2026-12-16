@@ -1,0 +1,205 @@
+.wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 850;
+  color: #ffdb82;
+  font-variant-numeric: tabular-nums;
+}
+.coin {
+  display: inline-grid;
+  place-items: center;
+  width: 1.36em;
+  height: 1.36em;
+  border-radius: 50%;
+  border: 1px solid #ffec99;
+  font: 1000 16px/1 system-ui;
+  color: #8a400a;
+  text-shadow: 0 1px #fffba6;
+  background: linear-gradient(125deg, #ec8d11, #fff6a4 38%, #ffcc36 53%, #ffa51a 82%, #fff59a);
+  box-shadow:
+    inset 0 0 0 2px #d88313,
+    inset 0 0 0 3px #ffe879,
+    1px 1px #b95b07,
+    2px 2px #a14a00,
+    0 0 10px #ffb00066;
+}
+.wallet i {
+  animation: mint 3.6s ease-in-out infinite;
+}
+@keyframes mint {
+  0%,
+  52%,
+  100% {
+    transform: rotateY(0);
+  }
+  76% {
+    transform: rotateY(360deg);
+  }
+}
+.shower {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.shower .coin {
+  position: absolute;
+  left: 48%;
+  top: 50%;
+  font-size: 14px;
+  opacity: 0;
+  --dx: calc(24cqw * var(--dir));
+  --dy: -33cqh;
+  animation: toss 0.68s ease-out both;
+}
+.shower i:nth-child(2) {
+  --dx: calc(-18cqw * var(--dir));
+  --dy: -26cqh;
+  animation-delay: 0.04s;
+}
+.shower i:nth-child(3) {
+  --dx: calc(10cqw * var(--dir));
+  --dy: -43cqh;
+  animation-delay: 0.08s;
+}
+@keyframes toss {
+  0% {
+    transform: translateY(10px) scale(0.25);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  52% {
+    transform: translate(var(--dx), var(--dy)) rotateY(330deg) rotate(-16deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--dx) * 1.4), 12cqh) rotateY(680deg) scale(0.5);
+    opacity: 0;
+  }
+}
+.play {
+  background:
+    radial-gradient(
+      ellipse at 50% 65%,
+      color-mix(in srgb, var(--fire) 25%, transparent),
+      transparent 72%
+    ),
+    repeating-conic-gradient(#fff1 0deg, transparent 1deg 18deg), #17111c;
+}
+.wraps,
+.chain {
+  font-size: 15px;
+}
+.chain {
+  color: #fbeade;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chain em {
+  font: inherit;
+  color: #241322;
+  padding: 3px 9px;
+  background: var(--fire);
+  border-radius: 14px;
+}
+.chain.live em {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--fire) 55%, transparent);
+}
+.timerBar {
+  background: #ffffff17;
+  margin: 6px 0;
+  height: 4px;
+  border-radius: 5px;
+}
+.timerBar i {
+  display: block;
+  border-radius: inherit;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fire);
+  box-shadow: 0 0 9px var(--fire);
+  transform-origin: left;
+  animation: cool 1.25s linear forwards;
+}
+@keyframes cool {
+  to {
+    transform: scaleX(0);
+  }
+}
+.firelight {
+  position: absolute;
+  width: 55%;
+  bottom: 4%;
+  height: calc(30% + var(--heat) * 14%);
+  background: radial-gradient(ellipse at bottom, #ffad27a1, transparent 68%);
+  pointer-events: none;
+}
+.levels {
+  display: flex;
+  gap: 5px;
+  margin: 8px 0 4px;
+}
+.levels span {
+  flex: 1;
+  color: #cdbabb;
+  background: #ffffff0b;
+  padding: 5px 0;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 850;
+  border: 1px solid transparent;
+}
+.levels small {
+  font: 700 11px system-ui;
+  margin-left: 4px;
+  border-left: 1px solid #ffe7bc40;
+  padding-left: 5px;
+  color: inherit;
+  opacity: 0.85;
+}
+.levels .active {
+  color: var(--fire);
+}
+.levels .current {
+  border-color: var(--fire);
+  color: var(--fire);
+  background: color-mix(in srgb, var(--fire) 17%, transparent);
+}
+.hint {
+  font-size: 12px;
+  color: #ffe4ae;
+}
+.gain {
+  font-size: clamp(19px, 10cqh, 31px);
+  color: white;
+  text-shadow:
+    0 2px 0 #642100,
+    0 0 8px #a42f00;
+  padding: 3px 10px;
+  border-radius: 18px;
+  background: #321725cc;
+  animation-duration: 0.82s;
+}
+.gain.big {
+  color: #ffec60;
+  font-size: clamp(20px, 9cqh, 29px);
+}
+.gain.idle {
+  font-size: 14px;
+  color: #ffe3aa;
+  top: 62%;
+  animation-duration: 0.65s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallet i,
+  .timerBar i {
+    animation: none;
+  }
+  .shower {
+    display: none;
+  }
+}

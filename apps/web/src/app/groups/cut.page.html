@@ -29,8 +29,8 @@
         [max]="target() - 10 * (lvl() - 1) ** 2"
       ></progress>
       <div class="line">
-        <small>{{ t('next') }} {{ target() - cuts() }} ✦</small
-        ><small>{{ extra() ? t('saving') : t('synced') }}</small>
+        <small>{{ t('next') }} {{ target() - cuts() }} ✦</small>
+        <span class="wallet" [attr.title]="t('balance')"><i class="coin">₴</i>{{ balance() }}</span>
       </div>
     </section>
     @if (welcome()) {
@@ -48,10 +48,19 @@
       }
     </nav>
     @if (tab() === 'cook') {
-      <section class="glass play">
+      <section class="glass play" [style.--heat]="heat()" [style.--fire]="heatColor()">
         <div class="line">
-          <b>🌯 × {{ Math.floor(cuts() / 10) }}</b
-          ><b [class.hot]="streak() >= 5">{{ streak() >= 5 ? '🔥' : '✧' }} {{ streak() }} COMBO</b>
+          <b class="wraps">🌯 {{ Math.floor(cuts() / 10) }}</b>
+          <b class="chain" [class.live]="streak()"
+            >🔥 {{ streak() }} <em>×{{ heat() }}</em></b
+          >
+        </div>
+        <div class="timerBar" aria-hidden="true">
+          @for (n of [streak()]; track n) {
+            @if (n) {
+              <i></i>
+            }
+          }
         </div>
         <button
           class="grill"
@@ -74,6 +83,7 @@
               }
             </span>
           }
+          <div class="firelight" aria-hidden="true"></div>
           <canvas #grill [hidden]="!grilled()"></canvas>
           @if (!grilled()) {
             <span class="fallback">🥙</span>
@@ -93,29 +103,36 @@
             [crew]="crew()"
             [progress]="cuts() % 10"
             [wrap]="served()"
+            [sauce]="sauce()"
           />
+          @for (s of sparks(); track s) {
+            <span class="shower" aria-hidden="true" [style.--dir]="s % 2 ? 1 : -1">
+              <i class="coin">₴</i><i class="coin">₴</i>
+              @if (heat() > 1) {
+                <i class="coin">₴</i>
+              }
+            </span>
+          }
           @if (golden()) {
             <span class="golden">🍅 ×2</span>
           }
           @for (hit of [flash()]; track hit) {
             @if (hit) {
-              <span class="slash" [class.super]="critical()"></span>
-              @for (i of spices; track i) {
-                @if (i < power() + 2) {
-                  <i
-                    aria-hidden="true"
-                    class="spice"
-                    [style.--x]="(i % 2 ? -1 : 1) * (36 + i * 9) + 'px'"
-                    [style.--y]="-28 - ((i * 31) % 53) + 'px'"
-                  ></i>
+              @if (!passiveHit()) {
+                <span class="slash" [class.super]="critical()"></span>
+                @for (i of spices; track i) {
+                  @if (i < power() + 2) {
+                    <i
+                      aria-hidden="true"
+                      class="spice"
+                      [style.--x]="(i % 2 ? -1 : 1) * (36 + i * 9) + 'px'"
+                      [style.--y]="-28 - ((i * 31) % 53) + 'px'"
+                    ></i>
+                  }
                 }
               }
-              <span class="gain">{{
-                (critical() ? '×2 ' : '') +
-                  '+' +
-                  earned() +
-                  ' ✦' +
-                  (portions() ? '  🌯 ×' + portions() : '')
+              <span class="gain" [class.big]="critical()" [class.idle]="passiveHit()">{{
+                (critical() ? '🍅 ' : '') + '+' + earned() + ' ₴'
               }}</span>
             }
           }
@@ -129,32 +146,51 @@
               }
             }
           </span>
-          <span>⚡ ×{{ power() + 1 }}</span>
+          <span>⚡ +{{ nextHit() }} ₴</span>
         </div>
-        <div class="meter">
-          @for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track n) {
-            <i [class.fill]="cuts() % 10 >= n"></i>
+        <div class="levels">
+          @for (step of [1, 5, 12, 24]; track step; let i = $index) {
+            <span [class.active]="streak() >= step" [class.current]="i + 1 === heat()"
+              >×{{ i + 1 }}<small>{{ step }}+</small></span
+            >
           }
         </div>
-        <h2>{{ t(golden() ? 'tomato' : portions() ? 'wrapped' : 'cut') }}</h2>
-        <small>{{ t('tapHint') }} · {{ cuts() % 10 }} / 10</small>
+        <small class="hint">{{
+          golden()
+            ? t('tomato')
+            : streak()
+              ? nextStage()
+                ? t('toHeat') + ' ' + (nextStage() - streak())
+                : t('inferno')
+              : t('tapHint')
+        }}</small>
       </section>
       <section class="glass shop">
         <div class="line">
           <h2>{{ t('shop') }}</h2>
-          <b>{{ balance() }} ✦</b>
+          <b class="wallet"><i class="coin">₴</i>{{ balance() }}</b>
         </div>
         @for (kind of upgrades; track kind) {
           <button [disabled]="busy() || balance() < (cost(kind) ?? Infinity)" (click)="buy(kind)">
             <span class="badge">{{ icons[kind] }}</span>
             <span
               ><strong>{{ t(kind) }}</strong
-              ><small>{{ t(kind + 'Unit') }} · {{ player()?.[kind] ?? 0 }}/5</small></span
+              ><small>
+                @if (kind === 'power') {
+                  +{{ strength() }} ✦
+                  @if (power() < 5) {
+                    → {{ strength() + 2 * power() + 1 }} ✦
+                  }
+                } @else {
+                  {{ t(kind + 'Unit') }}
+                }
+                · {{ player()?.[kind] ?? 0 }}/5</small
+              ></span
             >
-            <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ✦' : 'MAX' }}</b>
+            <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ₴' : 'MAX' }}</b>
           </button>
         }
-        <small>{{ t('shopHint') }}</small>
+        <small>{{ t('shopHint') }} · {{ extra() ? t('saving') : t('synced') }}</small>
         <h2>{{ t('hire') }}</h2>
         @for (k of workers; track k) {
           <button
@@ -173,7 +209,7 @@
                 <small class="timer">{{ t('shiftEnds') }} {{ duration(remaining(k)) }}</small>
               }
             </span>
-            <b>{{ cost(k) ? '+1 · ' + shifts[k].price + ' ✦' : 'MAX' }}</b>
+            <b>{{ cost(k) ? '+1 · ' + shifts[k].price + ' ₴' : 'MAX' }}</b>
           </button>
         }
         <small>{{ t('shiftHint') }}</small>

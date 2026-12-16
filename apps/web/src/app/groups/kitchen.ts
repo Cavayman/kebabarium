@@ -121,6 +121,52 @@ import type { Shift } from '@kebabarium/shared';
         </g>
       </svg>
     }
+    <svg class="hearth" viewBox="0 0 180 84">
+      @for (i of [0, 1, 2, 3, 4, 5, 6]; track i) {
+        <g [attr.transform]="'translate(' + (i * 21 + 26) + ',68)'">
+          <g class="flame" [style.animation-delay]="-i * 0.37 + 's'">
+            <path
+              d="M0 3Q-22 2 -14 -24Q-12 -16 -9 -18C-16 -37 1 -45 -3 -64Q12 -51 9 -32L16 -39Q27 3 0 3"
+              fill="#ff541c"
+            />
+            <path d="M0 2Q-18 0 -8 -21L-4 -15Q3 -23 2 -42Q21 -5 0 2" fill="#ffb31b" />
+            <path d="M0 2Q-7 -2 -2 -11L2 -19Q12 2 0 2" fill="#fff5a1" />
+          </g>
+          <circle class="spark" r="2.4" fill="#ffdb62" [style.animation-delay]="-i * 0.26 + 's'" />
+        </g>
+      }
+      @for (i of [0, 1, 2, 3]; track i) {
+        <g
+          [attr.transform]="'translate(' + (i * 39 + 14) + ',62) rotate(' + (i % 2 ? -9 : 9) + ')'"
+        >
+          <rect width="43" height="14" rx="5" fill="#5c231b" stroke="#2d1213" stroke-width="2" />
+          <path d="M4 3L24 6L18 9L38 7" fill="none" stroke="#fb6422" stroke-width="2" />
+          <ellipse cx="41" cy="7" rx="5" ry="7" fill="#ff9037" stroke="#7e2e16" stroke-width="2" />
+        </g>
+      }
+    </svg>
+    @if (sauce()) {
+      <svg class="squeeze" viewBox="0 0 140 95" [style.--drip]="6 - sauce() * 0.55 + 's'">
+        <path
+          class="stream"
+          d="M72 32Q56 40 56 55Q56 66 65 76"
+          fill="none"
+          stroke="#fff1ba"
+          [attr.stroke-width]="2 + sauce() / 2"
+          stroke-linecap="round"
+        />
+        <g class="bottle" transform="translate(72 32)">
+          <g transform="rotate(58)" stroke="#4c1c23" stroke-width="1.8">
+            <path d="M-5 -14L0 1L5 -14Z" fill="#fff3c6" />
+            <rect x="-9" y="-19" width="18" height="7" rx="2" fill="#fa8e32" />
+            <rect x="-13" y="-57" width="26" height="39" rx="9" fill="#fa4938" />
+            <path d="M-12 -47H12V-28H-12Z" fill="#fff5c0" stroke="none" />
+            <path d="M-6 -41v4m12-4v4m-9 1q3 5 6 0" stroke-linecap="round" fill="none" />
+            <path d="M-8 -51v4" stroke="white" stroke-linecap="round" />
+          </g>
+        </g>
+      </svg>
+    }
     <div class="tray">
       @for (n of slots; track n) {
         @if (progress() >= n * 2 + 1) {
@@ -169,5 +215,6 @@ export class Kitchen {
   readonly auto = input.required<number>();
   readonly crew = input.required<Shift[]>();
   readonly progress = input.required<number>();
+  readonly sauce = input.required<number>();
   readonly wrap = input.required<number>();
 }

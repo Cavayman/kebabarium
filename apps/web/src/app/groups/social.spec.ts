@@ -134,7 +134,7 @@ describe('Social game', () => {
     expect([0, 9, 10, 39, 40, 90].map(level)).toEqual([1, 1, 2, 2, 3, 4]);
     expect(unlock.filter((x) => x <= 40)).toHaveLength(4);
   });
-  it('doubles only the eighth slice and preserves a fully upgraded account on save', async () => {
+  it('stacks combo heat and the eighth slice and preserves a fully upgraded account on save', async () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -173,18 +173,33 @@ describe('Social game', () => {
       expect(c.golden()).toBe(true);
       c.slice();
       expect(c.golden()).toBe(false);
-      expect(c.earned()).toBe(12);
-      expect(c.portions()).toBe(2);
+      expect(c.earned()).toBe(104);
+      expect(c.portions()).toBe(11);
       now += 180;
       c.slice();
-      expect(c.earned()).toBe(6);
+      expect(c.earned()).toBe(52);
+      expect(c.heat()).toBe(2);
       const saving = c.save();
       const put = http.expectOne('/api/player');
-      expect(put.request.body).toEqual({ revision: 4, delta: 60, skin: 2 });
-      put.flush({ ...p, revision: 5, cuts: 15067 });
+      expect(put.request.body).toEqual({
+        revision: 4,
+        delta: 0,
+        skin: 2,
+        taps: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      });
+      put.flush({ ...p, revision: 5, cuts: 15423 });
       await saving;
-      expect(c.balance()).toBe(15067 + 9999 - 11080);
-      expect([c.cuts(), c.auto(), c.power()]).toEqual([15067, 5, 5]);
+      expect(c.balance()).toBe(15423 + 9999 - 11080);
+      expect([c.cuts(), c.auto(), c.power()]).toEqual([15423, 5, 5]);
+      now += 1300;
+      c.slice();
+      expect(c.heat()).toBe(1);
+      expect(c.earned()).toBe(26);
+      const retry = c.save();
+      const again = http.expectOne('/api/player');
+      expect(again.request.body.taps).toEqual([1]);
+      again.flush({ ...p, revision: 6, cuts: 15449 });
+      await retry;
     } finally {
       timer.mockRestore();
       f.destroy();
@@ -214,14 +229,17 @@ describe('Social game', () => {
     const saving = c.save();
     expect(c.save()).toBe(saving);
     const req = http.expectOne('/api/player');
-    expect(req.request.body).toEqual({ revision: 0, delta: 1, skin: 0 });
-    c.extra.update((n) => n + 1);
+    expect(req.request.body).toEqual({ revision: 0, delta: 0, skin: 0, taps: [1] });
+    const next = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 200);
+    c.slice();
+    next.mockRestore();
     req.flush({ ...p, revision: 1, cuts: 1 });
     await saving;
     expect(c.cuts()).toBe(2);
     const again = c.save();
     const retry = http.expectOne('/api/player');
     expect(retry.request.body.revision).toBe(1);
+    expect(retry.request.body.taps).toEqual([2]);
     retry.flush({ ...p, revision: 2, cuts: 2 });
     await again;
     expect(c.extra()).toBe(0);

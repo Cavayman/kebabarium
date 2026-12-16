@@ -25,6 +25,10 @@ import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
 import {
   grillCosts,
+  comboHeat,
+  sliceUnits,
+  slicePower,
+  batchTaps,
   shiftSlots,
   grillSpent,
   type GrillUpgrade,
@@ -71,7 +75,7 @@ export function standings(rows: Racer[], mine: Racer, privateLeague: boolean) {
   selector: 'kb-cut',
   imports: [Kitchen, RouterLink, StageComponent, Ninja, TranslocoDirective],
   templateUrl: './cut.page.html',
-  styleUrl: './cut.page.scss',
+  styleUrls: ['./cut.page.scss', './fever.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CutPage {
@@ -120,8 +124,26 @@ export class CutPage {
   readonly shifts = shifts;
   readonly crew = computed(() => workers.flatMap((k) => this.deadlines(k).map(() => k)));
   readonly served = signal(0);
+  readonly sparks = signal<number[]>([]);
+  private strike = 0;
+  readonly passiveHit = signal(false);
+  readonly heatColor = computed(
+    () => ['', '#ffab41', '#ff7037', '#ff4988', '#72ecff'][this.heat()],
+  );
   readonly portions = signal(0);
-  readonly golden = signal(false);
+  readonly golden = computed(() => this.streak() % 8 === 7);
+  readonly strength = computed(() =>
+    slicePower(this.power(), this.line(), this.neon(), this.sauce()),
+  );
+  readonly heat = computed(() => comboHeat(this.streak()));
+  readonly nextHit = computed(() => this.strength() * sliceUnits(this.streak() + 1));
+  readonly nextStage = computed(() =>
+    this.streak() < 5 ? 5 : this.streak() < 12 ? 12 : this.streak() < 24 ? 24 : 0,
+  );
+  // A snapshot of the pending run positions is sent together. Taps arriving
+  // during a save remain in the next batch, including their combo position.
+  private taps: number[] = [];
+  private legacy = 0;
   readonly critical = signal(false);
   readonly spices = [0, 1, 2, 3, 4, 5, 6];
   readonly staffIcons = { rookie: '🐣', regular: '🧑‍🍳', ace: '🥷' };
@@ -334,7 +356,8 @@ export class CutPage {
     const flushGame = async () => (await this.save()) && (await this.save());
     this.store.flushGame = flushGame;
     effect(() => {
-      if (this.grilled()) this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b');
+      if (this.grilled())
+        this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b', this.sauce(), this.heat());
     });
     const tick = () => {
       if (document.hidden || !this.roundReady || this.busy()) return;
@@ -375,7 +398,7 @@ export class CutPage {
   async init() {
     this.boards.set({});
     this.lastCheck = { global: 0, friends: 0 };
-    this.golden.set(false);
+    this.last = -2000;
     this.streak.set(0);
     this.roundReady = false;
     this.loading.set(true);
@@ -407,6 +430,8 @@ export class CutPage {
     this.error.set('');
     this.skin.set(p.skin);
     this.extra.set(0);
+    this.taps = [];
+    this.legacy = 0;
     const fresh = await firstValueFrom(
       this.http.post<Player & { earned: number }>('/api/player/start', {}),
     );
@@ -422,8 +447,20 @@ export class CutPage {
         draft?.revision === fresh.revision &&
         Number.isInteger(draft.delta) &&
         draft.delta > 0 &&
-        draft.delta <= 3180
+        draft.delta <= 3180 + batchTaps * this.strength() * 8
       ) {
+        const taps: number[] = draft.taps ?? [];
+        if (
+          !Array.isArray(taps) ||
+          taps.length > batchTaps ||
+          taps.some((n) => !Number.isSafeInteger(n) || n < 1)
+        )
+          return;
+        const legacy =
+          draft.delta - this.strength() * taps.reduce((sum, n) => sum + sliceUnits(n), 0);
+        if (legacy < 0 || legacy > 3180) return;
+        this.taps = taps;
+        this.legacy = legacy;
         this.extra.set(draft.delta);
         void this.save();
       }
@@ -454,6 +491,9 @@ export class CutPage {
     }
   }
   change(tab: string) {
+    this.sparks.set([]);
+    this.flash.set(0);
+    this.served.set(0);
     this.tab.set(tab);
     void this.scores();
     void this.save();
@@ -477,22 +517,20 @@ export class CutPage {
   slice() {
     const now = performance.now();
     if (!this.roundReady || this.busy() || now - this.last < 145 || this.ui.loginOpen()) return;
-    this.streak.set(now - this.last < 750 ? this.streak() + 1 : 1);
+    if (this.taps.length >= batchTaps) return;
+    const streak = now - this.last < 1250 ? this.streak() + 1 : 1;
+    this.streak.set(streak);
     this.last = now;
-    // At most 9 slices per 8 taps, still below the server's 8/s budget.
-    const bonus = this.golden();
-    this.golden.set(!bonus && this.streak() % 8 === 7);
-    this.award((1 + this.power()) * (bonus ? 2 : 1), bonus);
+    this.taps.push(streak);
+    this.sparks.update((pool) => [...pool.slice(-4), ++this.strike]);
     clearTimeout(this.reset);
-    this.reset = setTimeout(() => this.streak.set(0), 760);
-  }
-  private award(n: number, bonus: boolean) {
-    const limit = 60 * 8 * (1 + this.power());
-    if (this.extra() + n > limit) return;
+    this.reset = setTimeout(() => this.streak.set(0), 1250);
+    const n = this.strength() * sliceUnits(streak);
+    const bonus = streak % 8 === 0;
     this.extra.update((x) => x + n);
     this.animate(n, bonus);
     this.persist();
-    if (this.extra() >= limit / 2 && !this.error()) void this.save();
+    if (this.taps.length >= batchTaps / 2 && !this.error()) void this.save();
   }
   private animate(n: number, bonus = false, passive = false) {
     const count = Math.floor(this.cuts() / 10) - Math.floor((this.cuts() - n) / 10);
@@ -503,7 +541,8 @@ export class CutPage {
       this.served.update((x) => x + 1);
     }
     this.grill?.cut(this.cuts() % 10);
-    if (passive && now - this.last < 700) return;
+    if (passive && now - this.last < 900) return;
+    this.passiveHit.set(passive);
     this.portions.set(count);
     this.critical.set(bonus);
     this.earned.set(n);
@@ -513,7 +552,7 @@ export class CutPage {
     try {
       localStorage.setItem(
         this.key,
-        JSON.stringify({ revision: this.player()?.revision, delta: this.extra() }),
+        JSON.stringify({ revision: this.player()?.revision, delta: this.extra(), taps: this.taps }),
       );
     } catch {}
   }
@@ -522,15 +561,19 @@ export class CutPage {
     const p = this.player();
     if (!p || (!this.pending() && !this.extra() && this.skin() === p.skin))
       return Promise.resolve(true);
-    const delta = this.extra(),
+    const total = this.extra(),
+      taps = this.taps.slice(),
+      delta = this.legacy,
       skin = this.skin();
     this.saveTask = firstValueFrom(
-      this.http.put<Player>('/api/player', { revision: p.revision, delta, skin }),
+      this.http.put<Player>('/api/player', { revision: p.revision, delta, skin, taps }),
     )
       .then((data) => {
         if (p.id === this.player()?.id) {
           this.sync(data);
-          this.extra.update((v) => Math.max(0, v - delta));
+          this.taps.splice(0, taps.length);
+          this.legacy = 0;
+          this.extra.update((v) => Math.max(0, v - total));
           this.persist();
           this.error.set('');
         }
@@ -542,6 +585,8 @@ export class CutPage {
           await this.store.load().catch(() => {});
           if (this.player()?.revision !== p.revision) {
             this.extra.set(0);
+            this.taps = [];
+            this.legacy = 0;
             this.skin.set(this.player()?.skin ?? 0);
             this.error.set('conflict');
           }

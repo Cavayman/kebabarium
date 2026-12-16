@@ -314,3 +314,19 @@ it('prices kitchen upgrades and settles four independent shifts before reusing a
   expect(hired.rookie).toBe(paid.rookie);
   expect(hired.wages).toBe(300);
 });
+
+it('prices combo batches from owned gear and enforces continuation and tap limits', async () => {
+  await seedDev();
+  const cookie=await login('hotgrill');
+  const {id}=await req(cookie,'/player/start','POST',{});
+  await env.DB.prepare('UPDATE players SET power=5,line=5,neon=5,sauce=5,credit=144,paid_at=unixepoch()+100,tick=unixepoch()+100 WHERE user_id=?').bind(id).run();
+  const send=(revision:number,taps:number[],status=200)=>req(cookie,'/player','PUT',{revision,taps,delta:0,skin:0},status);
+  const run=Array.from({length:24},(_,i)=>i+1);
+  await send(0,[1,24],400);
+  const first=await send(0,run.slice(0,7));
+  expect(first.cuts).toBe(460);
+  await send(1,[24],409);
+  const end=await send(1,run.slice(7));
+  expect(end.cuts).toBe((4+14+36+4+2+3+4)*46);
+  await send(2,[25],409);
+});

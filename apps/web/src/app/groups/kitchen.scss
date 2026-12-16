@@ -182,3 +182,93 @@ svg {
     opacity: 1;
   }
 }
+.hearth {
+  width: min(56cqw, 64cqh);
+  left: 50%;
+  translate: -50%;
+  bottom: 7%;
+  pointer-events: none;
+}
+.flame {
+  transform-origin: 0 0;
+  scale: 1 calc(0.43 + var(--heat) * 0.16);
+  animation: lick 0.57s ease-in-out infinite alternate;
+}
+.spark {
+  animation: ember 1.25s infinite ease-out;
+}
+@keyframes lick {
+  from {
+    transform: scale(0.95, 0.63) skewX(-9deg);
+  }
+  to {
+    transform: scale(1, 1.12) skewX(7deg);
+  }
+}
+@keyframes ember {
+  from {
+    transform: translate(0, -14px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(11px, calc(-58px - var(--heat) * 19px));
+    opacity: 0;
+  }
+}
+.squeeze {
+  width: min(43cqh, 40cqw);
+  left: 50%;
+  top: 0;
+  translate: -18% 0;
+  pointer-events: none;
+}
+.stream {
+  animation: drizzle var(--drip) linear infinite;
+  stroke-dasharray: 55;
+}
+.bottle {
+  animation: pour var(--drip) ease-in-out infinite;
+}
+@keyframes drizzle {
+  0%,
+  14% {
+    stroke-dashoffset: 55;
+  }
+  27%,
+  47% {
+    stroke-dashoffset: 0;
+  }
+  56%,
+  100% {
+    stroke-dashoffset: -55;
+  }
+}
+@keyframes pour {
+  0%,
+  62%,
+  100% {
+    transform: translate(90px, -15px) rotate(35deg);
+    opacity: 0;
+  }
+  12%,
+  47% {
+    transform: translate(72px, 32px);
+    opacity: 1;
+  }
+  22%,
+  39% {
+    transform: translate(70px, 34px) scale(0.95, 1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flame {
+    animation: none;
+  }
+  .spark,
+  .squeeze {
+    display: none;
+  }
+}

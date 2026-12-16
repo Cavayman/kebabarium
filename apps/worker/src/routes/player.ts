@@ -6,7 +6,7 @@ import { ApiError } from '../errors';
 import { identity, hashIp } from '../abuse/identity';
 import { isBanned } from '../abuse/rules';
 import { issueSession } from '../auth/session';
-import { grillCosts, grillSpent, shifts, workers, idleCap, shiftSlots, type GrillUpgrade } from '@kebabarium/shared';
+import { grillCosts, grillSpent, shifts, workers, idleCap, shiftSlots, type GrillUpgrade, sliceUnits, batchTaps } from '@kebabarium/shared';
 
 export const playerRoutes = new Hono<AppEnv>();
 export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -130,26 +130,35 @@ playerRoutes.post('/player/start', requirePlayer, async (c) => {
 playerRoutes.put('/player', requirePlayer, async (c) => {
   const id = c.get('user')!.id,
     db = c.env.DB;
-  const { revision, delta, skin } = await body(
+  const { revision, delta, skin, taps } = await body(
     c,
     z.object({
       revision: z.number().int().nonnegative(),
       delta: z.number().int().min(0).max(3180),
+      taps: z.array(z.number().int().min(1).max(2147483647)).max(batchTaps).default([]),
       skin: z.number().int().min(0).max(5),
     }),
   );
-  // Eight taps/s. Passive income is computed separately. Cap burst credit at one minute.
+  // A batch can continue a combo across a save, or restart at one after a pause.
+  if (taps.some((n,i) => n !== 1 && (i ? n !== taps[i-1]! + 1 : revision === 0))) {
+    throw new ApiError(400, 'validation_error');
+  }
+  const units = taps.reduce((total,n) => total + sliceUnits(n),0);
+  // delta is reserved for legacy clients/drafts. Price new taps using the stored
+  // equipment, charging the existing eight-taps/s budget per input, not per point.
+  const gain = '(?1 + ?2*(1+power*power+2*line+neon+sauce))';
+  const debit = '(?1 + ?3*(1+power))';
   const budget = 'min(60*(8*(1+power)),credit+max(0,unixepoch()-tick)*(8*(1+power)))';
   const [_, saved] = await db.batch([
     db.prepare('INSERT OR IGNORE INTO players(user_id,paid_at) VALUES(?,unixepoch())').bind(id),
     db
       .prepare(
-        `UPDATE players SET cuts=cuts+?+${income},paid_at=unixepoch(),skin=?,revision=revision+1,
- credit=${budget}-?,tick=unixepoch()
- WHERE user_id=? AND revision=? AND ${budget}>=?
- AND cuts+?+${income}>=?`,
+        `UPDATE players SET cuts=cuts+${gain}+${income},paid_at=unixepoch(),skin=?4,revision=revision+1,
+ credit=${budget}-${debit},tick=unixepoch(),combo_run=coalesce(?8,combo_run)
+ WHERE user_id=?5 AND revision=?6 AND ${budget}>=${debit}
+ AND cuts+${gain}+${income}>=?7 AND (?9=1 OR ?9=combo_run+1)`,
       )
-      .bind(delta, skin, delta, id, revision, delta, delta, [0, 0, 0, 40, 120, 300][skin]!),
+      .bind(delta, units, taps.length, skin, id, revision, [0, 0, 0, 40, 120, 300][skin]!, taps.at(-1) ?? null, taps[0] ?? 1),
   ]);
   if (!saved?.meta.changes) throw new ApiError(409, 'sync_conflict');
   return c.json(await profile(db, id, c.env.IP_HASH_SECRET));

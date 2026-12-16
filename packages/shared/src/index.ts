@@ -19,3 +19,15 @@ export const idleCap = 86400;
 export function grillSpent(auto: number, power: number, line = 0, neon = 0, sauce = 0) {
   return [...grillCosts.auto.slice(0, auto), ...grillCosts.power.slice(0, power), ...grillCosts.line.slice(0,line), ...grillCosts.neon.slice(0,neon), ...grillCosts.sauce.slice(0,sauce)].reduce((n, v) => n + v, 0);
 }
+
+// Permanent kitchen upgrades feed active play even after a shift ends.
+export function slicePower(power: number, line: number, neon: number, sauce: number) {
+  return 1 + power * power + 2 * line + neon + sauce;
+}
+export function comboHeat(streak: number) {
+  return streak >= 24 ? 4 : streak >= 12 ? 3 : streak >= 5 ? 2 : 1;
+}
+export function sliceUnits(streak: number) {
+  return comboHeat(streak) * (streak % 8 === 0 ? 2 : 1);
+}
+export const batchTaps = 480;

@@ -46,6 +46,22 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
   }
   meat.add(new T.Mesh(mergeGeometries(layers), mat));
   layers.forEach((l) => l.dispose());
+  // A single glossy ribbon follows the changing radius of the spinning kebab.
+  const path = Array.from({length:161},(_,i)=>{
+    const t=i/160, a=t*Math.PI*6;
+    const y=1.86-2.35*t-.15*Math.sin(6*a)-.24*Math.pow(Math.max(0,Math.cos(5*a)),8);
+    const layer=(y+1.52)/.083;
+    const radius=(.75+.012*layer+.08*Math.sin(layer*.28))*
+      (1+.05*Math.sin(a*6+layer*.7)+.04*Math.cos(a*9+layer*.16));
+    return new T.Vector3(radius*Math.sin(a),y,radius*Math.cos(a));
+  });
+  const dressing = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),160,.046,6,false),
+    new T.MeshStandardMaterial({color:0xffe7ae,roughness:.28}));
+  dressing.visible=false;
+  meat.add(dressing);
+  const coals = new T.PointLight(0xff5b12,3,5);
+  coals.position.set(0,-1.65,1.42);
+  scene.add(coals);
   const shape = (g: T.BufferGeometry, y: number, m: T.Material = metal) => {
     const mesh = new T.Mesh(g, m);
     mesh.position.y = y;
@@ -65,15 +81,17 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
     last = 0,
     frame = 0,
     hit = -500;
-  let glow = 0;
+  let glow = 0, heat = 1, turn = 0;
   function draw(now: number) {
     frame = requestAnimationFrame(draw);
     if (document.hidden || now - last < 33 || (calm && last && now - hit > 500)) return;
+    turn+=Math.min(60,now-last)*(.00087+(heat-1)*.00045);
     last = now;
-    meat.rotation.y = calm ? 0 : now * 0.00087;
+    meat.rotation.y = calm ? 0 : turn;
     const impact = calm ? 0 : Math.max(0, 1 - (now - hit) / 180);
     meat.scale.x = meat.scale.z = 1 - portion * 0.033 - 0.1 * impact;
     meat.rotation.z = impact * 0.08;
+    coals.intensity = 1.2 + heat * .9 + impact * 3 + (calm ? 0 : .42*Math.sin(now*.014));
     rim.intensity = 3.5 + glow * (1 + impact + (calm ? 0 : 0.22*Math.sin(now*0.003)));
     metal.emissiveIntensity = glow * (0.08 + impact * 0.12);
     for (const b of bits) {
@@ -87,7 +105,10 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
   }
   frame = requestAnimationFrame(draw);
   return {
-    illuminate(level: number, tint: string) {
+    illuminate(level: number, tint: string, sauce: number, multiplier: number) {
+      heat = multiplier;
+      dressing.visible=sauce>0;
+      dressing.geometry.setDrawRange(0, (45+sauce*23)*36);
       glow = level;
       rim.color.set(level ? tint : '#ff642b');
       metal.emissive.set(tint);
