@@ -24,8 +24,15 @@ export function grillSpent(auto: number, power: number, line = 0, neon = 0, sauc
 export function slicePower(power: number, line: number, neon: number, sauce: number) {
   return 1 + power * power + 2 * line + neon + sauce;
 }
+export const comboSteps = [
+  1, 5, 12, 24, 36, 48, 60, 72, 84, 96,
+  110, 124, 138, 152, 166, 180, 194, 208, 222, 236,
+  252, 268, 284, 300, 320,
+] as const;
 export function comboHeat(streak: number) {
-  return streak >= 24 ? 4 : streak >= 12 ? 3 : streak >= 5 ? 2 : 1;
+  let heat = 1;
+  while (heat < comboSteps.length && streak >= comboSteps[heat]!) heat++;
+  return heat;
 }
 export function sliceUnits(streak: number) {
   return comboHeat(streak) * (streak % 8 === 0 ? 2 : 1);

@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   DestroyRef,
   computed,
+  linkedSignal,
   effect,
   inject,
   signal,
@@ -16,7 +17,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { StageComponent } from '../ninja/stage.component';
-import { SliceSound, spitScene } from './spit-effects';
+import { SliceSound, spitScene, scenes } from './spit-effects';
 import { Ninja } from '../ninja/ninja';
 import { AuthStore } from '../auth/auth.store';
 import { AuthUiStore } from '../auth/auth-ui.store';
@@ -27,6 +28,7 @@ import { ApiService } from '../core/api.service';
 import {
   grillCosts,
   comboHeat,
+  comboSteps,
   sliceUnits,
   slicePower,
   batchTaps,
@@ -129,7 +131,8 @@ export class CutPage {
   private strike = 0;
   readonly passiveHit = signal(false);
   readonly heatColor = computed(
-    () => ['', '#ffab41', '#ff7037', '#ff4988', '#72ecff'][this.heat()],
+    () => ['', '#ffab41', '#ff7037', '#ff4988', '#72ecff'][this.heat()] ??
+      (this.heat() === comboSteps.length ? '#ffdb60' : 'hsl(' + (184 + this.heat() * 8) + ' 95% 74%)'),
   );
   readonly portions = signal(0);
   readonly golden = computed(() => this.streak() % 8 === 7);
@@ -138,9 +141,13 @@ export class CutPage {
   );
   readonly heat = computed(() => comboHeat(this.streak()));
   readonly nextHit = computed(() => this.strength() * sliceUnits(this.streak() + 1));
-  readonly nextStage = computed(() =>
-    this.streak() < 5 ? 5 : this.streak() < 12 ? 12 : this.streak() < 24 ? 24 : 0,
-  );
+  readonly nextStage = computed(() => comboSteps[this.heat()] ?? 0);
+  readonly comboWindow = computed(() => {
+    const start = Math.max(0, Math.min(this.heat() - 3, comboSteps.length - 5));
+    return comboSteps.slice(start, start + 5).map((step, i) => ({ step, multiplier: start + i + 1 }));
+  });
+  // Bound the existing flame height and rotation separately from the reward.
+  readonly fireScale = computed(() => Math.min(4, this.heat()) + Math.max(0, this.heat() - 4) / 21);
   // A snapshot of the pending run positions is sent together. Taps arriving
   // during a save remain in the next batch, including their combo position.
   private taps: number[] = [];
@@ -296,7 +303,26 @@ export class CutPage {
   readonly unlock = unlock;
   readonly lvl = computed(() => level(this.cuts()));
   readonly sound = new SliceSound();
-  readonly scene = computed(() => spitScene(this.lvl()), { equal: (a, b) => a.tier === b.tier });
+  readonly scenes = scenes;
+  readonly unlocked = computed(() => spitScene(this.lvl()), { equal: (a, b) => a.tier === b.tier });
+  private readonly sceneKey = computed(() => 'kb.scene.' + this.player()?.id);
+  readonly preference = linkedSignal(() => {
+    const key = this.sceneKey();
+    try { return Number(localStorage.getItem(key) ?? -1); } catch { return -1; }
+  });
+  readonly selected = computed(() => {
+    const tier = this.preference();
+    return scenes[tier] && tier <= this.unlocked().tier ? tier : -1;
+  });
+  readonly scene = computed(() => {
+    const pick = scenes[this.selected()];
+    return pick ? spitScene(pick.level) : this.unlocked();
+  });
+  chooseScene(tier: number) {
+    if (tier !== -1 && (!scenes[tier] || tier > this.unlocked().tier)) return;
+    this.preference.set(tier);
+    try { localStorage.setItem(this.sceneKey(), String(tier)); } catch {}
+  }
   readonly target = computed(() => 10 * this.lvl() ** 2);
   readonly actors = computed(() => [
     { place: mascot(this.skin(), this.cuts()), x: 0, y: 0, size: 0 },
@@ -360,7 +386,7 @@ export class CutPage {
     this.store.flushGame = flushGame;
     effect(() => {
       if (this.grilled())
-        this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b', this.sauce(), this.heat(), this.scene());
+        this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b', this.sauce(), this.fireScale(), this.scene());
     });
     const tick = () => {
       if (document.hidden || !this.roundReady || this.busy()) return;
@@ -451,7 +477,7 @@ export class CutPage {
         draft?.revision === fresh.revision &&
         Number.isInteger(draft.delta) &&
         draft.delta > 0 &&
-        draft.delta <= 3180 + batchTaps * this.strength() * 8
+        draft.delta <= 3180 + batchTaps * this.strength() * comboSteps.length * 2
       ) {
         const taps: number[] = draft.taps ?? [];
         if (
@@ -460,12 +486,15 @@ export class CutPage {
           taps.some((n) => !Number.isSafeInteger(n) || n < 1)
         )
           return;
-        const legacy =
-          draft.delta - this.strength() * taps.reduce((sum, n) => sum + sliceUnits(n), 0);
+        // Recover unsent taps saved before the multiplier cap was raised.
+        const value = this.strength() * taps.reduce((sum, n) => sum + sliceUnits(n), 0);
+        const original = draft.combo25 ? value : this.strength() * taps.reduce(
+          (sum, n) => sum + Math.min(4, comboHeat(n)) * (n % 8 === 0 ? 2 : 1), 0);
+        const legacy = draft.delta - original;
         if (legacy < 0 || legacy > 3180) return;
         this.taps = taps;
         this.legacy = legacy;
-        this.extra.set(draft.delta);
+        this.extra.set(value + legacy);
         void this.save();
       }
     } catch {}
@@ -557,7 +586,7 @@ export class CutPage {
     try {
       localStorage.setItem(
         this.key,
-        JSON.stringify({ revision: this.player()?.revision, delta: this.extra(), taps: this.taps }),
+        JSON.stringify({ revision: this.player()?.revision, delta: this.extra(), taps: this.taps, combo25: true }),
       );
     } catch {}
   }

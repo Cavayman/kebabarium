@@ -604,3 +604,41 @@ nav .chip {
 .production {
   font-size: 12px;
 }
+
+main:has(.play) { max-width: 980px; }
+.shop {
+  container-type: inline-size;
+  padding: 12px;
+  gap: 7px;
+  h2 { font-size: 16px; }
+  > small { font-size: 11px; }
+  .products {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(148px, calc(50% - 4px)), 1fr));
+    gap: 7px;
+  }
+  .products button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 4px 6px;
+    align-items: start;
+    min-width: 0;
+    padding: 9px;
+    border-radius: 13px;
+    strong { font-size: 13px; line-height: 1.15; overflow-wrap: anywhere; }
+    small { font-size: 11px; line-height: 1.25; margin-top: 3px; }
+    b { grid-column: 1 / -1; margin: 0; text-align: right; }
+    .badge { width: 24px; height: 24px; border-radius: 8px; font-size: 16px; }
+    &:enabled:hover { border-color: var(--acc); background-color: #ff88111f; }
+    &:enabled:active { transform: scale(.98); }
+  }
+}
+@container (max-width: 360px) {
+  .shop .products button {
+    padding: 7px;
+    gap: 4px;
+    strong { font-size: 12px; }
+    .badge { width: 20px; height: 20px; font-size: 14px; }
+  }
+}

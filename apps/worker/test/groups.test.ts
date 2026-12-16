@@ -330,3 +330,16 @@ it('prices combo batches from owned gear and enforces continuation and tap limit
   expect(end.cuts).toBe((4+14+36+4+2+3+4)*46);
   await send(2,[25],409);
 });
+
+it('continues a long run across a save and doubles the 320th slice at x25', async () => {
+  await seedDev();
+  const cookie = await login('grillmaster');
+  const { id } = await req(cookie, '/player/start', 'POST', {});
+  await env.DB.prepare('UPDATE players SET credit=480 WHERE user_id=?').bind(id).run();
+  const send = (revision: number, taps: number[]) =>
+    req(cookie, '/player', 'PUT', { revision, taps, delta: 0, skin: 0 });
+  const first = await send(0, Array.from({length: 240}, (_, i) => i + 1));
+  const second = await send(first.revision, Array.from({length: 79}, (_, i) => i + 241));
+  const last = await send(second.revision, [320, 321]);
+  expect(last.cuts - second.cuts).toBe(75);
+});

@@ -50,7 +50,7 @@
       }
     </nav>
     @if (tab() === 'cook') {
-      <section class="glass play" [attr.data-tier]="scene().tier" [style.--sky]="scene().sky" [style.--glow]="scene().light" [style.--heat]="heat()" [style.--fire]="heatColor()">
+      <section class="glass play" [attr.data-tier]="scene().tier" [style.--sky]="scene().sky" [style.--glow]="scene().light" [style.--heat]="fireScale()" [style.--fire]="heatColor()">
         @let floor = 10 * (lvl() - 1) ** 2;
         <div class="hud">
           @for (rank of [lvl()]; track rank) {
@@ -79,9 +79,18 @@
               @else { <path d="M16 10l5 5m0-5-5 5"/> }
             </svg>
           </button>
-          <span class="realm">{{ t('realms.' + scene().tier) }}
-            @if (scene().next; as next) { <small>→ LV {{ next }}</small> }
-          </span>
+          <label class="realm">
+            <span>{{ t('realms.' + scene().tier) }} ▾</span>
+            @if (unlocked().next; as next) { <small>→ LV {{ next }}</small> }
+            <select #picker [attr.aria-label]="t('selectScene')" (change)="chooseScene(+picker.value)">
+              <option value="-1" [selected]="selected() === -1">{{ t('autoScene') }}</option>
+              @for (item of scenes; track item.level; let i = $index) {
+                <option [value]="i" [disabled]="i > unlocked().tier" [selected]="selected() === i">
+                  {{ i > unlocked().tier ? '🔒 ' : '' }}{{ t('realms.' + i) }} · LV {{ item.level }}
+                </option>
+              }
+            </select>
+          </label>
           <b class="chain" [class.live]="streak()"
             >🔥 {{ streak() }} <em>×{{ heat() }}</em></b
           >
@@ -188,9 +197,9 @@
           <span>⚡ +{{ nextHit() }} ₴</span>
         </div>
         <div class="levels">
-          @for (step of [1, 5, 12, 24]; track step; let i = $index) {
-            <span [class.active]="streak() >= step" [class.current]="i + 1 === heat()"
-              >×{{ i + 1 }}<small>{{ step }}+</small></span
+          @for (item of comboWindow(); track item.step) {
+            <span [class.active]="streak() >= item.step" [class.current]="item.multiplier === heat()"
+              >×{{ item.multiplier }}<small>{{ item.step }}+</small></span
             >
           }
         </div>
@@ -209,6 +218,7 @@
           <h2>{{ t('shop') }}</h2>
           <b class="wallet"><i class="coin">₴</i>{{ balance() }}</b>
         </div>
+        <div class="products">
         @for (kind of upgrades; track kind) {
           <button [disabled]="busy() || balance() < (cost(kind) ?? Infinity)" (click)="buy(kind)">
             <span class="badge">{{ icons[kind] }}</span>
@@ -229,8 +239,10 @@
             <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ₴' : 'MAX' }}</b>
           </button>
         }
+        </div>
         <small>{{ t('shopHint') }} · {{ extra() ? t('saving') : t('synced') }}</small>
         <h2>{{ t('hire') }}</h2>
+        <div class="products staff">
         @for (k of workers; track k) {
           <button
             [class.hired]="remaining(k) > 0"
@@ -251,6 +263,7 @@
             <b>{{ cost(k) ? '+1 · ' + shifts[k].price + ' ₴' : 'MAX' }}</b>
           </button>
         }
+        </div>
         <small>{{ t('shiftHint') }}</small>
       </section>
     } @else if (tab() === 'race') {

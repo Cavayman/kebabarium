@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 
-const scenes = [
+export const scenes = [
   { level: 1, light: '#ff913d', sky: '#50201a', steel: '#e9e6ea' },
   { level: 10, light: '#ff6133', sky: '#892633', steel: '#ef9359' },
   { level: 50, light: '#ff89bc', sky: '#70195a', steel: '#ffc4bd' },
