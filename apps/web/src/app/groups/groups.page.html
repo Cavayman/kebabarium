@@ -1,4 +1,9 @@
-<main *transloco="let t; prefix: 'groups'" [class.compact]="current() && !admin">
+<main
+  [class.inbox]="listOnly()"
+  [class.conversation]="current() && !listOnly() && roomMode() === 'talk' && !info() && !invite()"
+  *transloco="let t; prefix: 'groups'"
+  [class.compact]="current() && !admin"
+>
   <header>
     <a class="chip glass" [routerLink]="admin ? ['/admin'] : ['/', city()]">← {{ t('back') }}</a>
     <a class="chip acc" routerLink="/cut" [queryParams]="{ city: city() }">✦ Cut Kebab</a>
@@ -76,42 +81,45 @@
               <h2>{{ t('mine') }}</h2>
               @for (g of groups(); track g.id) {
                 <button [class.chosen]="current()?.id === g.id" (click)="select(g)" [disabled]="busy()">
-                  <strong>{{ g.name }}</strong
+                  <span class="initial">{{ g.name.slice(0, 1) }}</span
+                  ><strong class="grow">{{ g.name }}</strong
                   ><small>{{ g.locked ? t('locked') : g.members }}</small>
                 </button>
               }
             </section>
           }
           <section class="glass" [class.invited]="invite()">
-            <h2>{{ t('create') }}</h2>
-            <input
-              class="field"
-              maxlength="48"
-              [placeholder]="t('name')"
-              [attr.aria-label]="t('name')"
-              [value]="title()"
-              (input)="title.set($any($event.target).value)"
-            />
-            <label
-              ><small>{{ t('slug') }}</small>
+            @if (!invite()) {
+              <h2>{{ t('create') }}</h2>
               <input
                 class="field"
-                maxlength="32"
-                placeholder="sykhiv-crew"
-                [value]="slug()"
-                (input)="slug.set($any($event.target).value.toLowerCase())"
+                maxlength="48"
+                [placeholder]="t('name')"
+                [attr.aria-label]="t('name')"
+                [value]="title()"
+                (input)="title.set($any($event.target).value)"
               />
-            </label>
-            @if (!slugValid()) {
-              <small>{{ t('slugRule') }}</small>
+              <label
+                ><small>{{ t('slug') }}</small>
+                <input
+                  class="field"
+                  maxlength="32"
+                  placeholder="sykhiv-crew"
+                  [value]="slug()"
+                  (input)="slug.set($any($event.target).value.toLowerCase())"
+                />
+              </label>
+              @if (!slugValid()) {
+                <small>{{ t('slugRule') }}</small>
+              }
+              <button
+                class="chip acc wide"
+                [disabled]="busy() || !slugValid() || title().trim().length < 2"
+                (click)="create()"
+              >
+                + {{ t('create') }}
+              </button>
             }
-            <button
-              class="chip acc wide"
-              [disabled]="busy() || !slugValid() || title().trim().length < 2"
-              (click)="create()"
-            >
-              + {{ t('create') }}
-            </button>
             <h2 class="join">{{ t(invite() ? 'invited' : 'join') }}</h2>
             <input
               class="field"
@@ -120,22 +128,28 @@
               [value]="invite()"
               (input)="invite.set($any($event.target).value)"
             />
-            <button class="chip wide" [disabled]="busy() || !invite().trim()" (click)="create(true)">
+            <button
+              class="chip wide"
+              [class.acc]="invite()"
+              [disabled]="busy() || !invite().trim()"
+              (click)="create(true)"
+            >
               {{ t('join') }}
             </button>
           </section>
         </aside>
         <div class="stack">
           @if (current(); as g) {
-            <section class="glass profile">
+            <section class="glass profile" [class.expanded]="info()">
               <div class="row">
-                <span class="avatar">
+                <button class="chip back-list" (click)="listOnly.set(true)" [attr.aria-label]="t('mine')">←</button>
+                <button class="avatar" (click)="info.set(!info())" [attr.aria-label]="t('manage')">
                   @if (board()?.photo) {
                     <img [src]="board()!.photo" alt="" />
                   } @else {
                     🌯
                   }
-                </span>
+                </button>
                 <div class="grow">
                   <h2>{{ g.name }}</h2>
                   <small
@@ -146,26 +160,21 @@
                   </small>
                 </div>
                 @if (board()?.invite) {
-                  <button class="chip" (click)="manage('rename')" [attr.aria-label]="t('rename')">✎</button>
+                  <button class="chip" (click)="copy()" [attr.aria-label]="t('copy')" [title]="t('copy')">↗</button>
                 }
+                <button
+                  class="chip"
+                  [attr.aria-expanded]="info()"
+                  (click)="info.set(!info())"
+                  [attr.aria-label]="t('manage')"
+                >
+                  •••
+                </button>
               </div>
               @if (g.locked) {
                 <p>{{ t('locked') }}</p>
               }
               @if (board(); as b) {
-                @if (b.invite) {
-                  <div class="row">
-                    <button class="chip acc" (click)="copy()">↗ {{ t('copy') }}</button>
-                    <input
-                      hidden
-                      #file
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      (change)="changePhoto(file)"
-                    />
-                    <button class="chip" [disabled]="busy()" (click)="file.click()">＋ {{ t('photo') }}</button>
-                  </div>
-                }
                 @if (roomMode() === 'board') {
                   <div class="widgets">
                     <button (click)="roomMode.set('party')">
@@ -190,8 +199,21 @@
                     </button>
                   </div>
                 }
-                <details>
-                  <summary>{{ t('manage') }}</summary>
+                @if (info()) {
+                  @if (b.invite) {
+                    <div class="row">
+                      <input
+                        hidden
+                        #file
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        (change)="changePhoto(file)"
+                      />
+                      <button class="chip" [disabled]="busy()" (click)="file.click()">＋ {{ t('photo') }}</button>
+                    </div>
+                  }
+
+                  <strong>{{ t('manage') }}</strong>
                   @if (b.invite) {
                     <p>{{ t('inviteHint') }}</p>
                     @if (b.photo) {
@@ -220,10 +242,13 @@
                       }
                     </div>
                   }
-                </details>
+                }
               }
-              @if (g.ownerId !== me.id) {
+              @if (info() && g.ownerId !== me.id) {
                 <button class="link" (click)="manage('leave', me.id)">{{ t('leave') }}</button>
+              }
+              @if (info() && !auth.me()) {
+                <button class="chip" (click)="ui.loginOpen.set(true)">{{ t('saveGoogle') }}</button>
               }
               @if (notice()) {
                 <p role="status">{{ t(notice()) }}</p>
@@ -232,13 +257,14 @@
             @if (board()) {
               <div class="rooms glass">
                 @for (tab of tabs; track tab) {
-                  <button class="chip" [class.acc]="roomMode() === tab" (click)="roomMode.set(tab)">
+                  <button class="chip" [class.acc]="roomMode() === tab" (click)="info.set(false); roomMode.set(tab)">
                     {{ t(tab) }}
                   </button>
                 }
               </div>
               @if (roomMode() !== 'board') {
                 <kb-room
+                  [class.live]="roomMode() === 'talk' && !info() && !invite() && !listOnly()"
                   [mode]="roomMode()"
                   [group]="g.id"
                   [owner]="g.ownerId"

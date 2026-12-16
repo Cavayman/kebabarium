@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // One draw call for the grilled layers. A small, reusable pool for falling slices.
-export function roast(canvas: HTMLCanvasElement) {
+export function roast(canvas: HTMLCanvasElement, portion = 0) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   renderer.setSize(300, 320, false);
@@ -70,7 +70,9 @@ export function roast(canvas: HTMLCanvasElement) {
     if (document.hidden || now - last < 33 || (calm && last && now - hit > 500)) return;
     last = now;
     meat.rotation.y = calm ? 0 : now * 0.00087;
-    meat.scale.x = meat.scale.z = 1 - 0.065 * Math.max(0, 1 - (now - hit) / 150);
+    const impact = calm ? 0 : Math.max(0, 1 - (now - hit) / 180);
+    meat.scale.x = meat.scale.z = 1 - portion * 0.033 - 0.1 * impact;
+    meat.rotation.z = impact * 0.08;
     for (const b of bits) {
       const t = (now - b.start) / 1000;
       b.obj.visible = t >= 0 && t < 1.8;
@@ -82,7 +84,8 @@ export function roast(canvas: HTMLCanvasElement) {
   }
   frame = requestAnimationFrame(draw);
   return {
-    cut() {
+    cut(progress: number) {
+      portion = progress;
       hit = performance.now();
       if (calm) return;
       for (let i = 0; i < 3; i++) {

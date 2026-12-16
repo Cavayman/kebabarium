@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import type { PlaceSummary } from '@kebabarium/shared';
 
 export interface Player {
+  auto?: number;
+  power?: number;
   id: number;
   name: string;
   guest: number;

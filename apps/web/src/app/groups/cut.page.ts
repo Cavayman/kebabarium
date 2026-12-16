@@ -22,6 +22,7 @@ import { ConfigStore } from '../core/config.store';
 import { PlayerStore, level, mascot, skins, unlock, type Player } from './player';
 import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
+import { grillCosts, grillSpent, type GrillUpgrade } from '@kebabarium/shared';
 
 @Component({
   selector: 'kb-cut',
@@ -32,6 +33,7 @@ import { ApiService } from '../core/api.service';
 })
 export class CutPage {
   readonly Math = Math;
+  readonly Infinity = Infinity;
   readonly turn = (angle: number) => angle + Math.PI / 2;
   private store = inject(PlayerStore);
   private auth = inject(AuthStore);
@@ -52,6 +54,30 @@ export class CutPage {
   readonly ready = signal(false);
   readonly grilled = signal(false);
   readonly streak = signal(0);
+  readonly upgrades = ['auto', 'power'] as const;
+  readonly earned = signal(0);
+  readonly flash = signal(0);
+  readonly auto = computed(() => this.player()?.auto ?? 0);
+  readonly power = computed(() => this.player()?.power ?? 0);
+  readonly balance = computed(() => this.cuts() - grillSpent(this.auto(), this.power()));
+  cost(kind: GrillUpgrade) {
+    return grillCosts[kind][this.player()?.[kind] ?? 0];
+  }
+  async buy(kind: GrillUpgrade) {
+    if (this.busy() || this.balance() < (this.cost(kind) ?? Infinity)) return;
+    this.busy.set(true);
+    try {
+      if (!(await this.save()) || !(await this.save())) return;
+      const p = this.player()!;
+      const data = await firstValueFrom(this.http.post<Player>('/api/player/upgrade', { kind, revision: p.revision }));
+      if (this.player()?.id === p.id) this.player.set(data);
+    } catch {
+      await this.store.load().catch(() => {});
+      this.error.set('failed');
+    } finally {
+      this.busy.set(false);
+    }
+  }
   readonly extra = signal(0);
   readonly cuts = computed(() => (this.player()?.cuts ?? 0) + this.extra());
   readonly skin = signal(0);
@@ -89,7 +115,7 @@ export class CutPage {
       void import('./grill')
         .then((m) => {
           if (disposed || canvas !== this.canvas() || this.life.destroyed) return;
-          this.grill = m.roast(canvas.nativeElement);
+          this.grill = m.roast(canvas.nativeElement, this.cuts() % 10);
           this.grilled.set(true);
         })
         .catch(() => this.grilled.set(false));
@@ -103,6 +129,17 @@ export class CutPage {
       this.auth.me();
       untracked(() => void this.init());
     });
+    const passive = setInterval(() => {
+      if (
+        this.auto() &&
+        this.tab() === 'cook' &&
+        !document.hidden &&
+        this.roundReady &&
+        !this.busy() &&
+        !this.ui.loginOpen()
+      )
+        this.award(this.auto());
+    }, 1000);
     const flush = () => {
       if (document.hidden) void this.save();
     };
@@ -112,6 +149,7 @@ export class CutPage {
     document.addEventListener('visibilitychange', flush);
     this.life.onDestroy(() => {
       clearInterval(timer);
+      clearInterval(passive);
       clearTimeout(this.reset);
       document.removeEventListener('visibilitychange', flush);
       void this.save();
@@ -152,7 +190,7 @@ export class CutPage {
     this.roundReady = true;
     try {
       const draft = JSON.parse(localStorage.getItem(this.key) ?? 'null');
-      if (draft?.revision === p.revision && Number.isInteger(draft.delta) && draft.delta > 0 && draft.delta <= 480) {
+      if (draft?.revision === p.revision && Number.isInteger(draft.delta) && draft.delta > 0 && draft.delta <= 3180) {
         this.extra.set(draft.delta);
         void this.save();
       }
@@ -200,15 +238,22 @@ export class CutPage {
   }
   slice() {
     const now = performance.now();
-    if (!this.roundReady || this.busy() || now - this.last < 130 || this.extra() >= 480) return;
+    if (!this.roundReady || this.busy() || now - this.last < 130 || this.ui.loginOpen()) return;
     this.streak.set(now - this.last < 750 ? this.streak() + 1 : 1);
     this.last = now;
-    this.grill?.cut();
-    this.extra.update((x) => x + 1);
+    this.award(1 + this.power());
     clearTimeout(this.reset);
     this.reset = setTimeout(() => this.streak.set(0), 760);
+  }
+  private award(n: number) {
+    const limit = 60 * (8 * (1 + this.power()) + this.auto());
+    if (this.extra() + n > limit) return;
+    this.extra.update((x) => x + n);
+    this.grill?.cut(this.cuts() % 10);
+    this.earned.set(n);
+    this.flash.update((x) => x + 1);
     this.persist();
-    if (this.extra() >= 240) void this.save();
+    if (this.extra() >= limit / 2 && !this.error()) void this.save();
   }
   private persist() {
     try {

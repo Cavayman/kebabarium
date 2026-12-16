@@ -6,6 +6,7 @@ import { ApiError } from '../errors';
 import { identity } from '../abuse/identity';
 import { isBanned } from '../abuse/rules';
 import { issueSession } from '../auth/session';
+import { grillCosts, grillSpent } from '@kebabarium/shared';
 
 export const playerRoutes = new Hono<AppEnv>();
 export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -22,6 +23,7 @@ async function profile(db: D1Database, id: number) {
       .prepare(
         `SELECT u.id,coalesce(u.nickname,u.first_name,'★') AS name,
       u.google_sub LIKE 'guest:%' AS guest,coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin,
+      coalesce(p.auto,0) auto,coalesce(p.power,0) power,
       coalesce(p.revision,0) revision FROM users u LEFT JOIN players p ON u.id=p.user_id WHERE u.id=?`,
       )
       .bind(id),
@@ -84,23 +86,48 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
     c,
     z.object({
       revision: z.number().int().nonnegative(),
-      delta: z.number().int().min(0).max(480),
+      delta: z.number().int().min(0).max(3180),
       skin: z.number().int().min(0).max(5),
     }),
   );
-  // Eight cuts/s, up to a minute of burst credit. The revision prevents duplicate awards.
+  // Eight taps/s plus passive income. Cap burst credit at one minute.
+  const budget = 'min(60*(8*(1+power)+auto),credit+max(0,unixepoch()-tick)*(8*(1+power)+auto))';
   const [_, saved] = await db.batch([
     db.prepare('INSERT OR IGNORE INTO players(user_id) VALUES(?)').bind(id),
     db
       .prepare(
         `UPDATE players SET cuts=cuts+?,skin=?,revision=revision+1,
- credit=min(480,credit+max(0,unixepoch()-tick)*8)-?,tick=unixepoch()
- WHERE user_id=? AND revision=? AND min(480,credit+max(0,unixepoch()-tick)*8)>=?
+ credit=${budget}-?,tick=unixepoch()
+ WHERE user_id=? AND revision=? AND ${budget}>=?
  AND cuts+?>=?`,
       )
       .bind(delta, skin, delta, id, revision, delta, delta, [0, 0, 0, 40, 120, 300][skin]!),
   ]);
   if (!saved?.meta.changes) throw new ApiError(409, 'sync_conflict');
+  return c.json(await profile(db, id));
+});
+playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
+  const { revision, kind } = await body(
+    c,
+    z.object({ revision: z.number().int().nonnegative(), kind: z.enum(['auto', 'power']) }),
+  );
+  const id = c.get('user')!.id,
+    db = c.env.DB;
+  const p = await db
+    .prepare('SELECT auto,power FROM players WHERE user_id=? AND revision=?')
+    .bind(id, revision)
+    .first<{ auto: number; power: number }>();
+  if (!p) throw new ApiError(409, 'sync_conflict');
+  const price = grillCosts[kind][p[kind]];
+  if (price === undefined) throw new ApiError(409, 'max_level');
+  const result = await db
+    .prepare(
+      `UPDATE players SET ${kind}=${kind}+1,revision=revision+1
+    WHERE user_id=? AND revision=? AND cuts>=?`,
+    )
+    .bind(id, revision, grillSpent(p.auto, p.power) + price)
+    .run();
+  if (!result.meta.changes) throw new ApiError(409, 'upgrade_unavailable');
   return c.json(await profile(db, id));
 });
 playerRoutes.put('/player/stamps/:place', requirePlayer, async (c) => {
@@ -140,8 +167,10 @@ export async function linkPlayer(db: D1Database, old: number, id: number) {
     sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
     sql('DELETE FROM passport WHERE user_id=?', old),
     sql(
-      `INSERT INTO players(user_id,cuts,skin) SELECT ?,cuts,skin FROM players WHERE user_id=?
- ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1`,
+      `INSERT INTO players(user_id,cuts,skin,auto,power) SELECT ?,cuts,skin,auto,power FROM players WHERE user_id=?
+ ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1,
+ auto=max(players.auto,excluded.auto),power=max(players.power,excluded.power),
+ skin=CASE WHEN excluded.skin!=0 THEN excluded.skin ELSE players.skin END`,
       id,
       old,
     ),

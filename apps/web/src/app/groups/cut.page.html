@@ -35,6 +35,7 @@
         </div>
         <button
           class="grill"
+          [class.boosted]="auto() > 0"
           [attr.aria-label]="t('cut')"
           (pointerdown)="down($event)"
           (pointermove)="move($event)"
@@ -46,8 +47,13 @@
           @if (!grilled()) {
             <span class="fallback">🥙</span>
           }
-          @if (streak()) {
-            <span class="gain" [style.left.%]="32 + (cuts() % 5) * 8">+1 ✦</span>
+          @for (hit of [flash()]; track hit) {
+            @if (hit) {
+              <span class="slash"></span>
+              <span class="gain" [style.left.%]="26 + (cuts() % 5) * 8">{{
+                earned() > cuts() % 10 ? '🌯 +1' : '+' + earned() + ' ✦'
+              }}</span>
+            }
           }
         </button>
         <div class="meter">
@@ -56,7 +62,24 @@
           }
         </div>
         <h2>{{ t(cuts() > 0 && cuts() % 10 === 0 ? 'wrapped' : 'cut') }}</h2>
-        <small>{{ t('cookHint') }}</small>
+        <small>{{ t('tapHint') }} · {{ cuts() % 10 }} / 10</small>
+      </section>
+      <section class="glass shop">
+        <div class="line">
+          <h2>{{ t('shop') }}</h2>
+          <b>{{ balance() }} ✦</b>
+        </div>
+        @for (kind of upgrades; track kind) {
+          <button [disabled]="busy() || balance() < (cost(kind) ?? Infinity)" (click)="buy(kind)">
+            <span class="badge">{{ kind === 'auto' ? '⚙' : '⚡' }}</span>
+            <span
+              ><strong>{{ t(kind) }}</strong
+              ><small>{{ t(kind + 'Unit') }} · {{ kind === 'auto' ? auto() : power() + 1 }}</small></span
+            >
+            <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ✦' : 'MAX' }}</b>
+          </button>
+        }
+        <small>{{ t('shopHint') }}</small>
       </section>
     } @else if (tab() === 'hero') {
       <section class="glass">

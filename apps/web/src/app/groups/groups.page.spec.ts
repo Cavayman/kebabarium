@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import type { City, Me } from '@kebabarium/shared';
 import { AuthStore } from '../auth/auth.store';
 import { ConfigStore } from '../core/config.store';
@@ -9,24 +9,84 @@ import { provideTestI18n } from '../core/testing';
 import { GroupsPage, groupSpots, type Post } from './groups.page';
 
 describe('Private boards', () => {
+  it('redeems the slug and fragment as guest, then reloads the conversation as a Google member', async () => {
+    const invite = '33f60bfc-3792-484c-909d-4ddd68933418';
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              fragment: invite,
+              paramMap: convertToParamMap({ slug: 'wrap-club' }),
+              queryParamMap: convertToParamMap({}),
+              data: {},
+            },
+          },
+        },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController),
+      auth = TestBed.inject(AuthStore);
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
+    auth.loaded.set(true);
+    const f = TestBed.createComponent(GroupsPage),
+      c = f.componentInstance;
+    http.expectOne('/api/player').flush(null);
+    f.detectChanges();
+    c.nick.set('Buddy');
+    const enter = c.enter();
+    http.expectOne('/api/player/guest').flush({ guest: 1, id: 91, name: 'Buddy' });
+    await enter;
+    f.detectChanges();
+    const join = http.expectOne('/api/groups/join');
+    expect(join.request.body).toEqual({ invite, slug: 'wrap-club' });
+    join.flush({ id: 'crew' });
+    await Promise.resolve();
+    for (const id of [91, 92]) {
+      if (id === 92) {
+        auth.me.set({ id } as Me);
+        f.detectChanges();
+      }
+      http.expectOne('/api/groups').flush([{ id: 'crew', ownerId: 7, name: 'Crew', members: 2 }]);
+      await Promise.resolve();
+      http.expectOne('/api/groups/crew').flush({ members: [{ id, name: 'Buddy', cuts: 14 }], posts: [], invite: null });
+      await vi.waitFor(() => expect(c.busy()).toBe(false));
+      f.detectChanges();
+      http
+        .expectOne('/api/groups/crew/activity')
+        .flush({ plans: [], debts: [], messages: [{ id: 5, author: id, message: 'Hi', created: 10 }] });
+      await f.whenStable();
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('.bubble.mine').textContent).toContain('Hi');
+      expect(c.me()?.id).toBe(id);
+      localStorage.removeItem('kb.room.' + id);
+    }
+    http.verify();
+  });
   it('opens the last signed-in room even when the city catalog fails', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
     });
     const http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(ConfigStore), 'load').mockRejectedValue(new Error('catalog'));
-    TestBed.inject(AuthStore).me.set({id: 812} as Me);
-    localStorage.setItem('kb.room.812','second');
+    TestBed.inject(AuthStore).me.set({ id: 812 } as Me);
+    localStorage.setItem('kb.room.812', 'second');
     const f = TestBed.createComponent(GroupsPage);
     f.detectChanges();
     http.expectOne('/api/groups').flush([
-      {id:'first',name:'First',ownerId: 7,members:2},
-      {id:'second',name:'Crew',ownerId:812,members:1},
+      { id: 'first', name: 'First', ownerId: 7, members: 2 },
+      { id: 'second', name: 'Crew', ownerId: 812, members: 1 },
     ]);
     await Promise.resolve();
-    http.expectOne('/api/groups/second').flush({members:[],posts:[],invite:'token'});
+    http.expectOne('/api/groups/second').flush({ members: [], posts: [], invite: 'token' });
     await f.whenStable();
     f.detectChanges();
+    http.expectOne('/api/groups/second/activity').flush({ plans: [], debts: [], messages: [] });
     expect(f.nativeElement.querySelector('.profile h2').textContent).toContain('Crew');
     expect(f.nativeElement.querySelectorAll('.switch button')).toHaveLength(2);
     localStorage.removeItem('kb.room.812');
@@ -65,6 +125,7 @@ describe('Private boards', () => {
     http.expectOne('/api/groups').flush([{ id: 'a', name: 'Crew', members: 1, ownerId: 7 }]);
     await Promise.resolve();
     const data = { members: [{ id: 7, name: 'Mia' }], posts: [], invite: 'token' };
+    c.roomMode.set('board');
     http.expectOne('/api/groups/a').flush(data);
     await f.whenStable();
     c.query.set('don');
@@ -125,6 +186,7 @@ describe('Private boards', () => {
       { id: 9, name: 'Leo' },
     ];
     const post = { id: 1, userId: 7, placeId: 8, name: 'Doner', city: 'lviv', stars: 3, note: 'Mid' };
+    c.roomMode.set('board');
     http.expectOne('/api/groups/a').flush({ members, posts: [post], invite: null });
     await vi.waitFor(() => expect(c.busy()).toBe(false));
     f.detectChanges();

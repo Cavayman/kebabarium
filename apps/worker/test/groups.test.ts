@@ -12,11 +12,11 @@ async function req(cookie: string, path = '', method = 'GET', data?: unknown, st
   expect(res.status, raw).toBe(status);
   return JSON.parse(raw);
 }
-async function login(sub: string) {
+async function login(sub: string, cookie = '') {
   const credential = await googleIdToken({ sub, email: sub + '@example.com' });
   const r = await SELF.fetch('http://kb.test/api/auth/google', {
     method: 'POST',
-    headers: MUTATE_HEADERS,
+    headers: { ...MUTATE_HEADERS, Cookie: cookie },
     body: JSON.stringify({ credential }),
   });
   return cookieFrom(r, 'kb_session')!;
@@ -167,3 +167,46 @@ it('limits guest privileges, links progress, keeps splits private and checks roo
   await act(linked, { ...accept, state: 'paid' });
   expect((await req(b, path)).debts).toHaveLength(0);
 });
+it.each([false, true])(
+  'retains invited guest data through Google and another login (existing=%s)',
+  async (existing) => {
+    await seedDev();
+    const owner = await login('owner-' + existing);
+    const { id } = await req(owner, '/groups', 'POST', { name: 'Crew', slug: 'friend-crew-' + existing }, 201);
+    const url = '/groups/' + id;
+    const { invite } = await req(owner, url);
+    if (existing) {
+      const account = await login('returning-' + existing);
+      await req(account, '/player', 'PUT', { revision: 0, delta: 5, skin: 1 });
+      await req(account, '/groups/join', 'POST', { invite });
+    }
+    const guest = cookieFrom(
+      await SELF.fetch('http://kb.test/api/player/guest', {
+        method: 'POST',
+        headers: MUTATE_HEADERS,
+        body: JSON.stringify({ name: 'WrapQA' }),
+      }),
+      'kb_session',
+    )!;
+    await req(guest, '/groups/join', 'POST', { invite, slug: 'friend-crew-' + existing });
+    await req(guest, '/player', 'PUT', { revision: 0, delta: 14, skin: 2 });
+    await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'power' }, 409);
+    await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'auto' });
+    await req(guest, '/player/upgrade', 'POST', { revision: 1, kind: 'auto' }, 409);
+    await req(guest, '/player/stamps/1', 'PUT', {});
+    await req(guest, url + '/posts', 'PUT', { placeId: 1, note: 'yum', stars: 5 });
+    await req(guest, url + '/activity', 'POST', { action: 'say', message: 'hello' });
+    const linked = await login('returning-' + existing, guest);
+    await req(guest, url, 'GET', undefined, 401);
+    await req(linked, '/auth/logout', 'POST', {});
+    const again = await login('returning-' + existing);
+    const p = await req(again, '/player');
+    expect(p).toMatchObject({ cuts: existing ? 19 : 14, auto: 1, power: 0, skin: 2, guest: 0 });
+    expect(p.items[0].id).toBe(1);
+    expect(await req(again, '/groups')).toMatchObject([{ id, members: 2 }]);
+    const board = await req(again, url);
+    expect(board.invite).toBeNull();
+    expect(board.posts[0]).toMatchObject({ userId: p.id, stars: 5 });
+    expect((await req(again, url + '/activity')).messages[0].author).toBe(p.id);
+  },
+);

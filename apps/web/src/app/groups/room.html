@@ -157,8 +157,36 @@
       </section>
     }
   } @else if (mode() === 'talk') {
-    <section class="glass">
-      <h2>{{ t('talk') }}</h2>
+    <section class="thread glass">
+      <div #stream class="stream" role="log" [attr.aria-label]="t('talk')">
+        @for (msg of messages(); track msg.id) {
+          <article class="bubble" [class.mine]="me() === msg.author">
+            @if (me() !== msg.author) {
+              <strong>{{ name(msg.author) }}</strong>
+            }
+            <div>{{ msg.message }}</div>
+            <footer>
+              <time>{{ msg.created * 1000 | date: 'dd.MM · HH:mm' }}</time>
+              @if (me() === msg.author || me() === owner()) {
+                <button
+                  class="link"
+                  [attr.aria-label]="t('delete')"
+                  (click)="erase.set(erase() === msg.id ? 0 : msg.id)"
+                >
+                  •••
+                </button>
+                @if (erase() === msg.id) {
+                  <button class="link" (click)="send({ action: 'erase', key: msg.id })">{{ t('delete') }}</button>
+                }
+              }
+            </footer>
+          </article>
+        } @empty {
+          @if (data()) {
+            <p class="quiet">🌯 {{ t('firstMessage') }}</p>
+          }
+        }
+      </div>
       <form class="row" (submit)="$event.preventDefault(); send({ action: 'say', message: text() })">
         <input
           class="field grow"
@@ -171,17 +199,6 @@
         />
         <button class="chip acc" [attr.aria-label]="t('send')" [disabled]="busy() || !text().trim()">➤</button>
       </form>
-      @for (msg of data()?.messages; track msg.id) {
-        <div class="post">
-          <b>{{ name(msg.author) }}</b> · {{ msg.created * 1000 | date: 'dd.MM HH:mm' }}
-          @if (me() === msg.author || me() === owner()) {
-            <button class="link" (click)="send({ action: 'erase', key: msg.id })">{{ t('delete') }}</button>
-          }
-          <p>{{ msg.message }}</p>
-        </div>
-      } @empty {
-        <p>{{ t('firstMessage') }}</p>
-      }
     </section>
   }
 </ng-container>

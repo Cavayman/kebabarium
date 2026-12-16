@@ -105,7 +105,9 @@ export class GroupsPage {
   readonly nick = signal('');
   readonly slug = signal('');
   readonly roomMode = signal<'board' | 'plans' | 'debts' | 'party' | 'talk'>('board');
-  readonly tabs = ['board', 'plans', 'debts', 'party', 'talk'] as const;
+  readonly listOnly = signal(false);
+  readonly info = signal(false);
+  readonly tabs = ['talk', 'board', 'plans', 'debts', 'party'] as const;
   readonly nickValid = computed(() => /^[\p{L}\p{N}_.-]{2,24}$/u.test(this.nick().trim()));
   readonly slugValid = computed(() => !this.slug() || /^[a-z0-9][a-z0-9-]{2,31}$/.test(this.slug()));
   async enter() {
@@ -296,14 +298,20 @@ export class GroupsPage {
     this.groups.set(groups);
     if (this.admin) return;
     let recent: string | null = null;
-    try { recent = localStorage.getItem('kb.room.' + user); } catch {}
+    try {
+      recent = localStorage.getItem('kb.room.' + user);
+    } catch {}
     const slug = this.route.paramMap.get('slug');
-    const group = groups.find((g) => g.id === id)
-      ?? groups.find((g) => slug && g.slug === slug)
-      ?? groups.find((g) => g.id === recent && !g.locked)
-      ?? groups.find((g) => !g.locked) ?? groups[0];
-    if (group) await this.open(group);
-    else {
+    const group =
+      groups.find((g) => g.id === id) ??
+      groups.find((g) => slug && g.slug === slug) ??
+      groups.find((g) => g.id === recent && !g.locked) ??
+      groups.find((g) => !g.locked) ??
+      groups[0];
+    if (group) {
+      await this.open(group);
+      if (this.invite() && !id) this.listOnly.set(true);
+    } else {
       this.current.set(null);
       this.board.set(null);
     }
@@ -330,7 +338,9 @@ export class GroupsPage {
     void this.run(() => this.open(group));
   }
   private async open(group: Group) {
-    if (this.current()?.id !== group.id) this.roomMode.set('board');
+    this.listOnly.set(false);
+    this.info.set(false);
+    if (this.current()?.id !== group.id) this.roomMode.set(this.pending ? 'board' : 'talk');
     this.board.set(null);
     this.current.set(group);
     this.reset();
@@ -338,7 +348,9 @@ export class GroupsPage {
     if (group.locked) return;
     await this.read();
     if (!this.board()) return;
-    try { localStorage.setItem('kb.room.' + this.me()!.id, group.id); } catch {}
+    try {
+      localStorage.setItem('kb.room.' + this.me()!.id, group.id);
+    } catch {}
     const p = this.places().find((p) => p.id === this.pending);
     if (p) this.pick(p);
   }

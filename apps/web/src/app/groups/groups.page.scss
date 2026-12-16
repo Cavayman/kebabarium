@@ -408,3 +408,118 @@ kb-ninja {
     width: 40px;
   }
 }
+.initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, #fa932c, #b03f64);
+  border-radius: 50%;
+  font-weight: 800;
+  color: white;
+}
+.switch button:nth-child(odd) .initial {
+  background: linear-gradient(135deg, #917aff, #5f4dad);
+}
+.back-list {
+  display: none;
+}
+.profile .avatar {
+  border: 0;
+  padding: 0;
+  width: 44px;
+  font-size: 23px;
+}
+.profile .row {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.profile .row .chip {
+  flex: none;
+}
+.profile.expanded .row {
+  flex-wrap: wrap;
+}
+.profile:not(.expanded) {
+  padding: 12px 15px;
+}
+.conversation {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 12px;
+}
+.conversation .intro {
+  display: none;
+}
+.conversation .layout {
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+}
+.conversation aside {
+  overflow: auto;
+}
+.conversation .stack {
+  min-height: 0;
+  gap: 8px;
+}
+.conversation .guest {
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 680px) {
+  .compact:not(.inbox) aside,
+  .compact:not(.inbox) .intro,
+  .compact:not(.inbox) .guest,
+  .inbox .stack {
+    display: none;
+  }
+  .compact.inbox .switch {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .compact.inbox .switch h2 {
+    display: block;
+    padding: 10px;
+  }
+  .compact.inbox .invited {
+    order: -1;
+  }
+  .compact .back-list {
+    display: inline-flex;
+  }
+  .conversation .stack {
+    flex: 1;
+  }
+  .conversation {
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .profile h2 {
+    font-size: 15px;
+  }
+  .profile small {
+    font-size: 11px;
+  }
+  .profile:not(.expanded) {
+    padding: 9px;
+  }
+  .compact .profile .row .chip {
+    padding: 0 8px;
+  }
+}
+header a.acc,
+.chip.acc.wide {
+  color: #231103;
+}
+.compact.inbox aside {
+  display: contents;
+}
+@media (min-width: 681px) {
+  .compact.inbox aside {
+    display: flex;
+  }
+}

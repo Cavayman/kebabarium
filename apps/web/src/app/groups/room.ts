@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { level, mascot } from './player';
 import { Ninja } from '../ninja/ninja';
-import { output } from '@angular/core';
+import { output, viewChild, ElementRef } from '@angular/core';
 
 interface Member {
   id: number;
@@ -77,7 +77,15 @@ export class RoomPanel {
   readonly saved = signal(false);
   readonly start = computed(() => Math.floor(Date.parse(this.when()) / 1000) || 0);
   private http = inject(HttpClient);
+  readonly messages = computed(() => [...(this.data()?.messages ?? [])].reverse());
+  readonly erase = signal(0);
+  private stream = viewChild<ElementRef<HTMLElement>>('stream');
   private seq = 0;
+  private scrollToRecent(force = false) {
+    const el = this.stream()?.nativeElement;
+    if (el && (force || el.scrollHeight - el.scrollTop - el.clientHeight < 70))
+      requestAnimationFrame(() => (el.scrollTop = el.scrollHeight));
+  }
   private nonce = '';
   private previous = '';
   private get path() {
@@ -87,6 +95,10 @@ export class RoomPanel {
     effect((clean) => {
       const mode = this.mode();
       this.group();
+      // Linking a guest changes message ownership even when the room stays mounted.
+      this.me();
+      this.data.set(null);
+      this.erase.set(0);
       if (mode === 'party') return;
       untracked(() => void this.load());
       const timer =
@@ -106,11 +118,13 @@ export class RoomPanel {
     try {
       if (chatOnly && this.data()) {
         const { messages } = await firstValueFrom(this.http.get<Pick<Activity, 'messages'>>(this.path + '?only=chat'));
+        if (ticket === this.seq) this.scrollToRecent();
         if (ticket === this.seq) this.data.update((data) => (data ? { ...data, messages } : null));
         return;
       }
       const result = await firstValueFrom(this.http.get<Activity>(this.path));
       if (ticket === this.seq) {
+        this.scrollToRecent(true);
         this.data.set(result);
         this.error.set(false);
         this.upcoming.emit(result.plans.find((x) => x.starts * 1000 >= Date.now()) ?? null);
@@ -158,7 +172,7 @@ export class RoomPanel {
     this.seq++;
     try {
       await firstValueFrom(this.http.post(this.path, cmd));
-      if (cmd.action === 'say') this.text.set('');
+      if (cmd.action === 'say' && this.text() === cmd['message']) this.text.set('');
       if (cmd.action === 'plan') {
         this.title.set('');
         this.when.set('');

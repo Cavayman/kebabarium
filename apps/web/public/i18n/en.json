@@ -1,5 +1,12 @@
 {
   "groups": {
+    "shop": "Workshop",
+    "auto": "Auto grill",
+    "power": "Extra serving",
+    "autoUnit": "cuts/sec",
+    "powerUnit": "cuts per tap",
+    "tapHint": "Tap or swipe",
+    "shopHint": "Auto grill runs on the visible grill tab. Spending points keeps your level.",
     "catalogError": "City places could not load. Your groups are still available.",
     "nextMeet": "Next outing",
     "photo": "Group photo",
