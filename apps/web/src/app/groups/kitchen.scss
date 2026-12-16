@@ -1,0 +1,165 @@
+:host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: size;
+}
+svg {
+  position: absolute;
+  overflow: visible;
+}
+.oven,
+.chef {
+  translate: 0 -50%;
+  animation: arrive 0.45s ease-out;
+}
+.oven {
+  left: 3%;
+  width: min(18cqh, 18cqw);
+  filter: drop-shadow(0 0 5px #ff773344);
+}
+.chef {
+  right: 0;
+  width: min(31cqh, 22cqw);
+  color: #ffc64b;
+}
+.regular {
+  color: #52dcca;
+}
+.ace {
+  color: #fc5383;
+}
+.walk,
+.work,
+.fan,
+.heat {
+  animation-delay: var(--delay) !important;
+}
+.walk {
+  animation: step 1.8s ease-in-out infinite;
+  transform-origin: 40px 70px;
+}
+.work {
+  animation: stir 0.9s ease-in-out infinite;
+  transform-origin: 23px 55px;
+}
+.regular .work {
+  animation-duration: 0.72s;
+}
+.ace .work {
+  animation-duration: 0.45s;
+}
+.fan {
+  transform-origin: 30px 29px;
+  animation: rotate 1.4s linear infinite;
+}
+.heat {
+  animation: heat 0.8s ease-in-out alternate infinite;
+}
+.tray {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  translate: -50%;
+  width: min(51cqh, 44cqw);
+  height: 11cqh;
+  background: radial-gradient(ellipse, #ffc87d 48%, #ffecb7 51% 66%, transparent 69%);
+}
+.tray i {
+  position: absolute;
+  bottom: 43%;
+  width: 17%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 28%, #fff1bc 8%, #ff5034 12% 51%, #b22a16 54%);
+  box-shadow:
+    0 2px #691824,
+    -4px -2px #9fde42;
+  animation: arrive 0.35s both;
+}
+.tray i:nth-child(even) {
+  bottom: 24%;
+  background: #d3752c;
+  border-radius: 4px;
+  rotate: 15deg;
+}
+.roll {
+  bottom: 0;
+  left: 50%;
+  width: min(36cqh, 29cqw);
+  translate: -50%;
+  animation: serve 0.88s ease-in-out both;
+}
+.fold {
+  transform-box: fill-box;
+  animation: fold 0.35s ease-out both;
+}
+.left {
+  transform-origin: left;
+}
+.right {
+  transform-origin: right;
+  animation-delay: 0.11s;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(-20px) scale(0.4);
+  }
+  65% {
+    transform: scale(1.1);
+  }
+}
+@keyframes step {
+  25% {
+    transform: translate(-7px, -4px) rotate(-6deg);
+  }
+  75% {
+    transform: translate(4px, -2px) rotate(4deg);
+  }
+}
+@keyframes stir {
+  50% {
+    transform: rotate(-60deg);
+  }
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes heat {
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes fold {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes serve {
+  0% {
+    transform: scale(0.45);
+  }
+  40% {
+    transform: translateY(-15%) scale(1.1);
+  }
+  64% {
+    transform: translateY(-22%) scaleX(0.77) rotate(12deg);
+  }
+  100% {
+    transform: translate(-50%, -125%) scale(0.4) rotate(-20deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  .tray i,
+  .regular .work,
+  .ace .work {
+    animation: none;
+  }
+  .roll {
+    display: none;
+  }
+}

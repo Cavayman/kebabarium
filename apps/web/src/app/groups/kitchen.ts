@@ -1,0 +1,145 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import type { Shift } from '@kebabarium/shared';
+
+@Component({
+  selector: 'kb-kitchen',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './kitchen.scss',
+  template: `
+    @for (i of slots; track i) {
+      @if (i < auto()) {
+        <svg
+          class="oven"
+          viewBox="0 0 60 56"
+          [style.top.%]="((i + 0.5) * 100) / auto()"
+          [style.--delay]="-i * 0.32 + 's'"
+        >
+          <ellipse cx="30" cy="51" rx="24" ry="4" fill="#110b19" />
+          <rect
+            x="6"
+            y="4"
+            width="48"
+            height="47"
+            rx="11"
+            fill="#322843"
+            stroke="#100e19"
+            stroke-width="3"
+          />
+          <rect
+            x="7"
+            y="3"
+            width="46"
+            height="42"
+            rx="10"
+            fill="#645975"
+            stroke="#ddc6aa"
+            stroke-width="2"
+          />
+          <rect x="10" y="6" width="40" height="35" rx="8" fill="#211828" />
+          <path d="M16 12h10m-10 4h6" stroke="#ffc347" stroke-width="2" stroke-linecap="round" />
+          <circle cx="43" cy="12" r="3" fill="#77ffda" />
+          <rect x="13" y="20" width="34" height="18" rx="5" fill="#b73610" />
+          <path class="heat" d="M14 33q5-16 10-7t9-2q3 6 12 0v10H14Z" fill="#ffaf36" />
+          <g class="fan" fill="#fff1af">
+            <path d="M30 29q-13-9-2-8ZM30 29q13 9 2 8ZM30 29q9-13 8-2ZM30 29q-9 13-8 2Z" />
+          </g>
+          <rect
+            x="24"
+            y="39"
+            width="12"
+            height="12"
+            rx="4"
+            fill="#201a2b"
+            stroke="#b7a8c2"
+            stroke-width="2"
+          />
+        </svg>
+      }
+    }
+    @for (k of crew(); track k; let i = $index) {
+      <svg
+        class="chef"
+        [class]="k"
+        viewBox="0 0 80 80"
+        [style.top.%]="((i + 0.5) * 100) / crew().length"
+        [style.--delay]="-i * 0.35 + 's'"
+      >
+        <ellipse cx="42" cy="74" rx="26" ry="4" fill="#100913" opacity=".7" />
+        <g stroke="#251328" stroke-width="3" stroke-linejoin="round">
+          <g class="walk">
+            <path d="M30 63q-12 11 8 10l4-10M49 63q-9 11 9 10l2-10" fill="#513048" />
+            <path d="M25 43h35l4 22q-21 6-41 0Z" fill="currentColor" />
+            <path d="M34 49h16l4 15H31Z" fill="#fff3d4" />
+            <path d="M60 49q17-1 8 10q-9 4-8-10" fill="#ffe4ae" />
+            <rect x="17" y="18" width="51" height="35" rx="16" fill="#ffce90" />
+            @if (k === 'ace') {
+              <path
+                d="M15 33Q17 3 43 10Q69 8 70 32L52 29H28ZM18 42Q41 51 67 40Q66 58 41 55Q20 55 18 42"
+                fill="#483860"
+              />
+              <path d="M14 29L4 12L18 18L65 15L76 24L67 28Z" fill="currentColor" />
+            } @else if (k === 'regular') {
+              <path
+                d="M23 27L21 21C4 16 21-1 32 9C32-1 53-1 54 9C72 3 79 21 63 22L62 27Z"
+                fill="white"
+              />
+            } @else {
+              <path d="M12 26H65Q63 2 40 9Q19 8 17 21Z" fill="#ffc02f" />
+              <path d="M32 43L40 40L46 43L40 49Z" fill="#ff852e" />
+            }
+            <path d="M29 34v4M50 34v4" stroke-width="5" stroke-linecap="round" />
+            <path d="M21 42h6m25 0h6" stroke="#ff8178" stroke-width="4" />
+            <g class="work">
+              <path d="M23 55L8 33" stroke="#643d32" stroke-width="5" />
+              <ellipse cx="9" cy="30" rx="6" ry="10" transform="rotate(-30 9 30)" fill="#ffd46c" />
+              <circle cx="23" cy="55" r="7" fill="#ffe5af" />
+            </g>
+          </g>
+        </g>
+      </svg>
+    }
+    <div class="tray">
+      @for (n of slots; track n) {
+        @if (progress() >= n * 2 + 1) {
+          <i [style.left.%]="14 + n * 15"></i>
+        }
+      }
+    </div>
+    @for (id of [wrap()]; track id) {
+      @if (id) {
+        <svg class="roll" viewBox="0 0 100 100">
+          <ellipse
+            cx="50"
+            cy="56"
+            rx="45"
+            ry="40"
+            fill="#f5b96e"
+            stroke="#8c4422"
+            stroke-width="3"
+          />
+          <path fill="#90ce33" d="M24 66Q7 12 34 21Q42-1 53 15Q82 2 76 33L73 70Z" />
+          <path fill="#aa4020" d="M28 32L70 21L75 56L35 78Z" />
+          <circle cx="39" cy="26" r="13" fill="#ff4a37" stroke="#ffc595" stroke-width="3" />
+          <path stroke="#fff5dc" stroke-width="6" fill="none" d="M32 43L70 33L37 59L63 51" />
+          <path class="fold left" d="M5 51Q9 32 18 29L69 74L53 94Q9 95 5 51" fill="#e89a50" />
+          <path class="fold right" d="M95 51Q91 32 82 29L17 73Q53 123 95 51" fill="#ffdaa1" />
+          <path fill="#ff7535" d="M15 65L85 54L78 80L24 88Z" />
+          <path
+            stroke="#38142a"
+            stroke-linecap="round"
+            stroke-width="5"
+            d="M36 69v4m24-8v4m-17 2q6 8 10-1"
+            fill="none"
+          />
+        </svg>
+      }
+    }
+  `,
+})
+export class Kitchen {
+  readonly slots = [0, 1, 2, 3, 4];
+  readonly auto = input.required<number>();
+  readonly crew = input.required<Shift[]>();
+  readonly progress = input.required<number>();
+  readonly wrap = input.required<number>();
+}

@@ -41,7 +41,7 @@ async function profile(db: D1Database, id: number, secret: string | undefined) {
   const [row, items] = await db.batch([
     db
       .prepare(
-        `SELECT u.id,coalesce(u.nickname,u.first_name,'★') AS name,
+        `SELECT u.id,p.badge,coalesce(p.shop_credit,0) shopCredit,coalesce(u.nickname,u.first_name,'★') AS name,
       u.google_sub LIKE 'guest:%' AS guest,coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin,
       coalesce(p.auto,0) auto,coalesce(p.power,0) power,
       coalesce(p.paid_at,0) paidAt,unixepoch() serverTime,coalesce(p.wages,0) wages,
@@ -77,7 +77,7 @@ playerRoutes.get('/player/friends', requirePlayer, async (c) => {
       JOIN friend_members other ON other.group_id=mine.group_id
       WHERE mine.user_id=? AND other.user_id<>?
     )
-    SELECT peers.id, u.nickname nick, coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin
+    SELECT peers.id, u.nickname nick, p.badge, coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin
     FROM peers JOIN users u ON u.id=peers.id LEFT JOIN players p ON p.user_id=peers.id
     ORDER BY cuts DESC,peers.id`,
   )
@@ -172,7 +172,7 @@ playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
   const result = await db
     .prepare(
       `UPDATE players SET ${change},revision=revision+1,cuts=cuts+${income},paid_at=unixepoch()
-    WHERE user_id=? AND revision=? AND cuts+${income}-wages>=? ${hire ? 'AND ' + kind + '<=unixepoch()' : ''}`,
+    WHERE user_id=? AND revision=? AND cuts+${income}+shop_credit-wages>=? ${hire ? 'AND ' + kind + '<=unixepoch()' : ''}`,
     )
     .bind(id, revision, grillSpent(p.auto, p.power) + price)
     .run();
@@ -218,8 +218,9 @@ export async function linkPlayer(db: D1Database, old: number, id: number) {
     sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
     sql('DELETE FROM passport WHERE user_id=?', old),
     sql(
-      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,rookie,regular,ace) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,rookie,regular,ace FROM players WHERE user_id=?
+      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,rookie,regular,ace,shop_credit,badge) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,rookie,regular,ace,shop_credit,badge FROM players WHERE user_id=?
  ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1,
+ shop_credit=players.shop_credit+excluded.shop_credit,badge=coalesce(players.badge,excluded.badge),
  paid_at=unixepoch(),wages=players.wages+excluded.wages,
  rookie=max(unixepoch(),players.rookie)+max(0,excluded.rookie-unixepoch()),
  regular=max(unixepoch(),players.regular)+max(0,excluded.regular-unixepoch()),

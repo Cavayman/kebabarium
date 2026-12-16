@@ -36,11 +36,18 @@ describe('Social game', () => {
       [false, null, 10],
       [true, 'Chef', 10],
     ]);
-    expect(standings([{ ...mine, nick: null }], { ...mine, nick: null }, false)[0]?.mine).toBe(false);
+    expect(standings([{ ...mine, nick: null }], { ...mine, nick: null }, false)[0]?.mine).toBe(
+      false,
+    );
   });
   it('previews only the first day and never sends the preview as manual taps', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestI18n(),
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
@@ -78,15 +85,79 @@ describe('Social game', () => {
   it('parses bills in kopiykas without accepting fractional cents or exponents', () => {
     expect(amount('120,09')).toBe(12009);
     expect(amount('100000.00')).toBe(10000000);
-    for (const input of ['Infinity', '-1', '1.123', '100000.01', '12e1', '']) expect(amount(input)).toBe(0);
+    for (const input of ['Infinity', '-1', '1.123', '100000.01', '12e1', ''])
+      expect(amount(input)).toBe(0);
   });
   it('levels up at complete wrap milestones', () => {
     expect([0, 9, 10, 39, 40, 90].map(level)).toEqual([1, 1, 2, 2, 3, 4]);
     expect(unlock.filter((x) => x <= 40)).toHaveLength(4);
   });
+  it('doubles only the eighth slice and preserves a fully upgraded account on save', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestI18n(),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();
+    const f = TestBed.createComponent(CutPage),
+      c = f.componentInstance;
+    const p = {
+      id: 4322,
+      name: 'Chef',
+      guest: 1,
+      items: [],
+      skin: 2,
+      revision: 4,
+      cuts: 15007,
+      shopCredit: 9999,
+      power: 5,
+      auto: 5,
+    };
+    c.player.set(p);
+    const start = c.begin();
+    http.expectOne('/api/player/start').flush({ ...p, earned: 0 });
+    await start;
+    let now = 1000;
+    const timer = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      for (let i = 0; i < 7; i++) {
+        c.slice();
+        now += 180;
+      }
+      expect(c.golden()).toBe(true);
+      c.slice();
+      expect(c.golden()).toBe(false);
+      expect(c.earned()).toBe(12);
+      expect(c.portions()).toBe(2);
+      now += 180;
+      c.slice();
+      expect(c.earned()).toBe(6);
+      const saving = c.save();
+      const put = http.expectOne('/api/player');
+      expect(put.request.body).toEqual({ revision: 4, delta: 60, skin: 2 });
+      put.flush({ ...p, revision: 5, cuts: 15067 });
+      await saving;
+      expect(c.balance()).toBe(15067 + 9999 - 11080);
+      expect([c.cuts(), c.auto(), c.power()]).toEqual([15067, 5, 5]);
+    } finally {
+      timer.mockRestore();
+      f.destroy();
+      localStorage.removeItem('kb.round.4322');
+    }
+    http.verify();
+  });
   it('sends a single batch, keeping cuts made during the request', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestI18n(),
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(ConfigStore), 'load').mockResolvedValue();

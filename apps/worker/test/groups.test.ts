@@ -257,12 +257,14 @@ it('deduplicates room friends, scopes guest nicks and respects public privacy se
     'kb_session',
   )!;
   await req(guest, '/player', 'PUT', { revision: 0, delta: 9, skin: 2 });
+  await env.DB.prepare("UPDATE players SET badge='Хитрюля' WHERE user_id=(SELECT id FROM users WHERE nickname='PrivateBuddy')").run();
+  expect((await req(guest, '/player')).badge).toBe('Хитрюля');
   for (const name of ['Race A', 'Race B']) {
     const { id } = await req(owner, '/groups', 'POST', { name }, 201);
     await req(guest, '/groups/join', 'POST', { invite: (await req(owner, '/groups/' + id)).invite });
   }
   await req('', '/player/friends', 'GET', undefined, 401);
-  expect((await req(owner, '/player/friends')).results).toMatchObject([{ nick: 'PrivateBuddy', skin: 2, cuts: 9 }]);
+  expect((await req(owner, '/player/friends')).results).toMatchObject([{ nick: 'PrivateBuddy', badge:'Хитрюля', skin: 2, cuts: 9 }]);
   expect((await req(stranger, '/player/friends')).results).toEqual([]);
   await req(owner, '/me', 'PATCH', { nickname: 'PublicGrill', hideFromLeaderboard: false });
   await req(stranger, '/me', 'PATCH', { nickname: 'HiddenGrill', hideFromLeaderboard: true });
@@ -276,5 +278,15 @@ it('deduplicates room friends, scopes guest nicks and respects public privacy se
     tag: (await req(owner, '/player')).tag,
   });
   expect(top.results).toContainEqual({ nick: null, cuts: 9, skin: 2, tag: (await req(guest, '/player')).tag });
-  expect(JSON.stringify(top)).not.toMatch(/PrivateBuddy|HiddenGrill/);
+  expect(JSON.stringify(top)).not.toMatch(/PrivateBuddy|HiddenGrill|Хитрюля/);
+});
+
+it('spends a shop gift once without affecting cuts or the ranking', async () => {
+  await seedDev();
+  const cookie = await login('gift');
+  const { id } = await req(cookie, '/player/start', 'POST', {});
+  await env.DB.prepare('UPDATE players SET shop_credit=60 WHERE user_id=?').bind(id).run();
+  const hire = await req(cookie, '/player/upgrade', 'POST', { revision: 0, kind: 'rookie' });
+  expect(hire).toMatchObject({ cuts: 0, shopCredit: 60, wages: 60 });
+  await req(cookie, '/player/upgrade', 'POST', { revision: 1, kind: 'power' }, 409);
 });

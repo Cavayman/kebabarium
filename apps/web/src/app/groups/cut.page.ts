@@ -1,3 +1,4 @@
+import { Kitchen } from './kitchen';
 import {
   Component,
   ChangeDetectionStrategy,
@@ -22,9 +23,18 @@ import { ConfigStore } from '../core/config.store';
 import { PlayerStore, level, mascot, skins, unlock, type Player } from './player';
 import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
-import { grillCosts, grillSpent, type GrillUpgrade, workers, shifts, type Shift, idleCap } from '@kebabarium/shared';
+import {
+  grillCosts,
+  grillSpent,
+  type GrillUpgrade,
+  workers,
+  shifts,
+  type Shift,
+  idleCap,
+} from '@kebabarium/shared';
 
 interface Racer {
+  badge?: string | null;
   tag?: string;
   id?: number;
   nick: string | null;
@@ -38,7 +48,10 @@ interface Scores {
   results: Racer[];
 }
 export function standings(rows: Racer[], mine: Racer, privateLeague: boolean) {
-  const entries = rows.map((r) => ({ ...r, mine: !privateLeague && !!mine.tag && mine.tag === r.tag }));
+  const entries = rows.map((r) => ({
+    ...r,
+    mine: !privateLeague && !!mine.tag && mine.tag === r.tag,
+  }));
   if (privateLeague) entries.push({ ...mine, mine: true });
   for (const r of entries)
     if (r.mine) {
@@ -55,7 +68,7 @@ export function standings(rows: Racer[], mine: Racer, privateLeague: boolean) {
 }
 @Component({
   selector: 'kb-cut',
-  imports: [RouterLink, StageComponent, Ninja, TranslocoDirective],
+  imports: [Kitchen, RouterLink, StageComponent, Ninja, TranslocoDirective],
   templateUrl: './cut.page.html',
   styleUrl: './cut.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,11 +82,14 @@ export class CutPage {
   private ui = inject(AuthUiStore);
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute).snapshot;
-  readonly city = this.route.paramMap?.get('city') || this.route.queryParamMap.get('city') || 'lviv';
+  readonly city =
+    this.route.paramMap?.get('city') || this.route.queryParamMap.get('city') || 'lviv';
   readonly stamp = Number(this.route.queryParamMap.get('stamp'));
   readonly stampName = signal('');
   private api = inject(ApiService);
-  readonly tab = signal(this.stamp ? 'book' : this.route.queryParamMap.get('league') === 'friends' ? 'race' : 'cook');
+  readonly tab = signal(
+    this.stamp ? 'book' : this.route.queryParamMap.get('league') === 'friends' ? 'race' : 'cook',
+  );
   readonly player = this.store.player;
   readonly nick = signal('');
   readonly valid = computed(() => /^[\p{L}\p{N}_.-]{2,24}$/u.test(this.nick().trim()));
@@ -90,12 +106,19 @@ export class CutPage {
   readonly power = computed(() => this.player()?.power ?? 0);
   readonly workers = workers;
   readonly shifts = shifts;
-  readonly slots = [0, 1, 2, 3, 4];
+  readonly crew = computed(() => workers.filter((k) => this.remaining(k) > 0));
+  readonly served = signal(0);
+  readonly portions = signal(0);
+  readonly golden = signal(false);
+  readonly critical = signal(false);
+  readonly spices = [0, 1, 2, 3, 4, 5, 6];
   readonly staffIcons = { rookie: '🐣', regular: '🧑‍🍳', ace: '🥷' };
   readonly welcome = signal(0);
   readonly clock = signal(0);
   private offset = 0;
-  readonly league = signal<League>(this.route.queryParamMap.get('league') === 'friends' ? 'friends' : 'global');
+  readonly league = signal<League>(
+    this.route.queryParamMap.get('league') === 'friends' ? 'friends' : 'global',
+  );
   private boards = signal<Partial<Record<League, Scores>>>({});
   private requests = new Set<League>();
   private lastCheck = { global: 0, friends: 0 };
@@ -108,6 +131,7 @@ export class CutPage {
       {
         nick: this.player()?.guest ? this.player()!.name : (this.auth.me()?.nickname ?? null),
         tag: this.player()?.tag,
+        badge: this.player()?.badge,
         cuts: this.cuts(),
         skin: this.skin(),
       },
@@ -138,7 +162,13 @@ export class CutPage {
     this.requests.add(key);
     try {
       await this.save();
-      if (document.hidden || this.tab() !== 'race' || key !== this.league() || id !== this.player()?.id) return;
+      if (
+        document.hidden ||
+        this.tab() !== 'race' ||
+        key !== this.league() ||
+        id !== this.player()?.id
+      )
+        return;
       this.lastCheck[key] = Date.now();
       const data = await firstValueFrom(
         this.http.get<Scores>(key === 'friends' ? '/api/player/friends' : '/api/grill/top'),
@@ -162,9 +192,13 @@ export class CutPage {
     return Math.max(0, (this.player()?.[k] ?? 0) - this.clock());
   }
   duration(n: number) {
-    return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map((x) => String(x).padStart(2, '0')).join(':');
+    return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]
+      .map((x) => String(x).padStart(2, '0'))
+      .join(':');
   }
-  readonly rate = computed(() => workers.reduce((r, k) => r + (this.remaining(k) ? shifts[k].rate : 0), this.auto()));
+  readonly rate = computed(() =>
+    workers.reduce((r, k) => r + (this.remaining(k) ? shifts[k].rate : 0), this.auto()),
+  );
   readonly pending = computed(() => {
     const p = this.player(),
       now = this.clock();
@@ -176,9 +210,12 @@ export class CutPage {
       Math.max(0, until - from) * this.auto(),
     );
   });
-  readonly balance = computed(() => this.cuts() - (this.player()?.wages ?? 0) - grillSpent(this.auto(), this.power()));
+  readonly balance = computed(
+    () => this.cuts() + (this.player()?.shopCredit ?? 0) - (this.player()?.wages ?? 0) - grillSpent(this.auto(), this.power()),
+  );
   cost(kind: GrillUpgrade | Shift) {
-    if (kind !== 'auto' && kind !== 'power') return this.remaining(kind) ? undefined : shifts[kind].price;
+    if (kind !== 'auto' && kind !== 'power')
+      return this.remaining(kind) ? undefined : shifts[kind].price;
     return grillCosts[kind][this.player()?.[kind] ?? 0];
   }
   async buy(kind: GrillUpgrade | Shift) {
@@ -187,7 +224,9 @@ export class CutPage {
     try {
       if (!(await this.save()) || !(await this.save())) return;
       const p = this.player()!;
-      const data = await firstValueFrom(this.http.post<Player>('/api/player/upgrade', { kind, revision: p.revision }));
+      const data = await firstValueFrom(
+        this.http.post<Player>('/api/player/upgrade', { kind, revision: p.revision }),
+      );
       if (this.player()?.id === p.id) this.sync(data);
     } catch {
       await this.store.load().catch(() => {});
@@ -204,10 +243,13 @@ export class CutPage {
   readonly unlock = unlock;
   readonly lvl = computed(() => level(this.cuts()));
   readonly target = computed(() => 10 * this.lvl() ** 2);
-  readonly actors = computed(() => [{ place: mascot(this.skin(), this.cuts()), x: 0, y: 0, size: 0 }]);
+  readonly actors = computed(() => [
+    { place: mascot(this.skin(), this.cuts()), x: 0, y: 0, size: 0 },
+  ]);
   private canvas = viewChild<ElementRef<HTMLCanvasElement>>('grill');
   private grill?: ReturnType<typeof roast>;
   private last = -2000;
+  private lastServed = -1000;
   private prev: { x: number; y: number } | null = null;
   private reset?: ReturnType<typeof setTimeout>;
   private saveTask?: Promise<boolean>;
@@ -249,7 +291,13 @@ export class CutPage {
     });
     // A guest can also join in the adjacent friends panel.
     effect(() => {
-      if (this.player()?.guest && !this.loading() && !this.busy() && !this.roundReady && !this.error()) {
+      if (
+        this.player()?.guest &&
+        !this.loading() &&
+        !this.busy() &&
+        !this.roundReady &&
+        !this.error()
+      ) {
         untracked(() => void this.begin().catch(() => this.error.set('failed')));
       }
     });
@@ -260,7 +308,7 @@ export class CutPage {
       const old = this.pending();
       this.clock.set(Math.floor((Date.now() + this.offset) / 1000));
       const gain = this.pending() - old;
-      if (gain > 0 && this.tab() === 'cook') this.animate(gain);
+      if (gain > 0 && this.tab() === 'cook') this.animate(gain, false, true);
       if (gain >= 60) {
         this.welcome.set(gain);
         void this.save();
@@ -293,6 +341,8 @@ export class CutPage {
   async init() {
     this.boards.set({});
     this.lastCheck = { global: 0, friends: 0 };
+    this.golden.set(false);
+    this.streak.set(0);
     this.roundReady = false;
     this.loading.set(true);
     this.error.set('');
@@ -323,7 +373,9 @@ export class CutPage {
     this.error.set('');
     this.skin.set(p.skin);
     this.extra.set(0);
-    const fresh = await firstValueFrom(this.http.post<Player & { earned: number }>('/api/player/start', {}));
+    const fresh = await firstValueFrom(
+      this.http.post<Player & { earned: number }>('/api/player/start', {}),
+    );
     if (fresh.id !== p.id || this.life.destroyed) return;
     this.sync(fresh);
     this.skin.set(fresh.skin);
@@ -343,7 +395,11 @@ export class CutPage {
       }
     } catch {}
     this.stampName.set('');
-    if (this.stamp > 0 && Number.isSafeInteger(this.stamp) && !p.items.some((i) => i.id === this.stamp)) {
+    if (
+      this.stamp > 0 &&
+      Number.isSafeInteger(this.stamp) &&
+      !p.items.some((i) => i.id === this.stamp)
+    ) {
       const place = await firstValueFrom(this.api.place(this.stamp, 1));
       if (place.status === 'open') this.stampName.set(place.name);
     }
@@ -386,38 +442,57 @@ export class CutPage {
   }
   slice() {
     const now = performance.now();
-    if (!this.roundReady || this.busy() || now - this.last < 130 || this.ui.loginOpen()) return;
+    if (!this.roundReady || this.busy() || now - this.last < 145 || this.ui.loginOpen()) return;
     this.streak.set(now - this.last < 750 ? this.streak() + 1 : 1);
     this.last = now;
-    this.award(1 + this.power());
+    // At most 9 slices per 8 taps, still below the server's 8/s budget.
+    const bonus = this.golden();
+    this.golden.set(!bonus && this.streak() % 8 === 7);
+    this.award((1 + this.power()) * (bonus ? 2 : 1), bonus);
     clearTimeout(this.reset);
     this.reset = setTimeout(() => this.streak.set(0), 760);
   }
-  private award(n: number) {
+  private award(n: number, bonus: boolean) {
     const limit = 60 * 8 * (1 + this.power());
     if (this.extra() + n > limit) return;
     this.extra.update((x) => x + n);
-    this.animate(n);
+    this.animate(n, bonus);
     this.persist();
     if (this.extra() >= limit / 2 && !this.error()) void this.save();
   }
-  private animate(n: number) {
+  private animate(n: number, bonus = false, passive = false) {
+    const count = Math.floor(this.cuts() / 10) - Math.floor((this.cuts() - n) / 10);
+    const now = performance.now();
+    // Let a wrap finish folding even with a full crew and rapid taps.
+    if (count > 0 && now - this.lastServed >= 900) {
+      this.lastServed = now;
+      this.served.update((x) => x + 1);
+    }
     this.grill?.cut(this.cuts() % 10);
+    if (passive && now - this.last < 700) return;
+    this.portions.set(count);
+    this.critical.set(bonus);
     this.earned.set(n);
     this.flash.update((x) => x + 1);
   }
   private persist() {
     try {
-      localStorage.setItem(this.key, JSON.stringify({ revision: this.player()?.revision, delta: this.extra() }));
+      localStorage.setItem(
+        this.key,
+        JSON.stringify({ revision: this.player()?.revision, delta: this.extra() }),
+      );
     } catch {}
   }
   save(): Promise<boolean> {
     if (this.saveTask) return this.saveTask;
     const p = this.player();
-    if (!p || (!this.pending() && !this.extra() && this.skin() === p.skin)) return Promise.resolve(true);
+    if (!p || (!this.pending() && !this.extra() && this.skin() === p.skin))
+      return Promise.resolve(true);
     const delta = this.extra(),
       skin = this.skin();
-    this.saveTask = firstValueFrom(this.http.put<Player>('/api/player', { revision: p.revision, delta, skin }))
+    this.saveTask = firstValueFrom(
+      this.http.put<Player>('/api/player', { revision: p.revision, delta, skin }),
+    )
       .then((data) => {
         if (p.id === this.player()?.id) {
           this.sync(data);

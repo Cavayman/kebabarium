@@ -5,9 +5,11 @@ import type { PlaceSummary } from '@kebabarium/shared';
 
 export interface Player {
   tag?: string;
+  badge?: string | null;
   paidAt?: number;
   serverTime?: number;
   wages?: number;
+  shopCredit?: number;
   rookie?: number;
   regular?: number;
   ace?: number;

@@ -2,11 +2,14 @@
   <header>
     <a class="glass chip" [routerLink]="['/', city]">← {{ t('map') }}</a
     ><strong>Cut Kebab</strong
-    ><a class="glass chip" routerLink="/groups" [queryParams]="{ city: city }">{{ t('title') }} ↗</a>
+    ><a class="glass chip" routerLink="/groups" [queryParams]="{ city: city }"
+      >{{ t('title') }} ↗</a
+    >
   </header>
   @if (error()) {
     <div role="alert">
-      {{ t(error()) }} <button class="chip" (click)="error() === 'offline' ? save() : init()">↻</button>
+      {{ t(error()) }}
+      <button class="chip" (click)="error() === 'offline' ? save() : init()">↻</button>
     </div>
   }
   @if (loading()) {
@@ -14,19 +17,28 @@
   } @else if (player(); as p) {
     <section class="glass stats">
       <div class="line">
-        <b>{{ p.name }} · Lv. {{ lvl() }}</b
+        <b>
+          @if (p.badge) {
+            <span class="title-badge">🦊 {{ p.badge }}</span>
+          }
+          {{ p.name }} · Lv. {{ lvl() }}</b
         ><span>{{ cuts() }} ✦</span>
       </div>
-      <progress [value]="cuts() - 10 * (lvl() - 1) ** 2" [max]="target() - 10 * (lvl() - 1) ** 2"></progress>
+      <progress
+        [value]="cuts() - 10 * (lvl() - 1) ** 2"
+        [max]="target() - 10 * (lvl() - 1) ** 2"
+      ></progress>
       <div class="line">
-        <small>{{ t('next') }} {{ target() - cuts() }} ✦</small><small>{{ extra() ? t('saving') : t('synced') }}</small>
+        <small>{{ t('next') }} {{ target() - cuts() }} ✦</small
+        ><small>{{ extra() ? t('saving') : t('synced') }}</small>
       </div>
     </section>
     @if (welcome()) {
       <button class="glass welcome" (click)="welcome.set(0)">
         <span>🌯</span
         ><span
-          >{{ t('idleWelcome') }}<strong>+{{ Math.floor(welcome() / 10) }} 🌯 · +{{ welcome() }} ✦</strong></span
+          >{{ t('idleWelcome')
+          }}<strong>+{{ Math.floor(welcome() / 10) }} 🌯 · +{{ welcome() }} ✦</strong></span
         ><b>×</b>
       </button>
     }
@@ -44,6 +56,10 @@
         <button
           class="grill"
           [class.boosted]="auto() > 0"
+          [style.--power]="power()"
+          [style.--aura]="
+            ['#ff9945', '#ffa537', '#ff5f38', '#ff5ba9', '#b077ff', '#45efff'][power()]
+          "
           [attr.aria-label]="t('cut')"
           (pointerdown)="down($event)"
           (pointermove)="move($event)"
@@ -51,35 +67,48 @@
           (pointercancel)="up()"
           (click)="$event.detail === 0 && slice()"
         >
-          @for (i of slots; track i) {
-            @if (auto() > i) {
-              <span
-                aria-hidden="true"
-                class="satellite spit"
-                [style.top.%]="16 + i * 16"
-                [style.left.%]="6 + (i - 2) ** 2 * 2.8"
-                ><em></em
-              ></span>
-            }
-            @if (power() > i) {
-              <span
-                aria-hidden="true"
-                class="satellite bolt"
-                [style.top.%]="16 + i * 16"
-                [style.right.%]="6 + (i - 2) ** 2 * 2.8"
-                >⚡</span
-              >
-            }
-          }
           <canvas #grill [hidden]="!grilled()"></canvas>
           @if (!grilled()) {
             <span class="fallback">🥙</span>
           }
+          @if (power()) {
+            <span aria-hidden="true" class="charge">
+              @for (i of spices; track i) {
+                @if (i < power()) {
+                  <i></i>
+                }
+              }
+            </span>
+          }
+          <kb-kitchen
+            aria-hidden="true"
+            [auto]="auto()"
+            [crew]="crew()"
+            [progress]="cuts() % 10"
+            [wrap]="served()"
+          />
+          @if (golden()) {
+            <span class="golden">🍅 ×2</span>
+          }
           @for (hit of [flash()]; track hit) {
             @if (hit) {
-              <span class="slash"></span>
-              <span class="gain" [style.left.%]="26 + (cuts() % 5) * 8">{{
-                earned() > cuts() % 10 ? '🌯 +1' : '+' + earned() + ' ✦'
+              <span class="slash" [class.super]="critical()"></span>
+              @for (i of spices; track i) {
+                @if (i < power() + 2) {
+                  <i
+                    aria-hidden="true"
+                    class="spice"
+                    [style.--x]="(i % 2 ? -1 : 1) * (36 + i * 9) + 'px'"
+                    [style.--y]="-28 - ((i * 31) % 53) + 'px'"
+                  ></i>
+                }
+              }
+              <span class="gain">{{
+                (critical() ? '×2 ' : '') +
+                  '+' +
+                  earned() +
+                  ' ✦' +
+                  (portions() ? '  🌯 ×' + portions() : '')
               }}</span>
             }
           }
@@ -100,7 +129,7 @@
             <i [class.fill]="cuts() % 10 >= n"></i>
           }
         </div>
-        <h2>{{ t(cuts() > 0 && cuts() % 10 === 0 ? 'wrapped' : 'cut') }}</h2>
+        <h2>{{ t(golden() ? 'tomato' : portions() ? 'wrapped' : 'cut') }}</h2>
         <small>{{ t('tapHint') }} · {{ cuts() % 10 }} / 10</small>
       </section>
       <section class="glass shop">
@@ -113,7 +142,9 @@
             <span class="badge">{{ kind === 'auto' ? '⚙' : '⚡' }}</span>
             <span
               ><strong>{{ t(kind) }}</strong
-              ><small>{{ t(kind + 'Unit') }} · {{ kind === 'auto' ? auto() : power() + 1 }}</small></span
+              ><small
+                >{{ t(kind + 'Unit') }} · {{ kind === 'auto' ? auto() : power() + 1 }}</small
+              ></span
             >
             <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ✦' : 'MAX' }}</b>
           </button>
@@ -129,7 +160,9 @@
             <span class="badge">{{ staffIcons[k] }}</span>
             <span
               ><strong>{{ t(k) }}</strong
-              ><small>+{{ shifts[k].rate }} ✦/{{ t('sec') }} · {{ duration(shifts[k].seconds) }}</small></span
+              ><small
+                >+{{ shifts[k].rate }} ✦/{{ t('sec') }} · {{ duration(shifts[k].seconds) }}</small
+              ></span
             >
             <b>{{ remaining(k) ? duration(remaining(k)) : shifts[k].price + ' ✦' }}</b>
           </button>
@@ -143,7 +176,11 @@
           <button class="chip" [class.acc]="league() === 'global'" (click)="switchLeague('global')">
             {{ t('allGrills') }}
           </button>
-          <button class="chip" [class.acc]="league() === 'friends'" (click)="switchLeague('friends')">
+          <button
+            class="chip"
+            [class.acc]="league() === 'friends'"
+            (click)="switchLeague('friends')"
+          >
             {{ t('grillFriends') }}
           </button>
         </nav>
@@ -165,7 +202,8 @@
           </div>
           @if (nearest(); as next) {
             <p class="chase">
-              {{ t('pass') }} <strong>{{ next.nick || names[next.skin] }}</strong> · <b>+{{ next.delta + 1 }} ✦</b>
+              {{ t('pass') }} <strong>{{ next.nick || names[next.skin] }}</strong> ·
+              <b>+{{ next.delta + 1 }} ✦</b>
             </p>
           }
           @if (league() === 'friends' && top().length === 1) {
@@ -178,12 +216,17 @@
               <kb-ninja [place]="row.actor" [attr.title]="names[row.skin]" />
               <span
                 ><strong>{{ row.nick || names[row.skin] }}</strong>
+                @if (row.badge) {
+                  <span class="title-badge">🦊 {{ row.badge }}</span>
+                }
                 @if (row.mine) {
                   <small>{{ t('youRace') }}</small>
                 } @else if (row.delta >= 0) {
                   <small
-                    >{{ row.delta === 0 ? t('tieRace') : t('catchRace') + ' ' + row.delta + ' ✦' }} ·
-                    {{ t('passRace') }} {{ row.delta + 1 }} ✦</small
+                    >{{
+                      row.delta === 0 ? t('tieRace') : t('catchRace') + ' ' + row.delta + ' ✦'
+                    }}
+                    · {{ t('passRace') }} {{ row.delta + 1 }} ✦</small
                   >
                 } @else {
                   <small>{{ t('aheadRace') }} {{ -row.delta }} ✦</small>
@@ -206,7 +249,12 @@
           <button class="chip" (click)="yaw.update(turn)" [attr.aria-label]="t('turn')">⟳</button>
         </div>
         <div class="portrait">
-          <kb-stage [actors]="actors()" [portrait]="true" [yaw]="yaw()" (active)="ready.set($event)" />
+          <kb-stage
+            [actors]="actors()"
+            [portrait]="true"
+            [yaw]="yaw()"
+            (active)="ready.set($event)"
+          />
           @if (!ready()) {
             <kb-ninja [place]="actors()[0]!.place" />
           }
@@ -244,7 +292,9 @@
       </section>
     }
     @if (p.guest) {
-      <button class="chip glass save" (click)="login()" [disabled]="busy()">{{ t('saveGoogle') }}</button>
+      <button class="chip glass save" (click)="login()" [disabled]="busy()">
+        {{ t('saveGoogle') }}
+      </button>
     }
   } @else {
     <section class="glass intro">
