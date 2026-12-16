@@ -15,24 +15,26 @@
   @if (loading()) {
     <p>{{ t('loading') }}</p>
   } @else if (player(); as p) {
-    <section class="glass stats">
-      <div class="line">
-        <b>
-          @if (p.badge) {
-            <span class="title-badge">🦊 {{ p.badge }}</span>
-          }
-          {{ p.name }} · Lv. {{ lvl() }}</b
-        ><span>{{ cuts() }} ✦</span>
-      </div>
-      <progress
-        [value]="cuts() - 10 * (lvl() - 1) ** 2"
-        [max]="target() - 10 * (lvl() - 1) ** 2"
-      ></progress>
-      <div class="line">
-        <small>{{ t('next') }} {{ target() - cuts() }} ✦</small>
-        <span class="wallet" [attr.title]="t('balance')"><i class="coin">₴</i>{{ balance() }}</span>
-      </div>
-    </section>
+    @if (tab() !== 'cook') {
+      <section class="glass stats">
+        <div class="line">
+          <b>
+            @if (p.badge) {
+              <span class="title-badge">🦊 {{ p.badge }}</span>
+            }
+            {{ p.name }} · Lv. {{ lvl() }}</b
+          ><span>{{ cuts() }} ✦</span>
+        </div>
+        <progress
+          [value]="cuts() - 10 * (lvl() - 1) ** 2"
+          [max]="target() - 10 * (lvl() - 1) ** 2"
+        ></progress>
+        <div class="line">
+          <small>{{ t('next') }} {{ target() - cuts() }} ✦</small>
+          <span class="wallet" [attr.title]="t('balance')"><i class="coin">₴</i>{{ balance() }}</span>
+        </div>
+      </section>
+    }
     @if (welcome()) {
       <button class="glass welcome" (click)="welcome.set(0)">
         <span>🌯</span
@@ -49,6 +51,24 @@
     </nav>
     @if (tab() === 'cook') {
       <section class="glass play" [style.--heat]="heat()" [style.--fire]="heatColor()">
+        @let floor = 10 * (lvl() - 1) ** 2;
+        <div class="hud">
+          @for (rank of [lvl()]; track rank) {
+            <div class="rank"><small>LV</small>{{ rank }}</div>
+            <div class="xp" role="progressbar" [attr.aria-label]="t('next')"
+              [attr.aria-valuemin]="floor" [attr.aria-valuemax]="target()" [attr.aria-valuenow]="cuts()">
+              <i [style.transform]="'scaleX(' + (cuts() - floor) / (target() - floor) + ')'"></i>
+            </div>
+          }
+          <div class="readings">
+            <span class="points" [attr.title]="t('gamePoints')"><i>✦</i>{{ cuts() }}</span>
+            <span class="wallet" [attr.title]="t('balance')"><i class="coin">₴</i>{{ balance() }}</span>
+          </div>
+          <div class="identity">
+            <span>@if (p.badge) {🦊 {{ p.badge }} · }{{ p.name }}</span>
+            <span>{{ t('next') }} {{ target() - cuts() }} ✦</span>
+          </div>
+        </div>
         <div class="line">
           <b class="wraps">🌯 {{ Math.floor(cuts() / 10) }}</b>
           <b class="chain" [class.live]="streak()"
