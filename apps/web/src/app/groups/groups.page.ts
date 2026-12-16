@@ -202,24 +202,28 @@ export class GroupsPage {
     return this.base + '/' + this.current()!.id;
   }
 
+  private reloadAfterWork = false;
   constructor() {
     if (!this.admin && !this.auth.me()) {
       this.players.player.set(null);
       void this.players.load().catch(() => this.error.set('failed'));
     }
+    const identity = computed(() => this.me()?.id);
     effect(() => {
-      const me = this.me();
-      if (this.auth.me() && this.players.player()?.guest) this.players.player.set(null);
+      const me = identity();
+      if (untracked(() => this.auth.me() && this.players.player()?.guest)) this.players.player.set(null);
+      if (me && untracked(this.busy)) {
+        this.reloadAfterWork = true;
+        this.board.set(null);
+        this.groups.set([]);
+        return;
+      }
       if (me)
         untracked(
           () =>
             void this.run(async () => {
-              await this.cfg.load();
-              if (!this.admin) {
-                const city = this.cfg.cities().find((c) => c.slug === this.city()) ?? this.cfg.cities()[0];
-                if (city) await this.catalog(city.slug);
-              }
-              const activeId = this.current()?.id;
+              if (!this.admin) void this.loadCatalog();
+              const activeId = this.current()?.id ?? this.route.queryParamMap.get('room') ?? undefined;
               if (this.joinOnEntry && this.invite()) {
                 this.joinOnEntry = false;
                 await this.submitGroup(true);
@@ -233,7 +237,18 @@ export class GroupsPage {
         this.current.set(null);
       }
     });
-    void this.cfg.load().catch(() => this.error.set('failed'));
+  }
+
+  private async loadCatalog() {
+    try {
+      await this.cfg.load();
+      const city = this.cfg.cities().find((c) => c.slug === this.city()) ?? this.cfg.cities()[0];
+      if (city) await this.catalog(city.slug);
+      const place = this.places().find((p) => p.id === this.pending);
+      if (place && this.board() && !this.spot()) this.pick(place);
+    } catch {
+      this.error.set('catalogError');
+    }
   }
 
   private async run(work: () => Promise<void>) {
@@ -259,6 +274,10 @@ export class GroupsPage {
       );
     } finally {
       this.busy.set(false);
+      if (this.reloadAfterWork) {
+        this.reloadAfterWork = false;
+        if (this.me()) this.refresh();
+      }
     }
   }
   private async catalog(city: string) {
@@ -271,10 +290,18 @@ export class GroupsPage {
     void this.run(() => this.catalog(city));
   }
   private async load(id?: string) {
+    const user = this.me()?.id;
     const groups = await firstValueFrom(this.http.get<Group[]>(this.base));
+    if (!user || user !== this.me()?.id) return;
     this.groups.set(groups);
     if (this.admin) return;
-    const group = groups.find((g) => g.id === id) ?? groups.find((g) => !g.locked) ?? groups[0];
+    let recent: string | null = null;
+    try { recent = localStorage.getItem('kb.room.' + user); } catch {}
+    const slug = this.route.paramMap.get('slug');
+    const group = groups.find((g) => g.id === id)
+      ?? groups.find((g) => slug && g.slug === slug)
+      ?? groups.find((g) => g.id === recent && !g.locked)
+      ?? groups.find((g) => !g.locked) ?? groups[0];
     if (group) await this.open(group);
     else {
       this.current.set(null);
@@ -310,11 +337,16 @@ export class GroupsPage {
     this.ranked.set(false);
     if (group.locked) return;
     await this.read();
+    if (!this.board()) return;
+    try { localStorage.setItem('kb.room.' + this.me()!.id, group.id); } catch {}
     const p = this.places().find((p) => p.id === this.pending);
     if (p) this.pick(p);
   }
   private async read() {
-    this.board.set(await firstValueFrom(this.http.get<Board>(this.url)));
+    const user = this.me()?.id;
+    const room = this.current()?.id;
+    const result = await firstValueFrom(this.http.get<Board>(this.url));
+    if (user === this.me()?.id && room === this.current()?.id) this.board.set(result);
   }
   create(join = false) {
     void this.run(() => this.submitGroup(join));

@@ -142,3 +142,6 @@
     color: var(--acc2);
   }
 }
+.room-links {display:flex;flex-wrap:wrap;gap:8px}
+.room-links .chip {max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto;min-height:40px}
+h2 a,.room-links a {text-decoration:none;color:inherit}

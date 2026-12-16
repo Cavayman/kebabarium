@@ -1,5 +1,6 @@
 {
   "groups": {
+    "catalogError": "City places could not load. Your groups are still available.",
     "nextMeet": "Next outing",
     "photo": "Group photo",
     "removePhoto": "Remove photo",

@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ratingColor } from '@kebabarium/shared';
 import { firstValueFrom } from 'rxjs';
@@ -24,6 +27,9 @@ export class MePage {
   readonly editing = signal<number | null>(null);
   readonly editStars = signal(0);
   readonly editText = signal('');
+
+  readonly rooms = toSignal(inject(HttpClient).get<{id:string;name:string;locked:number}[]>('/api/groups')
+    .pipe(catchError(() => of(null))));
 
   constructor() {
     this.reload();

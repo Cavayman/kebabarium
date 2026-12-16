@@ -9,6 +9,29 @@ import { provideTestI18n } from '../core/testing';
 import { GroupsPage, groupSpots, type Post } from './groups.page';
 
 describe('Private boards', () => {
+  it('opens the last signed-in room even when the city catalog fails', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ConfigStore), 'load').mockRejectedValue(new Error('catalog'));
+    TestBed.inject(AuthStore).me.set({id: 812} as Me);
+    localStorage.setItem('kb.room.812','second');
+    const f = TestBed.createComponent(GroupsPage);
+    f.detectChanges();
+    http.expectOne('/api/groups').flush([
+      {id:'first',name:'First',ownerId: 7,members:2},
+      {id:'second',name:'Crew',ownerId:812,members:1},
+    ]);
+    await Promise.resolve();
+    http.expectOne('/api/groups/second').flush({members:[],posts:[],invite:'token'});
+    await f.whenStable();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.profile h2').textContent).toContain('Crew');
+    expect(f.nativeElement.querySelectorAll('.switch button')).toHaveLength(2);
+    localStorage.removeItem('kb.room.812');
+    http.verify();
+  });
   it('only counts votes, breaks ties by turnout and keeps unrated spots in the feed', () => {
     const posts = [
       { placeId: 1, stars: null },

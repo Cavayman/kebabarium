@@ -8,6 +8,19 @@
     </div>
   </section>
 
+  <section class="glass box">
+    <h2><a routerLink="/groups">{{ t('groups.mine') }} ↗</a></h2>
+    <div class="room-links">
+      @for (room of rooms(); track room.id) {
+        <a class="chip" routerLink="/groups" [queryParams]="{room:room.id}">
+          {{ room.locked ? '🔒' : '🌯' }} {{ room.name }}
+        </a>
+      }
+      @if (rooms() === null) {<a class="chip" routerLink="/groups">{{ t('groups.refresh') }}</a>}
+      @if (rooms()?.length === 0) {<a class="chip acc" routerLink="/groups">＋ {{ t('groups.create') }}</a>}
+      <a class="chip" routerLink="/cut">✦ Cut Kebab</a>
+    </div>
+  </section>
   @if (data(); as d) {
     @if (d.count === 0) {
       <section class="glass box"><p class="muted">{{ t('me.empty') }}</p></section>
