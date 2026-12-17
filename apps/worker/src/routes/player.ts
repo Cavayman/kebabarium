@@ -6,7 +6,7 @@ import { ApiError } from '../errors';
 import { identity, hashIp } from '../abuse/identity';
 import { isBanned } from '../abuse/rules';
 import { issueSession } from '../auth/session';
-import { grillCosts, grillSpent, shifts, workers, idleCap, shiftSlots, type GrillUpgrade, sliceUnits, batchTaps } from '@kebabarium/shared';
+import { grillCosts, upgrades, grillSpent, shifts, workers, idleCap, shiftSlots, type GrillUpgrade, sliceUnits, batchTaps } from '@kebabarium/shared';
 
 export const playerRoutes = new Hono<AppEnv>();
 export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -21,14 +21,14 @@ export const requirePlayer: MiddlewareHandler<AppEnv> = async (c, next) => {
 const until = 'min(unixepoch(),paid_at+' + idleCap + ')';
 const slots = workers.flatMap(k => [...shiftSlots(k)]);
 const income =
-  `((auto+2*line+3*neon)*max(0,${until}-paid_at)+` +
+  `(((auto+2*line)*(1+solar)+3*neon+6*lava)*max(0,${until}-paid_at)+` +
   workers.map(k => `(${shifts[k].rate}+sauce)*(${shiftSlots(k).map(slot => `max(0,min(${slot},${until})-paid_at)`).join('+')})`).join('+') +
   ')';
 function settle(db: D1Database, id: number) {
   return db
     .prepare(
       `UPDATE players SET cuts=cuts+${income},paid_at=unixepoch()
- WHERE user_id=? AND paid_at<unixepoch() AND (auto+line+neon>0 OR ${slots.map(slot=>slot+'>paid_at').join(' OR ')})`,
+ WHERE user_id=? AND paid_at<unixepoch() AND (auto+line+neon+lava>0 OR ${slots.map(slot=>slot+'>paid_at').join(' OR ')})`,
     )
     .bind(id);
 }
@@ -46,7 +46,7 @@ async function profile(db: D1Database, id: number, secret: string | undefined) {
       u.google_sub LIKE 'guest:%' AS guest,coalesce(p.cuts,0) cuts,coalesce(p.skin,0) skin,
       coalesce(p.auto,0) auto,coalesce(p.power,0) power,
       coalesce(p.paid_at,0) paidAt,unixepoch() serverTime,coalesce(p.wages,0) wages,
-      ${[...slots,'line','neon','sauce'].map(col=>`coalesce(p.${col},0) ${col}`).join(',')},
+      ${[...slots,'line','neon','sauce','lava','kitsune','solar'].map(col=>`coalesce(p.${col},0) ${col}`).join(',')},
       coalesce(p.revision,0) revision FROM users u LEFT JOIN players p ON u.id=p.user_id WHERE u.id=?`,
       )
       .bind(id),
@@ -146,7 +146,7 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
   const units = taps.reduce((total,n) => total + sliceUnits(n),0);
   // delta is reserved for legacy clients/drafts. Price new taps using the stored
   // equipment, charging the existing eight-taps/s budget per input, not per point.
-  const gain = '(?1 + ?2*(1+power*power+2*line+neon+sauce))';
+  const gain = '(?1 + ?2*(1+power*power+2*line+neon+sauce+2*kitsune))';
   const debit = '(?1 + ?3*(1+power))';
   const budget = 'min(60*(8*(1+power)),credit+max(0,unixepoch()-tick)*(8*(1+power)))';
   const [_, saved] = await db.batch([
@@ -166,12 +166,12 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
 playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
   const { revision, kind } = await body(
     c,
-    z.object({ revision: z.number().int().nonnegative(), kind: z.enum(['auto', 'power', 'line', 'neon', 'sauce', 'rookie', 'regular', 'ace']) }),
+    z.object({ revision: z.number().int().nonnegative(), kind: z.enum([...upgrades, 'rookie', 'regular', 'ace']) }),
   );
   const id = c.get('user')!.id,
     db = c.env.DB;
   const p = await db
-    .prepare('SELECT auto,power,line,neon,sauce FROM players WHERE user_id=? AND revision=?')
+    .prepare('SELECT auto,power,line,neon,sauce,lava,kitsune,solar FROM players WHERE user_id=? AND revision=?')
     .bind(id, revision)
     .first<Record<GrillUpgrade, number>>();
   if (!p) throw new ApiError(409, 'sync_conflict');
@@ -196,7 +196,7 @@ playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
       `UPDATE players SET ${change},revision=revision+1,cuts=cuts+${income},paid_at=unixepoch()
     WHERE user_id=? AND revision=? AND cuts+${income}+shop_credit-wages>=? ${available}`,
     )
-    .bind(id, revision, grillSpent(p.auto, p.power,p.line,p.neon,p.sauce) + price)
+    .bind(id, revision, grillSpent(p) + price)
     .run();
   if (!result.meta.changes) throw new ApiError(409, 'upgrade_unavailable');
   return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
@@ -240,12 +240,13 @@ export async function linkPlayer(db: D1Database, old: number, id: number) {
     sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
     sql('DELETE FROM passport WHERE user_id=?', old),
     sql(
-      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,${slots.join(',')},line,neon,sauce,shop_credit,badge) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,${slots.join(',')},line,neon,sauce,shop_credit,badge FROM players WHERE user_id=?
+      `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,${slots.join(',')},line,neon,sauce,lava,kitsune,solar,shop_credit,badge) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,${slots.join(',')},line,neon,sauce,lava,kitsune,solar,shop_credit,badge FROM players WHERE user_id=?
  ON CONFLICT(user_id) DO UPDATE SET cuts=players.cuts+excluded.cuts,revision=players.revision+1,
  shop_credit=players.shop_credit+excluded.shop_credit,badge=coalesce(players.badge,excluded.badge),
  paid_at=unixepoch(),wages=players.wages+excluded.wages,
  ${slots.map(k=>`${k}=max(unixepoch(),players.${k})+max(0,excluded.${k}-unixepoch())`).join(',')},
  line=max(players.line,excluded.line),neon=max(players.neon,excluded.neon),sauce=max(players.sauce,excluded.sauce),
+ lava=max(players.lava,excluded.lava),kitsune=max(players.kitsune,excluded.kitsune),solar=max(players.solar,excluded.solar),
  auto=max(players.auto,excluded.auto),power=max(players.power,excluded.power),
  skin=CASE WHEN excluded.skin!=0 THEN excluded.skin ELSE players.skin END`,
       id,

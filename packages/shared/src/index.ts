@@ -4,7 +4,11 @@ export * from './scoring';
 export const grillCosts = { auto: [10, 50, 200, 800, 3200], power: [20, 80, 320, 1280, 5120],
   line: [2400, 9500, 38000, 152000, 608000],
   neon: [1500, 7500, 37500, 187500, 937500],
-  sauce: [3600, 18000, 90000, 450000, 2250000] };
+  sauce: [3600, 18000, 90000, 450000, 2250000],
+  lava: [180000, 900000, 4500000, 22500000, 112500000],
+  kitsune: [350000, 1750000, 8750000, 43750000, 218750000],
+  solar: [650000, 3250000, 16250000, 81250000, 406250000],
+};
 export type GrillUpgrade = keyof typeof grillCosts;
 export const shifts = {
   rookie: { price: 60, seconds: 600, rate: 1 },
@@ -16,13 +20,18 @@ export const workers = Object.keys(shifts) as Shift[];
 export const shiftSlots = (kind: Shift) => [kind, `${kind}2`, `${kind}3`, `${kind}4`] as const;
 export type ShiftSlot = ReturnType<typeof shiftSlots>[number];
 export const idleCap = 86400;
-export function grillSpent(auto: number, power: number, line = 0, neon = 0, sauce = 0) {
-  return [...grillCosts.auto.slice(0, auto), ...grillCosts.power.slice(0, power), ...grillCosts.line.slice(0,line), ...grillCosts.neon.slice(0,neon), ...grillCosts.sauce.slice(0,sauce)].reduce((n, v) => n + v, 0);
+export const upgrades = Object.keys(grillCosts) as GrillUpgrade[];
+export function grillSpent(owned: Partial<Record<GrillUpgrade, number>>) {
+  let spent = 0;
+  for (const kind of upgrades) {
+    for (let i = 0; i < (owned[kind] ?? 0); i++) spent += grillCosts[kind][i]!;
+  }
+  return spent;
 }
 
 // Permanent kitchen upgrades feed active play even after a shift ends.
-export function slicePower(power: number, line: number, neon: number, sauce: number) {
-  return 1 + power * power + 2 * line + neon + sauce;
+export function slicePower(power: number, line: number, neon: number, sauce: number, kitsune = 0) {
+  return 1 + power * power + 2 * line + neon + sauce + 2 * kitsune;
 }
 export const comboSteps = [
   1, 5, 12, 24, 36, 48, 60, 72, 84, 96,

@@ -343,3 +343,27 @@ it('continues a long run across a save and doubles the 320th slice at x25', asyn
   const last = await send(second.revision, [320, 321]);
   expect(last.cuts - second.cuts).toBe(75);
 });
+
+it('charges arcade gear once and settles upgraded taps and offline grills', async () => {
+  await seedDev();
+  const cookie = await login('arcade');
+  const start = () => req(cookie, '/player/start', 'POST', {});
+  const { id } = await start();
+  const buy = (revision: number, kind: string, status = 200) =>
+    req(cookie, '/player/upgrade', 'POST', {revision, kind}, status);
+  await buy(0, 'lava', 409);
+  await env.DB.prepare('UPDATE players SET shop_credit=1180010 WHERE user_id=?').bind(id).run();
+  await buy(0, 'auto');
+  await buy(1, 'solar');
+  await buy(1, 'solar', 409);
+  await buy(2, 'kitsune');
+  const p = await buy(3, 'lava');
+  expect(p).toMatchObject({ lava:1, solar:1, kitsune:1, auto:1 });
+  await buy(4, 'kitsune', 409);
+  await env.DB.prepare('UPDATE players SET paid_at=unixepoch()-10 WHERE user_id=?').bind(id).run();
+  const paid = await start();
+  expect(paid.cuts - p.cuts).toBeGreaterThanOrEqual(80);
+  expect((paid.cuts - p.cuts) % 8).toBe(0);
+  const hit = await req(cookie, '/player', 'PUT', { revision:paid.revision, taps:[1], delta:0, skin:0 });
+  expect((hit.cuts - paid.cuts) % 8).toBe(3);
+});

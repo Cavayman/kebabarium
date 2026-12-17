@@ -1,3 +1,4 @@
+import { ArcadeGear } from './arcade-gear';
 import { Kitchen } from './kitchen';
 import {
   Component,
@@ -27,6 +28,7 @@ import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
 import {
   grillCosts,
+  upgrades,
   comboHeat,
   comboSteps,
   sliceUnits,
@@ -76,7 +78,7 @@ export function standings(rows: Racer[], mine: Racer, privateLeague: boolean) {
 }
 @Component({
   selector: 'kb-cut',
-  imports: [Kitchen, RouterLink, StageComponent, Ninja, TranslocoDirective],
+  imports: [ArcadeGear, Kitchen, RouterLink, StageComponent, Ninja, TranslocoDirective],
   templateUrl: './cut.page.html',
   styleUrls: ['./cut.page.scss', './fever.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,13 +109,21 @@ export class CutPage {
   readonly ready = signal(false);
   readonly grilled = signal(false);
   readonly streak = signal(0);
-  readonly upgrades = ['auto', 'power', 'line', 'neon', 'sauce'] as const;
-  readonly icons = { auto: '⚙', power: '⚡', line: '🔥', neon: '✧', sauce: '🌶️' };
+  readonly upgrades = upgrades;
+  readonly stages = [1, 2, 3, 4, 5];
+  price(value: number) {
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+  }
+  readonly lava = computed(() => this.player()?.lava ?? 0);
+  readonly kitsune = computed(() => this.player()?.kitsune ?? 0);
+  readonly solar = computed(() => this.player()?.solar ?? 0);
+  readonly spent = computed(() => grillSpent(this.player() ?? {}));
+  readonly icons = { auto: '⚙', power: '⚡', line: '🔥', neon: '✧', sauce: '🌶️', lava: '🌋', kitsune: '🦊', solar: '☀️' };
   readonly line = computed(() => this.player()?.line ?? 0);
   readonly neon = computed(() => this.player()?.neon ?? 0);
   readonly sauce = computed(() => this.player()?.sauce ?? 0);
   readonly ovens = computed(() => this.auto() + 2 * this.line());
-  readonly baseRate = computed(() => this.ovens() + 3 * this.neon());
+  readonly baseRate = computed(() => this.ovens() * (1 + this.solar()) + 3 * this.neon() + 6 * this.lava());
   readonly aura = computed(() =>
     this.neon()
       ? ['', '#45ffe8', '#ff61c8', '#ab83ff', '#48d5ff', '#ffd352'][this.neon()]
@@ -137,7 +147,7 @@ export class CutPage {
   readonly portions = signal(0);
   readonly golden = computed(() => this.streak() % 8 === 7);
   readonly strength = computed(() =>
-    slicePower(this.power(), this.line(), this.neon(), this.sauce()),
+    slicePower(this.power(), this.line(), this.neon(), this.sauce(), this.kitsune()),
   );
   readonly heat = computed(() => comboHeat(this.streak()));
   readonly nextHit = computed(() => this.strength() * sliceUnits(this.streak() + 1));
@@ -269,7 +279,7 @@ export class CutPage {
       this.cuts() +
       (this.player()?.shopCredit ?? 0) -
       (this.player()?.wages ?? 0) -
-      grillSpent(this.auto(), this.power(), this.line(), this.neon(), this.sauce()),
+      this.spent(),
   );
   cost(kind: GrillUpgrade | Shift) {
     if (kind === 'ace' || kind === 'regular' || kind === 'rookie')

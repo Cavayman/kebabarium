@@ -66,7 +66,16 @@ it('pins unlocked scenes per player and follows level-ups in auto mode', () => {
   expect(c.heat()).toBe(25);
   expect(c.nextStage()).toBe(0);
   expect(el.querySelector('.levels .current')?.textContent).toContain('×25');
-  expect(el.querySelectorAll('.products button')).toHaveLength(8);
+  expect(el.querySelectorAll('.products button')).toHaveLength(11);
+  expect(el.querySelectorAll('.lore')).toHaveLength(11);
+  c.player.set({ ...p, lava: 2, kitsune: 3, solar: 2, auto: 2, line: 1 });
+  fixture.detectChanges();
+  expect(c.baseRate()).toBe(24);
+  expect(c.strength()).toBe(9);
+  expect(el.querySelectorAll('.fox g')).toHaveLength(3);
+  expect(el.querySelectorAll('.star')).toHaveLength(2);
+  expect(el.querySelector('.furnace')).not.toBeNull();
+  expect(el.querySelector('[data-kind=kitsune]')?.textContent).toContain('Кіцуне');
   localStorage.removeItem('kb.scene.9991');
   fixture.destroy();
 });

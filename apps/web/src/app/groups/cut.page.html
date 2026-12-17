@@ -132,6 +132,9 @@
             </span>
           }
           <div class="firelight" aria-hidden="true"></div>
+          @if (lava() || kitsune() || solar()) {
+            <kb-arcade-gear aria-hidden="true" [lava]="lava()" [solar]="solar()" [kitsune]="kitsune()" [hot]="heat() >= 5"/>
+          }
           <canvas #grill [hidden]="!grilled()"></canvas>
           @if (!grilled()) {
             <span class="fallback">🥙</span>
@@ -219,26 +222,28 @@
           <b class="wallet"><i class="coin">₴</i>{{ balance() }}</b>
         </div>
         <div class="products">
-        @for (kind of upgrades; track kind) {
-          <button [disabled]="busy() || balance() < (cost(kind) ?? Infinity)" (click)="buy(kind)">
-            <span class="badge">{{ icons[kind] }}</span>
-            <span
-              ><strong>{{ t(kind) }}</strong
-              ><small>
+          @for (kind of upgrades; track kind) {
+            @let rank = player()?.[kind] ?? 0;
+            @let priceTag = cost(kind);
+            <button class="cartridge" [attr.data-kind]="kind" [class.mastered]="!priceTag"
+              [disabled]="busy() || balance() < (priceTag ?? Infinity)" (click)="buy(kind)">
+              <span class="badge">{{ icons[kind] }}</span>
+              <strong>{{ t(kind) }}</strong>
+              <span class="pips" [attr.aria-label]="rank + '/5'">
+                @for (n of stages; track n) { <i [class.filled]="n <= rank"></i> }
+                <span>{{ rank }}/5</span>
+              </span>
+              <small class="lore">{{ t('lore.' + kind) }}</small>
+              <small class="buff">
                 @if (kind === 'power') {
-                  +{{ strength() }} ✦
-                  @if (power() < 5) {
-                    → {{ strength() + 2 * power() + 1 }} ✦
-                  }
+                  {{ strength() }} ✦ @if (rank < 5) { → {{ strength() + 2 * power() + 1 }} ✦ }
                 } @else {
                   {{ t(kind + 'Unit') }}
                 }
-                · {{ player()?.[kind] ?? 0 }}/5</small
-              ></span
-            >
-            <b>{{ cost(kind) ? '↑ ' + cost(kind) + ' ₴' : 'MAX' }}</b>
-          </button>
-        }
+              </small>
+              <b>{{ priceTag ? '↑ ' + price(priceTag) + ' ₴' : '★ MAX' }}</b>
+            </button>
+          }
         </div>
         <small>{{ t('shopHint') }} · {{ extra() ? t('saving') : t('synced') }}</small>
         <h2>{{ t('hire') }}</h2>
@@ -260,6 +265,7 @@
                 <small class="timer">{{ t('shiftEnds') }} {{ duration(remaining(k)) }}</small>
               }
             </span>
+            <small class="lore">{{ t('lore.' + k) }}</small>
             <b>{{ cost(k) ? '+1 · ' + shifts[k].price + ' ₴' : 'MAX' }}</b>
           </button>
         }
