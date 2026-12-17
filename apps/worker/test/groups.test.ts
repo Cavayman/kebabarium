@@ -244,6 +244,24 @@ it('settles closed grills once, clips expired shifts, limits idle time and cache
   expect(Object.keys(top.results[0]).sort()).toEqual(['cuts', 'nick', 'skin', 'tag']);
   expect((await req('', '/grill/top')).at).toBe(top.at);
 });
+it('shares one passive clock between desktop taps and a returning phone', async () => {
+  await seedDev();
+  const cookie = await login('devices');
+  const phone = () => req(cookie, '/player/start', 'POST', {});
+  const { id, revision } = await phone();
+  await env.DB.prepare('UPDATE players SET auto=1,paid_at=unixepoch()-3600 WHERE user_id=?')
+    .bind(id).run();
+  const desktop = (rev: number) =>
+    req(cookie, '/player', 'PUT', { revision: rev, taps: [1], delta: 0, skin: 0 });
+  const first = await desktop(revision);
+  expect(first.cuts).toBeGreaterThanOrEqual(3601);
+  const resumed = await phone();
+  expect(resumed.revision).toBe(first.revision);
+  expect(resumed.cuts - first.cuts).toBe(resumed.paidAt - first.paidAt);
+  const next = await desktop(first.revision);
+  expect(next.cuts - first.cuts).toBe(1 + next.paidAt - first.paidAt);
+});
+
 it('deduplicates room friends, scopes guest nicks and respects public privacy settings', async () => {
   await seedDev();
   const owner = await login('raceowner'),
@@ -325,10 +343,13 @@ it('prices combo batches from owned gear and enforces continuation and tap limit
   await send(0,[1,24],400);
   const first=await send(0,run.slice(0,7));
   expect(first.cuts).toBe(460);
-  await send(1,[24],409);
+  expect((await send(1,[24],409)).error.reason).toBe('combo');
+  expect((await send(0,[1],409)).error.reason).toBe('revision');
   const end=await send(1,run.slice(7));
   expect(end.cuts).toBe((4+14+36+4+2+3+4)*46);
-  await send(2,[25],409);
+  // Avoid crossing a real-time one-second refill boundary on slow runners.
+  await env.DB.prepare('UPDATE players SET credit=0,tick=unixepoch()+100 WHERE user_id=?').bind(id).run();
+  expect((await send(2,[25],409)).error).toMatchObject({reason:'rate',retryAfter:1});
 });
 
 it('continues a long run across a save and doubles the 320th slice at x25', async () => {

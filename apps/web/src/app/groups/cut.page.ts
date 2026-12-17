@@ -339,6 +339,9 @@ export class CutPage {
   ]);
   private canvas = viewChild<ElementRef<HTMLCanvasElement>>('grill');
   private grill?: ReturnType<typeof roast>;
+  readonly fast = signal(false);
+  private repeat?: ReturnType<typeof setTimeout>;
+  private cooldown?: ReturnType<typeof setTimeout>;
   private last = -2000;
   private lastServed = -1000;
   private prev: { x: number; y: number } | null = null;
@@ -398,23 +401,30 @@ export class CutPage {
       if (this.grilled())
         this.grill?.illuminate(this.neon(), this.aura() ?? '#ff642b', this.sauce(), this.fireScale(), this.scene());
     });
-    const tick = () => {
+    let retryAt = 0;
+    const tick = (resumed = false) => {
       if (document.hidden || !this.roundReady || this.busy()) return;
-      const old = this.pending(),
-        before = this.clock();
-      this.clock.set(Math.floor((Date.now() + this.offset) / 1000));
+      const now = Math.floor((Date.now() + this.offset) / 1000);
+      // A sleeping tab cannot know which seconds another device already collected.
+      if (resumed || now - this.clock() > 2) {
+        if (!resumed && Date.now() < retryAt) return;
+        this.welcome.set(0);
+        void this.save(true).then((ok) => {
+          retryAt = ok ? 0 : Date.now() + 30000;
+        });
+        return;
+      }
+      const old = this.pending();
+      this.clock.set(now);
       const gain = this.pending() - old;
       if (gain > 0 && this.tab() === 'cook') this.animate(gain, false, true);
-      if (gain >= 60 && this.clock() - before > 2) {
-        this.welcome.set(gain);
-        void this.save();
-      }
     };
     const passive = setInterval(tick, 1000);
     const flush = () => {
+      this.up();
       if (document.hidden) void this.save();
       else {
-        tick();
+        tick(true);
         void this.scores();
       }
     };
@@ -426,16 +436,19 @@ export class CutPage {
     }, 30000);
     document.addEventListener('visibilitychange', flush);
     this.life.onDestroy(() => {
+      this.up();
+      this.sound.dispose();
       if (this.store.flushGame === flushGame) this.store.flushGame = undefined;
       clearInterval(timer);
       clearInterval(passive);
       clearTimeout(this.reset);
       document.removeEventListener('visibilitychange', flush);
       void this.save();
-      this.sound.dispose();
+      clearTimeout(this.cooldown);
     });
   }
   async init() {
+    this.up();
     this.boards.set({});
     this.lastCheck = { global: 0, friends: 0 };
     this.last = -2000;
@@ -467,6 +480,9 @@ export class CutPage {
   async begin() {
     const p = this.player();
     if (!p) return;
+    this.up();
+    this.last = -2000;
+    this.streak.set(0);
     this.error.set('');
     this.skin.set(p.skin);
     this.extra.set(0);
@@ -493,7 +509,8 @@ export class CutPage {
         if (
           !Array.isArray(taps) ||
           taps.length > batchTaps ||
-          taps.some((n) => !Number.isSafeInteger(n) || n < 1)
+          taps.some((n, i) => !Number.isSafeInteger(n) || n < 1 || n > 2147483647 ||
+            (n !== 1 && (i ? n !== taps[i-1]! + 1 : fresh.revision === 0)))
         )
           return;
         // Recover unsent taps saved before the multiplier cap was raised.
@@ -534,6 +551,7 @@ export class CutPage {
     }
   }
   change(tab: string) {
+    this.up();
     this.sparks.set([]);
     this.flash.set(0);
     this.served.set(0);
@@ -543,35 +561,54 @@ export class CutPage {
   }
   down(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return;
+    this.up();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     this.prev = { x: e.clientX, y: e.clientY };
     this.slice();
+    const repeat = () => {
+      if (!this.prev || document.hidden || this.tab() !== 'cook' || this.ui.loginOpen()) return this.up();
+      this.slice(true);
+      this.repeat = setTimeout(repeat, 150);
+    };
+    this.repeat = setTimeout(repeat, 350);
   }
   move(e: PointerEvent) {
-    if (!this.prev || !e.buttons || !e.isPrimary) return;
+    if (!this.prev || !e.isPrimary) return;
+    if (!e.buttons) return this.up();
     if (Math.hypot(e.clientX - this.prev.x, e.clientY - this.prev.y) > 48) {
       this.prev = { x: e.clientX, y: e.clientY };
-      this.slice();
+      this.slice(true);
     }
   }
   up() {
+    clearTimeout(this.repeat);
     this.prev = null;
   }
-  slice() {
+  slice(continuous = false) {
     const now = performance.now();
-    if (!this.roundReady || this.busy() || now - this.last < 145 || this.ui.loginOpen()) return;
-    if (this.taps.length >= batchTaps) return;
+    if (!this.roundReady || this.busy() || this.ui.loginOpen()) return;
+    if (now - this.last < 125) {
+      if (!continuous) this.fast.set(true);
+      return;
+    }
+    if (this.taps.length >= batchTaps) {
+      if (!this.error()) this.error.set('offline');
+      return;
+    }
     const streak = now - this.last < 1250 ? this.streak() + 1 : 1;
     this.streak.set(streak);
     this.last = now;
     this.taps.push(streak);
+    this.sound.play();
     this.sparks.update((pool) => [...pool.slice(-4), ++this.strike]);
     clearTimeout(this.reset);
-    this.reset = setTimeout(() => this.streak.set(0), 1250);
+    this.reset = setTimeout(() => {
+      this.streak.set(0);
+      this.fast.set(false);
+    }, 1250);
     const n = this.strength() * sliceUnits(streak);
     const bonus = streak % 8 === 0;
     this.extra.update((x) => x + n);
-    this.sound.play();
     this.animate(n, bonus);
     this.persist();
     if (this.taps.length >= batchTaps / 2 && !this.error()) void this.save();
@@ -600,45 +637,110 @@ export class CutPage {
       );
     } catch {}
   }
-  save(): Promise<boolean> {
+  retry() {
+    if (this.error() === 'conflict') this.error.set('');
+    else if (this.error() === 'offline') void this.save();
+    else void this.init();
+  }
+  save(resumed = false): Promise<boolean> {
+    if (this.cooldown) return Promise.resolve(false);
     if (this.saveTask) return this.saveTask;
     const p = this.player();
-    if (!p || (!this.pending() && !this.extra() && this.skin() === p.skin))
-      return Promise.resolve(true);
-    const total = this.extra(),
-      taps = this.taps.slice(),
-      delta = this.legacy,
-      skin = this.skin();
-    this.saveTask = firstValueFrom(
-      this.http.put<Player>('/api/player', { revision: p.revision, delta, skin, taps }),
-    )
-      .then((data) => {
-        if (p.id === this.player()?.id) {
-          this.sync(data);
-          this.taps.splice(0, taps.length);
-          this.legacy = 0;
-          this.extra.update((v) => Math.max(0, v - total));
-          this.persist();
+    if (!p) return Promise.resolve(true);
+    if (!this.extra() && this.skin() === p.skin) {
+      if (!resumed && !this.pending()) return Promise.resolve(true);
+      // Passive settlement leaves the revision used by active taps untouched.
+      this.saveTask = firstValueFrom(
+        this.http.post<Player & { earned: number }>('/api/player/start', {}),
+      )
+        .then((fresh) => {
+          if (fresh.id !== p.id || this.player() !== p || this.life.destroyed) return false;
+          if (this.extra() || this.skin() !== p.skin) return true;
+          this.sync(fresh);
+          this.skin.set(fresh.skin);
+          if (resumed) this.welcome.set(fresh.earned >= 60 ? fresh.earned : 0);
           this.error.set('');
-        }
-        return true;
-      })
-      .catch(async (e) => {
+          return true;
+        })
+        .catch(() => {
+          this.error.set('offline');
+          return false;
+        })
+        .finally(() => (this.saveTask = undefined));
+      return this.saveTask;
+    }
+    this.saveTask = this.writeBatch(p, true).finally(() => (this.saveTask = undefined));
+    return this.saveTask;
+  }
+  private async writeBatch(p: Player, canRetry: boolean): Promise<boolean> {
+    // Old drafts can contain legacy points as well as taps. Never send more
+    // than one full server bucket, even after a long offline period.
+    const unit = 1 + (p.power ?? 0);
+    const delta = Math.min(this.legacy, batchTaps * unit);
+    const taps = this.taps.slice(0, batchTaps - Math.ceil(delta / unit));
+    const skin = this.skin();
+    const total = delta + this.strength() * taps.reduce((sum,n) => sum + sliceUnits(n), 0);
+    try {
+      const data = await firstValueFrom(
+        this.http.put<Player>('/api/player', { revision: p.revision, delta, skin, taps }),
+      );
+      if (this.player()?.id !== p.id || data.id !== p.id) return false;
+      this.sync(data);
+      this.taps.splice(0, taps.length);
+      this.legacy -= delta;
+      this.extra.update(v => Math.max(0, v - total));
+      this.persist();
+      this.error.set('');
+      return true;
+    } catch (e) {
+      if (this.player()?.id !== p.id) return false;
+      if (!(e instanceof HttpErrorResponse) || e.status !== 409) {
         this.error.set('offline');
-        if (e instanceof HttpErrorResponse && e.status === 409) {
-          await this.store.load().catch(() => {});
-          if (this.player()?.revision !== p.revision) {
-            this.extra.set(0);
-            this.taps = [];
-            this.legacy = 0;
-            this.skin.set(this.player()?.skin ?? 0);
-            this.error.set('conflict');
-          }
+        return false;
+      }
+      const info = e.error?.error;
+      if (info?.reason === 'rate') {
+        this.error.set('cooldown');
+        if (!this.life.destroyed) {
+          this.cooldown = setTimeout(() => {
+            this.cooldown = undefined;
+            if (this.player()?.id === p.id) void this.save();
+          }, 1000 * Math.min(60, Math.max(1, Number(info.retryAfter) || 1)));
         }
         return false;
-      })
-      .finally(() => (this.saveTask = undefined));
-    return this.saveTask;
+      }
+      let fresh: Player | null;
+      try {
+        fresh = await firstValueFrom(this.http.get<Player | null>('/api/player', { cache: 'no-store' }));
+      } catch {
+        this.error.set('offline');
+        return false;
+      }
+      if (!fresh || fresh.id !== p.id || this.player()?.id !== p.id) {
+        this.error.set('failed');
+        return false;
+      }
+      this.sync(fresh);
+      // A new revision may already contain the attempted batch. Never replay
+      // it, but keep every input that arrived after this request started.
+      const changed = fresh.revision !== p.revision;
+      if (changed) {
+        this.taps.splice(0, taps.length);
+        this.legacy -= delta;
+      }
+      this.skin.set(fresh.skin);
+      this.streak.set(0);
+      this.last = -2000;
+      if (this.taps.length) this.taps[0] = 1;
+      for (let i = 1; i < this.taps.length; i++) {
+        if (this.taps[i] !== 1) this.taps[i] = this.taps[i - 1]! + 1;
+      }
+      this.extra.set(this.legacy + this.strength() * this.taps.reduce((sum,n) => sum + sliceUnits(n), 0));
+      this.persist();
+      if (this.extra() && canRetry && !this.life.destroyed) return this.writeBatch(fresh, false);
+      this.error.set('conflict');
+      return false;
+    }
   }
   async choose(i: number) {
     if (this.busy() || this.cuts() < unlock[i]!) return;

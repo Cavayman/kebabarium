@@ -9,7 +9,9 @@
   @if (error()) {
     <div role="alert">
       {{ t(error()) }}
-      <button class="chip" (click)="error() === 'offline' ? save() : init()">↻</button>
+      @if (error() !== 'cooldown') {
+        <button class="chip" (click)="retry()">↻</button>
+      }
     </div>
   }
   @if (loading()) {
@@ -111,7 +113,7 @@
           (pointerdown)="down($event)"
           (pointermove)="move($event)"
           (pointerup)="up()"
-          (pointercancel)="up()"
+          (pointercancel)="up()" (lostpointercapture)="up()" (window:blur)="up()" (contextmenu)="$event.preventDefault()"
           (click)="$event.detail === 0 && slice()"
         >
           <span class="vista" aria-hidden="true">
@@ -206,7 +208,7 @@
             >
           }
         </div>
-        <small class="hint">{{
+        <small class="hint">{{ fast() ? t('tapLimit') :
           golden()
             ? t('tomato')
             : streak()

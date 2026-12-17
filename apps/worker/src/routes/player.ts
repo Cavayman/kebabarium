@@ -160,7 +160,24 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
       )
       .bind(delta, units, taps.length, skin, id, revision, [0, 0, 0, 40, 120, 300][skin]!, taps.at(-1) ?? null, taps[0] ?? 1),
   ]);
-  if (!saved?.meta.changes) throw new ApiError(409, 'sync_conflict');
+  if (!saved?.meta.changes) {
+    // Diagnose only rejected writes. Never loosen the atomic revision or tap checks.
+    const state = await db.prepare(
+      `SELECT revision, combo_run, power, ${budget} AS available FROM players WHERE user_id=?`,
+    ).bind(id).first<{revision:number; combo_run:number; power:number; available:number}>();
+    if (!state || state.revision !== revision)
+      throw new ApiError(409, 'sync_conflict', 'sync_conflict', { reason: 'revision' });
+    if (taps.length && taps[0] !== 1 && taps[0] !== state.combo_run + 1)
+      throw new ApiError(409, 'sync_conflict', 'sync_conflict', { reason: 'combo' });
+    const cost = delta + taps.length * (1 + state.power);
+    const refill = 8 * (1 + state.power);
+    if (cost > state.available) {
+      throw new ApiError(409, 'sync_conflict', 'sync_conflict', {
+        reason: 'rate', retryAfter: Math.ceil((cost - state.available) / refill),
+      });
+    }
+    throw new ApiError(409, 'sync_conflict', 'sync_conflict', { reason: 'skin' });
+  }
   return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
 });
 playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {

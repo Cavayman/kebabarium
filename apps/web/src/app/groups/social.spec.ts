@@ -72,12 +72,36 @@ describe('Social game', () => {
     expect(c.balance()).toBe(87030);
     expect(c.remaining('rookie')).toBe(0);
     const saved = c.save();
-    const put = http.expectOne('/api/player');
-    expect(put.request.body.delta).toBe(0);
-    put.flush({ ...p, revision: 4, cuts: 87100, paidAt: 90100, serverTime: 90100 });
+    const claim = http.expectOne('/api/player/start');
+    expect(claim.request.body).toEqual({});
+    claim.flush({ ...p, earned: 87000, cuts: 87100, paidAt: 90100, serverTime: 90100 });
     await saved;
     expect(c.pending()).toBe(0);
     expect(c.cuts()).toBe(87100);
+    // The desktop has already collected the next hour and made some cuts.
+    const start = c.begin();
+    http.expectOne('/api/player/start').flush({
+      ...p, earned: 87000, cuts: 87100, paidAt: 90100, serverTime: 90100,
+    });
+    await start;
+    expect(c.welcome()).toBe(87000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(c.welcome()).toBe(0);
+    const resumed = c.save();
+    http.expectOne('/api/player/start').flush({
+      ...p, revision: 4, earned: 0, cuts: 90750, paidAt: 93700, serverTime: 93700,
+    });
+    await resumed;
+    expect(c.welcome()).toBe(0);
+    expect(c.cuts()).toBe(90750);
+    expect(c.pending()).toBe(0);
+    expect(c.player()?.revision).toBe(4);
+    document.dispatchEvent(new Event('visibilitychange'));
+    const offline = c.save();
+    http.expectOne('/api/player/start').error(new ProgressEvent('error'));
+    expect(await offline).toBe(false);
+    expect(c.welcome()).toBe(0);
+    expect(c.cuts()).toBe(90750);
     f.destroy();
     http.verify();
     localStorage.removeItem('kb.round.412');
