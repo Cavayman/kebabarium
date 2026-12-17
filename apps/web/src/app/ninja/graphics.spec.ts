@@ -11,7 +11,7 @@ describe('3D preferences',()=>{
   });
   it('keeps preferences but starts each visit without measuring',()=>{
     const g=new Graphics();
-    g.quality.set('eco');
+    g.select('eco');
     g.monitor.set(true);
     g.setMagic(-1);
     g.save();
@@ -19,7 +19,27 @@ describe('3D preferences',()=>{
     expect(next.settings()).toEqual({quality:'eco',magic:0});
     expect(next.monitor()).toBe(false);
     localStorage.setItem('kb.graphics.v1','{"quality":"bogus","magic":500}');
-    expect(new Graphics().settings()).toEqual({quality:'normal',magic:100});
+    expect(new Graphics().settings()).toEqual({quality:'ultra',magic:100});
+  });
+  it('starts at ultra, ignores idle frames and only lowers sustained slow rendering',()=>{
+    const g = new Graphics();
+    expect(g.settings()).toEqual({quality:'ultra',magic:100});
+    for(let i=0;i<3;i++) g.sample(14,true);
+    g.sample(0,false);
+    for(let i=0;i<3;i++) g.sample(23,true);
+    expect(g.quality()).toBe('ultra');
+    g.sample(23,true);
+    expect(g.quality()).toBe('normal');
+    for(let i=0;i<4;i++) g.sample(15,true);
+    expect(g.quality()).toBe('eco');
+    g.save();
+    expect(new Graphics().quality()).toBe('ultra');
+    g.select('ultra');
+    for(let i=0;i<6;i++) g.sample(12,true);
+    expect(g.quality()).toBe('ultra');
+    expect(new Graphics().automatic()).toBe(false);
+    g.select('auto');
+    expect(new Graphics().automatic()).toBe(true);
   });
   it('scales actual mesh density and hides magic when turned off',()=>{
     let previous=0;

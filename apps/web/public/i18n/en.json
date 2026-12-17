@@ -203,6 +203,7 @@
     "confirmlock": "Change access for all members?"
   },
   "graphics": {
+    "automatic": "Auto · start on Ultra",
     "title": "3D graphics",
     "eco": "Eco",
     "normal": "Balanced",

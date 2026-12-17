@@ -155,7 +155,7 @@
             [auto]="ovens()"
             [crew]="crew()"
             [progress]="cuts() % 10"
-            [wrap]="served()"
+            [wrap]="served()" (folded)="sound.finish()"
             [sauce]="sauce()"
           />
           @for (s of sparks(); track s) {

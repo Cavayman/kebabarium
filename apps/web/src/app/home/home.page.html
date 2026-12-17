@@ -41,9 +41,6 @@
   @if (dash()) {
     <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" />
   } @else {
-    @if(!layout.isOpen('cut')&&!selectedId()&&!layout.isOpen('chat')&&!nearby.result()&&nearby.phase()==='idle'&&!slotsOpen()){
-      <button class="chip glass arcade" (click)="showPanel('cut')">✦ Cut Kebab</button>
-    }
     @if (layout.hasCustomLayout() && !layout.mobile()) {
       <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
     }
@@ -81,6 +78,7 @@
   }
   @if (!layout.mobile() || !selectedId()) {
     <kb-dock [only]="dash() || selectedId() ? [] : null" (near)="startNearby($event)"
+      [showGame]="!dash() && !selectedId() && !layout.isOpen('chat') && !nearby.result() && nearby.phase() === 'idle' && !slotsOpen()"
       [showSlots]="!dash() && (nearby.phase() === 'idle' || nearby.phase() === 'done') && places().length > 0"
       (slots)="slotsOpen.set(true)" />
   }

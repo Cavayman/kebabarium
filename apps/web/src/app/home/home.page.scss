@@ -13,8 +13,6 @@
   height: 100%;
   overflow: hidden;
 }
-.arcade {position:absolute;z-index:4;top:16px;right:14px;color:var(--acc2);font-weight:800;}
-@media(max-width:1150px){.arcade{top:72px;right:10px;font-size:12px}}
 .reset {
   position: absolute;
   left: 50%;

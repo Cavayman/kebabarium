@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { Shift } from '@kebabarium/shared';
 
 @Component({
@@ -191,7 +191,7 @@ import type { Shift } from '@kebabarium/shared';
           <circle cx="39" cy="26" r="13" fill="#ff4a37" stroke="#ffc595" stroke-width="3" />
           <path stroke="#fff5dc" stroke-width="6" fill="none" d="M32 43L70 33L37 59L63 51" />
           <path class="fold left" d="M5 51Q9 32 18 29L69 74L53 94Q9 95 5 51" fill="#e89a50" />
-          <path class="fold right" d="M95 51Q91 32 82 29L17 73Q53 123 95 51" fill="#ffdaa1" />
+          <path class="fold right" (animationend)="folded.emit()" d="M95 51Q91 32 82 29L17 73Q53 123 95 51" fill="#ffdaa1" />
           <path fill="#ff7535" d="M15 65L85 54L78 80L24 88Z" />
           <path
             stroke="#38142a"
@@ -216,5 +216,6 @@ export class Kitchen {
   readonly crew = input.required<Shift[]>();
   readonly progress = input.required<number>();
   readonly sauce = input.required<number>();
+  readonly folded = output<void>();
   readonly wrap = input.required<number>();
 }

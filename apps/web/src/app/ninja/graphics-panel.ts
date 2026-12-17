@@ -20,9 +20,11 @@ import { Graphics, modes } from './graphics';
           <strong>{{ t('graphics.title') }}</strong>
           <div class="choices">
             @for (q of modes; track q) {
-              <button type="button" [attr.aria-pressed]="g.quality()===q" (click)="g.quality.set(q); g.save()">{{t('graphics.'+q)}}</button>
+              <button type="button" [attr.aria-pressed]="g.quality()===q" (click)="g.select(q)">{{t('graphics.'+q)}}</button>
             }
           </div>
+          <label class="meter"><input type="checkbox" [checked]="g.automatic()"
+            (change)="g.select(g.automatic() ? g.quality() : 'auto')">{{t('graphics.automatic')}}</label>
           <label>{{t('graphics.magic')}} <b>{{g.magic()}}%</b>
             <input type="range" min="0" max="100" step="5" [value]="g.magic()" (input)="g.setMagic(+$any($event.target).value)" (change)="g.save()">
           </label>
@@ -68,24 +70,8 @@ export class GraphicsPanel {
   readonly open=signal(false);
   constructor(){
     effect(cleanup=>{
-      if(!this.g.monitor()) return;
-      let start=performance.now(), n=0, previous={...this.g.frames}, frame=0;
-      const reset=()=>{start=performance.now(); n=0; previous={...this.g.frames};};
-      const sample=(now:number)=>{
-        n++;
-        if(now-start>=1000){
-          const rate=(count:number)=>Math.round(count*1000/(now-start));
-          const f=this.g.frames;
-          this.g.rates.set({browser:rate(n),wraps:rate(f.wraps-previous.wraps),
-            ninjas:rate(f.ninjas-previous.ninjas),portrait:rate(f.portrait-previous.portrait)});
-          reset();
-          start=now;
-        }
-        frame=requestAnimationFrame(sample);
-      };
-      document.addEventListener('visibilitychange',reset);
-      frame=requestAnimationFrame(sample);
-      cleanup(()=>{cancelAnimationFrame(frame); document.removeEventListener('visibilitychange',reset);});
+      const stop = this.g.watchFrames();
+      if (stop) cleanup(stop);
     });
   }
 }

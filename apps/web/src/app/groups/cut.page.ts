@@ -1,3 +1,4 @@
+import { Graphics } from '../ninja/graphics';
 import { ArcadeGear } from './arcade-gear';
 import { Kitchen } from './kitchen';
 import {
@@ -337,6 +338,7 @@ export class CutPage {
   readonly actors = computed(() => [
     { place: mascot(this.skin(), this.cuts()), x: 0, y: 0, size: 0 },
   ]);
+  private readonly graphics = inject(Graphics);
   private canvas = viewChild<ElementRef<HTMLCanvasElement>>('grill');
   private grill?: ReturnType<typeof roast>;
   readonly fast = signal(false);
@@ -356,6 +358,11 @@ export class CutPage {
     void inject(ConfigStore)
       .load()
       .catch(() => this.error.set('failed'));
+    effect(clean => {
+      if (!this.grilled()) return;
+      const stop = this.graphics.watchFrames();
+      if (stop) clean(stop);
+    });
     effect((clean) => {
       const canvas = this.canvas();
       if (!canvas) return;
@@ -369,7 +376,7 @@ export class CutPage {
       void import('./grill')
         .then((m) => {
           if (disposed || canvas !== this.canvas() || this.life.destroyed) return;
-          this.grill = m.roast(canvas.nativeElement, this.cuts() % 10);
+          this.grill = m.roast(canvas.nativeElement, this.graphics, this.cuts() % 10);
           this.grilled.set(true);
         })
         .catch(() => this.grilled.set(false));
@@ -422,7 +429,7 @@ export class CutPage {
     const passive = setInterval(tick, 1000);
     const flush = () => {
       this.up();
-      if (document.hidden) void this.save();
+      if (document.hidden) { this.sound.cancelWrap(); void this.save(); }
       else {
         tick(true);
         void this.scores();
@@ -555,6 +562,7 @@ export class CutPage {
     this.sparks.set([]);
     this.flash.set(0);
     this.served.set(0);
+    this.sound.cancelWrap();
     this.tab.set(tab);
     void this.scores();
     void this.save();
@@ -599,7 +607,7 @@ export class CutPage {
     this.streak.set(streak);
     this.last = now;
     this.taps.push(streak);
-    this.sound.play();
+    this.sound.play(!!this.prev);
     this.sparks.update((pool) => [...pool.slice(-4), ++this.strike]);
     clearTimeout(this.reset);
     this.reset = setTimeout(() => {
@@ -618,8 +626,12 @@ export class CutPage {
     const now = performance.now();
     // Let a wrap finish folding even with a full crew and rapid taps.
     if (count > 0 && now - this.lastServed >= 900) {
-      this.lastServed = now;
-      this.served.update((x) => x + 1);
+      const serve = () => {
+        this.lastServed = performance.now();
+        this.served.update(x => x + 1);
+      };
+      if (!passive) this.sound.wrap(serve);
+      else if (now - this.last > 1250) serve();
     }
     this.grill?.cut(this.cuts() % 10);
     if (passive && now - this.last < 900) return;

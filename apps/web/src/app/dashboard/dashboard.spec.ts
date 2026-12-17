@@ -86,6 +86,26 @@ describe('navbar view switch', () => {
     expect(review).toHaveBeenCalledOnce();
   });
 
+  it('launches Cut Kebab from the dock and clears the launcher while a phone sheet is open', () => {
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {} })) as never;
+    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
+    const layout = TestBed.inject(LayoutStore);
+    const f = TestBed.createComponent(DockComponent);
+    f.componentRef.setInput('showGame', true);
+    f.detectChanges();
+    const launch = () => f.nativeElement.querySelector('.arcade') as HTMLButtonElement | null;
+    launch()!.click();
+    f.detectChanges();
+    expect(layout.isOpen('cut')).toBe(true);
+    expect(launch()).toBeNull();
+    layout.open('lb');
+    f.detectChanges();
+    expect(launch()).toBeNull();
+    layout.collapse('lb');
+    f.detectChanges();
+    expect(launch()?.textContent).toContain('Cut Kebab');
+  });
+
   it('keeps the chat out of the bottom dock (it lives in the navbar)', () => {
     window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never; // phone: every panel collapsed
     TestBed.configureTestingModule({ providers: [provideTestI18n()] });

@@ -1,11 +1,13 @@
+import { profiles, type Graphics } from '../ninja/graphics';
 import type { spitScene } from './spit-effects';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // One draw call for the grilled layers. A small, reusable pool for falling slices.
-export function roast(canvas: HTMLCanvasElement, portion = 0) {
+export function roast(canvas: HTMLCanvasElement, graphics: Graphics, portion = 0) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  let quality = graphics.quality();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, profiles[quality].ratio));
   renderer.setSize(300, 320, false);
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-2.6, 2.6, 2.77, -2.77, 0.1, 50);
@@ -101,7 +103,12 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
   let glow = 0, heat = 1, turn = 0;
   function draw(now: number) {
     frame = requestAnimationFrame(draw);
-    if (document.hidden || now - last < 33 || (calm && last && now - hit > 500)) return;
+    if (quality !== graphics.quality()) {
+      quality = graphics.quality();
+      renderer.setPixelRatio(Math.min(devicePixelRatio, profiles[quality].ratio));
+      last = 0;
+    }
+    if (document.hidden || now - last < 1000 / profiles[quality].fps - 1 || (calm && last && now - hit > 500)) return;
     turn+=Math.min(60,now-last)*(.00087+(heat-1)*.00045);
     last = now;
     meat.rotation.y = calm ? 0 : turn;
@@ -122,6 +129,7 @@ export function roast(canvas: HTMLCanvasElement, portion = 0) {
       b.obj.rotation.set(Math.min(t, 0.5) * 6, b.v * 2, Math.min(t, 0.5) * 12);
     }
     renderer.render(scene, camera);
+    graphics.frames.grill++;
   }
   frame = requestAnimationFrame(draw);
   return {
