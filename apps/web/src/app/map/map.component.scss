@@ -24,6 +24,16 @@
     padding:0 3px;
     box-shadow:0 2px 6px #000a;
   }
+  .member {position:absolute}
+  .platter {
+    right:50%; transform:translate(50%,4%); display:flex; align-items:center;
+    justify-content:center; color:#ffc575; font-size:9px;
+    line-height:14px; background:#171319f5; border-color:#ffbf6570;
+    padding:0 2px; white-space:nowrap; font-variant-numeric:tabular-nums;
+    b {font-weight:850;letter-spacing:-.25px}
+    b + b { margin-left:2px; padding-left:2px; border-left:1px solid #ffffff40 }
+    &.crowd {gap:3px; padding:0 6px; font-size:11px}
+  }
   &:hover kb-ninja, &:focus-visible kb-ninja { transform:scale(1.12); }
   .score {
     right:50%;
@@ -484,6 +494,7 @@ kb-map {
   transform: translate(-50%, calc(-100% - 14px));
   animation: kb-pick-in 0.16s ease-out;
 
+  kb-ninja { flex:none; width:28px; height:35px; margin:-3px 0; }
   .kb-pick-h {
     padding: 4px 8px 6px;
     font-size: 11px;

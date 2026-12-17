@@ -20,7 +20,7 @@ import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { Radar } from './radar';
 import { Ninja } from '../ninja/ninja';
-import { StageComponent } from '../ninja/stage.component';
+import { StageComponent, type Actor } from '../ninja/stage.component';
 import { zoomMagic } from '../ninja/graphics';
 import { GraphicsPanel } from '../ninja/graphics-panel';
 import { layoutMarkers, markerOrder, type Marker } from './markers';
@@ -36,11 +36,9 @@ interface Picker {
   y: number;
 }
 
-interface NinjaMarker {
-  place: PlaceSummary;
-  x: number;
-  y: number;
-  size: number;
+interface NinjaMarker extends Actor {
+  preview: Actor[];
+  countOnly: boolean;
   ids: number[];
 }
 
@@ -89,6 +87,15 @@ export class MapComponent {
 
   readonly labels = signal<Label[]>([]);
   readonly ninjas = signal<NinjaMarker[]>([]);
+  // Preserve one hit target per cluster but render the actual branches together.
+  readonly figures = computed(() => {
+    const figures: Actor[] = [];
+    for (const marker of this.ninjas()) {
+      if (marker.preview.length) figures.push(...marker.preview);
+      else figures.push(marker);
+    }
+    return figures;
+  });
   readonly figuresReady = signal(false);
   readonly hasNinjas = computed(()=>this.useColumns() && this.places().length>0);
   private orderedNinjas: PlaceSummary[] = [];
@@ -181,7 +188,14 @@ export class MapComponent {
       p.onMapClick((c) => {
         if (this.useColumns()) {
           const {x,y}=p.project(c);
-          const actor=this.ninjas().find(n=>Math.abs(x-n.x)<=n.size/2 && y>=n.y-1.175*n.size && y<=n.y+.075*n.size);
+          let actor: NinjaMarker | undefined;
+          let nearest=Infinity;
+          for(const n of this.ninjas()){
+            const dx=Math.abs(x-n.x), dy=n.y-y;
+            if(dx>n.size/2 || dy>1.175*n.size || dy< -n.size*.075) continue;
+            const distance=dx**2+(dy-n.size*.44)**2;
+            if(distance<nearest) { actor=n; nearest=distance; }
+          }
           if(actor) return this.activateNinja(actor);
           for (const group of this.spread.groups) {
             const center = p.project(group.center);
@@ -196,7 +210,7 @@ export class MapComponent {
       this.offMove = p.onMove(() => {
         if (!this.useColumns()) return this.scheduleLabels();
         this.refreshLabels();
-        this.stage()?.syncCamera(this.ninjas(),this.proximity(),this.dimmed());
+        this.stage()?.syncCamera(this.figures(),this.proximity(),this.dimmed());
         this.scheduleLabels(true);
       });
       this.radar = new Radar(p, this.overlayEl().nativeElement, item => {
@@ -399,7 +413,30 @@ export class MapComponent {
           clash.y=y;
         }
       }
-      else actors.push({place,x,y,size,ids:[place.id]});
+      else actors.push({place,x,y,size,ids:[place.id],preview:[],countOnly:false});
+    }
+    const dimmed=this.dimmed();
+    for(const marker of actors){
+      if(marker.ids.length===1) continue;
+      const {x,y,ids,preview}=marker;
+      const trio=ids.length>=3;
+      marker.countOnly=ids.length>3 || (trio && size<70);
+      const foot=Math.max(.075, 10/size);
+      // Keep the lead branch centred in the back row of a trio.
+      const add=(place:PlaceSummary,dx:number,dy:number,scale:number)=>{
+        preview.push({place,x:x+dx*size,y:y-dy*size,size:size*scale});
+      };
+      add(marker.place,trio?0:-.205,trio?foot+.32:foot,trio?.59:.73);
+      for(const muted of [false,true]){
+        for(const id of ids){
+          if(preview.length===3) break;
+          if(id===marker.place.id || dimmed.has(id)!==muted) continue;
+          const place=this.shownById.get(id);
+          if(place) add(place,trio && preview.length===1?-.208:.208,foot,trio?.59:.71);
+        }
+      }
+      // Match the order of the scores under the figures, from left to right.
+      if(trio) [preview[0],preview[1]]=[preview[1]!,preview[0]!];
     }
     this.ninjas.set(actors);
     const top = this.top();

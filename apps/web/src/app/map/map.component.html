@@ -2,15 +2,32 @@
   <div #mapEl class="kb-map-canvas"></div>
   <div class="kb-markers">
     @if (hasNinjas()) {
-      <kb-stage [actors]="ninjas()" [proximity]="proximity()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" (failed)="pinsOnly.set(true)" />
+      <kb-stage [actors]="figures()" [proximity]="proximity()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" (failed)="pinsOnly.set(true)" />
     }
     @for (n of ninjas(); track n.place.id) {
       <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + (n.place.score ?? '—')"
         [style.width.px]="n.size" [style.opacity]="dimmed().has(n.place.id) ? .35 : 1"
         [style.transform]="'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%, -94%)'"
         (click)="activateNinja(n)">
-        @if (!figuresReady()) { <kb-ninja [place]="n.place" /> }
-        @if (n.ids.length > 1) { <span>+{{ n.ids.length - 1 }}</span> }
+        @if (!figuresReady()) {
+          @for (member of n.preview; track member.place.id) {
+            <kb-ninja class="member" [place]="member.place" [style.width.px]="member.size"
+              [style.height.px]="member.size * 1.25" [style.left.px]="member.x - n.x + (n.size-member.size)/2"
+              [style.bottom.px]="n.y-member.y + (n.size-member.size)*.075"/>
+          } @empty { <kb-ninja [place]="n.place" /> }
+        }
+        @if (n.preview.length) {
+          <span class="platter" [class.crowd]="n.countOnly" aria-hidden="true">
+            @if(n.countOnly) {
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="3" r="2"/><circle cx="3" cy="8" r="2"/><circle cx="9" cy="8" r="2"/></svg>
+              {{n.ids.length}}
+            } @else {
+              @for(member of n.preview; track member.place.id){
+                <b [style.color]="color(member.place)">{{member.place.score?.toFixed(1) ?? '–'}}</b>
+              }
+            }
+          </span>
+        }
         @else if (n.place.score != null && n.place.status !== 'dead') {
           <span class="score" [class.best]="n.place.score >= 4.7" [class.low]="n.place.score < 3">{{ n.place.score.toFixed(1) }}</span>
         }
@@ -59,6 +76,7 @@
       <div class="kb-pick-h">{{ groupLabel()(pk.items.length) }}</div>
       @for (p of pk.items; track p.id) {
         <button type="button" [class.dead]="p.status === 'dead'" (click)="choose(p.id)">
+          <kb-ninja [place]="p" />
           <span class="sc" [style.background]="color(p)">{{ p.score != null ? p.score.toFixed(1) : '—' }}</span>
           <span class="nm">{{ p.name }}</span>
         </button>

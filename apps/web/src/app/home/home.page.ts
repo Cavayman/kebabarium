@@ -194,7 +194,7 @@ export class HomePage {
     if (!p || !m || !xy) return this.cardPos.set(null);
     const top = xy.y - m.columnTopPx(p);
     if (this.meeting()) {
-      const marker = m.ninjas().find(n => n.ids.includes(p.id));
+      const marker = m.figures().find(n => n.place.id === p.id) ?? m.ninjas().find(n => n.ids.includes(p.id));
       const height = marker ? marker.size * 1.2 : xy.y - top;
       this.origin.set({x:marker?.x ?? xy.x, y:(marker?.y ?? xy.y)-height/2, height});
     }

@@ -165,13 +165,37 @@ describe('MapComponent', () => {
     expect(fixture.componentInstance.proximity()).toBe(1);
     fixture.componentRef.setInput('places', [place(118,4.9,{rank:1,lat:49.86}),place(49,4.8,{rank:2,lat:49.862})]);
     fixture.detectChanges();
-    expect(button.textContent).toContain('+1');
+    expect(button.textContent).not.toContain('+1');
+    expect([...button.querySelectorAll('.platter b')].map((b:HTMLElement)=>b.textContent)).toEqual(['4.9','4.8']);
+    const figures=fixture.componentInstance.figures();
+    expect(figures.map(a=>a.place.id)).toEqual([118,49]);
+    expect(figures[0]!.x).toBeLessThan(figures[1]!.x);
     button.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.picker()?.items.map(p => p.id)).toEqual([118,49]);
     update(11);
     expect(fixture.componentInstance.ninjas().flatMap(n => n.ids)).toEqual([118,2]);
     expect(fake.places).toEqual([]);
+  });
+
+  it('keeps every member reachable while limiting large previews to three real wraps',()=>{
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, {clientWidth:{value:390},clientHeight:{value:2000}});
+    const rows=[1,2,3,4,5].map(id=>place(id,5-id*.3,{rank:id,lat:49.86+id*.0007,lng:24.02}));
+    fixture.componentRef.setInput('places',rows);
+    fixture.componentRef.setInput('dimmed',new Set([1,2]));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.figures().map(a=>a.place.id)).toEqual([4,3,5]);
+    expect(fixture.nativeElement.querySelector('.crowd').textContent.trim()).toBe('5');
+    const picked=vi.fn();
+    fixture.componentInstance.placeClick.subscribe(picked);
+    fake.clickMap({lat:49.865,lng:24.02});
+    fixture.detectChanges();
+    const choices=fixture.nativeElement.querySelectorAll('.kb-pick button');
+    expect(choices.length).toBe(5);
+    expect(choices[0].querySelector('kb-ninja')).toBeTruthy();
+    choices[0].click();
+    expect(picked).toHaveBeenCalledWith(1);
   });
 
   it('keeps places clickable when the WebGL canvas loses its context', () => {
