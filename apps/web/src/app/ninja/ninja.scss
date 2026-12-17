@@ -1,7 +1,12 @@
 :host,svg {display:block;width:100%;height:100%;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
   .wrap {transform-origin:110px 244px;animation:sway 3s ease-in-out infinite alternate}
+  .wrap.cry {animation:sob 1.36s ease-in-out infinite}
+  .tear {animation:fall 1.1s ease-in infinite}
+  .tear + .tear {animation-delay:-.55s}
   .casting .wrap {animation:hop .46s ease-in-out 2}
 }
 @keyframes sway {from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 @keyframes hop {50%{transform:translateY(-14px) rotate(7deg)}}
+@keyframes sob { 25%,46% {transform:scale(1.09,.81) rotate(-5deg)} 36% {transform:scale(1,.94) rotate(4deg)} }
+@keyframes fall { 70% {opacity:1} to {translate:0 60px;opacity:0} }

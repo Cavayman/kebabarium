@@ -65,11 +65,12 @@ export function overview(renderer:T.WebGLRenderer, lights:T.Light[], sample:Acto
         const row=power(p);
         const clock=time*2.24+p.id;
         const scale=size*.212;
-        const rise=scale*(1+.018*Math.sin(clock));
-        dummy.rotation.z=(row===1?.07:.019)*Math.sin(clock);
+        const sob=row===1?Math.max(0,Math.sin(2*clock))**3:0;
+        const rise=scale*(1+.022*Math.sin(clock)-.17*sob);
+        dummy.rotation.z=.027*Math.sin(clock)+sob*.092*Math.sin(8*clock);
         const pivot=(6.25/2-.35)*rise;
         dummy.position.set(x-pivot*Math.sin(dummy.rotation.z),height-y+pivot*Math.cos(dummy.rotation.z),-100);
-        dummy.scale.set(5*scale,6.25*rise,1);
+        dummy.scale.set(5*scale*(1+.11*sob),6.25*rise,1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i,dummy.matrix);
         mesh.setColorAt(i,params.setRGB(maturity(p),row,dimmed.has(p.id)?.13:p.status==='dead'?.32:1));

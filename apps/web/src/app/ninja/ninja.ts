@@ -60,7 +60,15 @@ export function costume(p: PlaceSummary) {
   const hue = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
   const level=power(p);
   const tier = p.status==='dead' ? 'closed' : !level ? 'new' : level===1 ? 'zombie' : level>=4 ? 'elite' : 'normal';
-  return { age:maturity(p), variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
+  const dough = [
+    ['#efce99','#eed4ae','#e9c592'],
+    ['#a287f7','#bc83ed','#9586f3'],
+    ['#83b9fc','#83d0ec','#9ba6ee'],
+    ['#ffd682','#ffbc63','#ffda95'],
+    ['#ffab45','#ffb85b','#ff9444'],
+    ['#ff792e','#ff9033','#ff8527'],
+  ][level]![variant%3]!;
+  return { dough, age:maturity(p), variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
     color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }

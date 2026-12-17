@@ -58,3 +58,22 @@ it('grows at review milestones independently of the rating',()=>{
   expect(looks.map(c=>c.age)).toEqual([0,0,1,1,2,2,3]);
   expect(new Set(looks.map(c=>c.tier)).size).toBe(1);
 });
+it('animates a sob from the feet up, with falling tears only on the lowest tier',()=>{
+  const looks=[2.8,3.4,4.3,4.7,5].map(score=>costume({id:500,name:'Test',reviewCount:150,score} as PlaceSummary));
+  expect(new Set(looks.map(c=>c.dough)).size).toBe(5);
+  for(const look of looks){
+    const rig=figurine(look,false,'eco');
+    const tear=rig.root.getObjectByName('tear');
+    if(look.tier==='zombie'){
+      rig.pose(0,0,0);
+      const start=tear!.position.y;
+      const bounds=()=>new Box3().setFromObject(rig.root,true);
+      const before=bounds();
+      rig.pose(Math.PI/9.2,0,0);
+      expect(tear!.position.y).toBeLessThan(start);
+      expect(bounds().min.y).toBeCloseTo(before.min.y);
+      expect(bounds().max.y).toBeLessThan(before.max.y);
+    }else expect(tear).toBeUndefined();
+    rig.destroy();
+  }
+});

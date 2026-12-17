@@ -12,7 +12,7 @@ function noise(u:number,v:number,n:number) {
   return (1-s)*((1-t)*hash(ix,iy)+t*hash(ix+1,iy))+s*((1-t)*hash(ix,iy+1)+t*hash(ix+1,iy+1));
 }
 
-export function toastedWrap(segments:number,close:boolean){
+export function toastedWrap(segments:number,close:boolean,dough:string,slump:number){
   // One rounded pocket, from the tucked bottom to the wavy open edge.
   const geo=new T.CylinderGeometry(1,1,1,close?segments*3:32,close?44:18,true);
   const pos=geo.getAttribute('position'), uv=geo.getAttribute('uv');
@@ -23,10 +23,14 @@ export function toastedWrap(segments:number,close:boolean){
     const r=(1.01+.167*Math.sin(v*2.83))*Math.sqrt(Math.max(0,1-(1-v)**10))
       *(1+.009*Math.cos(a*6+v*4)+.041*Math.exp(-((seam/.088)**2)));
     const y=-2.79+3.9*v+v**6*(.04*Math.sin(a*6)-.12*Math.cos(a));
-    pos.setXYZ(i,Math.sin(a)*r,y,Math.cos(a)*r);
+    // Crimp the sides of tired wraps, keeping the face and rim attached.
+    const dent=slump*Math.sin(Math.PI*v)**2*Math.sin(a)**2;
+    pos.setXYZ(i,Math.sin(a)*r*(1+dent*(.15*Math.sin(12*v+2*a)-.1)),
+      y+dent*.09*Math.cos(a*3),Math.cos(a)*r);
   }
   geo.computeVertexNormals();
   const width=close?768:96,height=width/3;
+  const tone=new T.Color(dough).convertLinearToSRGB();
   const data=new Uint8Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const u=x/width,v=y/height, p=(y*width+x)*4;
@@ -39,9 +43,9 @@ export function toastedWrap(segments:number,close:boolean){
     const cheek=Math.max(0,1-Math.min(u,1-u)*5)*Math.max(0,1-Math.abs(v-.57)*3);
     const brown=Math.min(1,toast*.69+grill+fold*.55)*(1-.82*cheek);
     const tint=grain*17-12*(1-v)+10*(noise(u,v,14)-.5);
-    data[p]=Math.min(255,255-101*brown+tint);
-    data[p+1]=Math.min(255,195-116*brown+tint);
-    data[p+2]=Math.max(0,94-80*brown+tint);
+    data[p]=Math.min(255,255*tone.r*(1-.42*brown)+tint);
+    data[p+1]=Math.min(255,255*tone.g*(1-.56*brown)+tint);
+    data[p+2]=Math.max(0,255*tone.b*(1-.67*brown)+tint);
     data[p+3]=255;
   }
   const map=new T.DataTexture(data,width,height);

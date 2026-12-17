@@ -61,11 +61,13 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
     paint(new T.TorusGeometry(r,w,close?8:4,close?48:16).rotateX(Math.PI/2).scale(1,1,depth),col,[0,y,0]);
   }
   const zombie=c.tier==='zombie', elite=c.tier==='elite', closed=c.tier==='closed';
-  const toast='#c27839', dough='#ffd895', cheese='#ffb72f';
-  const height=(.76+.08*c.age)*(zombie?.83:c.lean?.94:1);
-  const width=(1.04+c.age*.017)*(elite?1.045:1);
+  const sad=zombie||c.lean;
+  const toast='#c27839', dough=c.dough, cheese='#ffb72f';
+  const height=(.76+.08*c.age)*(zombie?.72:c.lean?.91:elite?.98:1);
+  const width=(1.04+c.age*.017)*(zombie?1.09:c.lean?.88:elite?1.05:.97)*(1+.024*(c.skill-1.5));
+  const depth=1.04+c.age*.017;
   const base=.42+1.6*height;
-  torso.scale.set(width,height,width);
+  torso.scale.set(width,height,depth);
   torso.position.y=base;
   for(const side of [-1,1]) {
     rod([side*.424,.11,0],[side*.389,.78,0],.065,.078,'#5e321e');
@@ -73,7 +75,7 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
     oval([side*.499,.167,.072],[.18,.086,.221],dough);
   }
   flush(body);
-  const panels=close?64:24;
+  const panels=close?80:32;
   function sheet(from:number,to:number,rows:number,color:string,
       point:(angle:number,v:number)=>XYZ) {
     const g=new T.PlaneGeometry(1,1,panels,rows);
@@ -117,8 +119,7 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
   paint(new RoundedBoxGeometry(.53,.14,.38,1,.05),cheese,[0,.04,0]);
   for(const i of [-1,0,1]) oval([i*.13,.108,0],[.027,.012,.155],toast);
   flush(snack);
-  const lavash=toastedWrap(segments,close);
-  const crust=new T.Color(['#fffaf2','#ffefdc','#ffc58e','#ffe1d6','#fff6c6','#f6d9b8'][c.variant%6]!);
+  const lavash=toastedWrap(segments,close,c.dough,zombie?1:c.lean?.46:0);
   head.add(lavash);
   const rim:XYZ[]=[];
   for(let i=0;i<=32;i++){
@@ -213,7 +214,24 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
       }
     }
   }
-  const sad=zombie||c.lean;
+  if(elite) {
+    // Scalloped gold circlet, with a raised rim and a ruby on the front.
+    const peaks=8, top=c.maxed?.66:.43;
+    const crown=(a:number,v:number):XYZ=>{
+      const tip=Math.pow((1+Math.cos(peaks*a))/2,2);
+      return around(a,1.20+v*(.31+top*tip),1.144+v*(.045+.105*tip));
+    };
+    sheet(-Math.PI,Math.PI,3,'#ffb41c',crown);
+    sheet(Math.PI,-Math.PI,3,'#e08b1c',crown);
+    ring(1.203,1.146,.058,'#ffe087');
+    ring(1.32,1.166,.041,'#be5d0b');
+    for(let i=0;i<peaks;i++){
+      const a=2*Math.PI*i/peaks;
+      oval(crown(a,1),[.088,.092,.088],gold);
+      const gem=around(a,1.49,1.215);
+      paint(new T.OctahedronGeometry(.151).scale(.94,1.24,.57).rotateY(a),i%2?'#10b881':'#ef1832',gem);
+    }
+  }
   for(const side of [-1,1]){
     oval([side*.588,-.724,1.032],[.176,.091,.049],'#ff6965');
     oval([side*.565,-.695,1.081],[.052,.023,.014],'#ffb9a0');
@@ -225,47 +243,72 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
     oval([0,-.748,1.165],[.164,.127,.056],'#501f23');
     oval([0,-.798,1.213],[.104,.056,.019],'#ff8177');
   }
-  if(zombie) oval([.423,-.695,1.121],[.063,.133,.058],'#7ec9dd');
+  const drops:T.Group[]=[];
+  if(zombie){
+    oval([0,-.927,1.175],[.178,.192,.062],'#361934');
+    oval([0,-1.012,1.228],[.108,.075,.025],'#fa7995');
+    for(const side of [-1,1]) oval([side*.37,-.653,1.159],[.177,.071,.051],'#63e2ff');
+  }
   // Irregular toasted blisters and sesame on the continuous tortilla.
   for(let i=0;i<11+c.skill;i++){
     const a=i*2.4+.29*c.variant;
     const y=-2.044+(i%5)*.198;
     const v=(y+2.79)/3.9;
     const r=(1.01+.167*Math.sin(v*2.83))*Math.sqrt(1-(1-v)**10);
-    oval(around(a,y,r),[.049,.072,.046],i%3?'#d88f3e':'#ffe093',.49*i);
+    oval(around(a,y,r),[.049,.072,.046],sad?(i%3?'#695399':'#c3d7fe'):i%3?'#d88f3e':'#ffe093',.49*i);
   }
   flush(head);
   for(const side of [-1,1]){
     const x=side*.345;
     if(closed) oval([x,0,0],[.124,.026,.054],ink);
     else {
-      const size=.157-c.age*.009;
-      oval([x,0,0],[size,sad?.127:size*1.18,.089],'#421f18');
+      const size=(zombie?.194:.157)-c.age*.009;
+      oval([x,0,0],[size,zombie?.192:c.lean?.127:size*1.18,.089],'#421f18');
       oval([x-.041,.061,.078],[.046,.05,.018],snow);
       oval([x+.043,-.061,.08],[.024,.025,.012],'#ffc99a');
     }
   }
   flush(eyes,true);
+  if(zombie) for(const side of [-1,1]){
+    const drop=joint(head,side*.4,-.8,1.19);
+    drop.name='tear';
+    oval([0,0,0],[.141,.194,.109],'#30cfff');
+    rod([0,.076,0],[0,.325,0],.125,.006,'#30cfff');
+    oval([-.047,.042,.093],[.043,.061,.023],'#efffff');
+    flush(drop,true);
+    drops.push(drop);
+  }
   return {
     root,
     portraitHeight:base+(c.maxed?3.79:3.35)*height,
     pose(time:number, yaw:number, cast:number, muted=false, strength=1, near=0, greeting=0) {
       fabric.color.setScalar(muted ? .16 : closed ? .39 : 1);
       shine.color.copy(fabric.color);
-      lavash.material.color.copy(fabric.color).multiply(crust);
+      lavash.material.color.copy(fabric.color);
       const t=time+c.variant*1.573, idle=Math.sin(t*2.32);
       root.rotation.y=yaw;
-      torso.position.y=base+idle*.033;
-      torso.rotation.z=(sad?-.096:0)+.034*idle;
+      const sob=zombie?Math.max(0,Math.sin(t*4.6))**3:0;
+      const bounce=elite?Math.max(0,Math.sin(t*3.3))**3:0;
+      const stretch=1-.159*sob+.035*bounce+.017*idle;
+      torso.scale.set(width*(1+.095*sob-.032*bounce),height*stretch,depth);
+      torso.position.y=base+1.54*height*(stretch-1);
+      torso.rotation.z=(sad?-.108:0)+.046*idle+.085*sob*Math.sin(t*19)+.051*bounce;
+      torso.rotation.x=zombie?.028+.085*sob:0;
+      for(let i=0;i<drops.length;i++){
+        const drop=drops[i]!, progress=(t*.96+i*.5)%1;
+        drop.position.y=-.79-1.54*progress**2;
+        drop.position.x=(i===0?-1:1)*(.39+.263*progress);
+        drop.scale.setScalar(Math.min(1,.54+progress*4,(1-progress)*6));
+      }
       head.rotation.y=.093*Math.sin(t*1.5);
       head.rotation.z=.016*Math.cos(t*1.92)+greeting*.042;
       drink.rotation.z=-.1+.09*idle;
       drink.position.y=.07+.033*idle;
-      eyes.scale.y=1-.966*Math.pow(Math.max(0,Math.cos(t*1.64)),176);
+      eyes.scale.y=(1-.84*sob)*(1-.966*Math.pow(Math.max(0,Math.cos(t*1.64)),176));
       body.position.y=.14*cast+.195*greeting;
       const phase=((t*(.29+c.skill*.024))%1);
       const flip=closed?0:Math.max(cast,Math.sin(Math.PI*Math.min(1,phase*2.4))*strength);
-      hand.rotation.z=(sad?-.39:0)+.09*idle+.32*flip;
+      hand.rotation.z=(sad?-.39:0)+.46*sob+.09*idle+.32*flip;
       // Rotate around the grip and launch the cheese vertically, clear of the face.
       pan.rotation.z=-hand.rotation.z+.065*flip;
       const cos=Math.cos(pan.rotation.z), sin=Math.sin(pan.rotation.z);
