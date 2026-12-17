@@ -1,20 +1,7 @@
-:host { display:block; pointer-events:none }
-svg { display:block; width:100%; overflow:visible }
+:host,svg {display:block;width:100%;height:100%;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
-  .breath { transform-origin:180px 476px; animation:idle 3.4s ease-in-out var(--delay) infinite }
-  .blink { transform-origin:200px 208px; animation:blink 5s var(--delay) infinite }
-  .food { transform-origin:348px 197px; animation:float 4s ease-in-out var(--delay) infinite }
-  [data-skill="1"] .food { animation-name:roll }
-  [data-skill="2"] .food { animation-name:dash }
-  [data-skill="3"] .food { animation-name:flip }
-  .casting .food { animation-duration:1.45s; animation-delay:0s; animation-timing-function:ease-out; filter:drop-shadow(0 0 8px var(--b)) }
-  .casting .head { transform-origin:140px 200px; animation:nod .36s ease-in-out 4 alternate }
+  .wrap {transform-origin:110px 244px;animation:sway 3s ease-in-out infinite alternate}
+  .casting .wrap {animation:hop .46s ease-in-out 2}
 }
-@keyframes nod { to { transform:rotate(-5deg) } }
-@keyframes idle { 50% { transform:scale(1.012,.974) } }
-@keyframes blink { 0%,44%,48%,100% { transform:scaleY(1) } 46% { transform:scaleY(.06) } }
-:host-context(.kb-npc) .food { display:none }
-@keyframes float { 32% { transform:translate(-12px,-78px) scale(1.24) } 70% { transform:translateY(-20px) } }
-@keyframes roll { 54%,100% { transform:rotate(360deg) } 27% { transform:translateY(-63px) rotate(180deg) } }
-@keyframes dash { 20%,60% { transform:translateY(-44px) rotate(40deg) } 40% { transform:translate(-116px,66px) rotate(-50deg) } }
-@keyframes flip { 25% { transform:translateY(-49px) scale(.02) } 45% { transform:translateY(-49px) scale(1.48) } 65% { transform:translateY(-46px) scale(.9) } }
+@keyframes sway {from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes hop {50%{transform:translateY(-14px) rotate(7deg)}}

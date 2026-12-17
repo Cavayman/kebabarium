@@ -13,7 +13,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
         <span>{{ t('legend.lean') }}<i>3–3.9</i></span>
         <span>{{ t('legend.ninja') }}<i>4–4.6</i></span>
         <span>{{ t('legend.elite') }}<i>4.7–4.8</i></span>
-        <span>♛ {{ t('legend.max') }}<i>4.9+</i></span>
+        <span>🔥 {{ t('legend.max') }}<i>4.9+</i></span>
       </div>
     </div>
   `,

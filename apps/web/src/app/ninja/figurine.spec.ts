@@ -35,7 +35,7 @@ describe('Miniature ninja rig', () => {
   });
 
   it('keeps the feet grounded, moves the silhouette and frees the rig', () => {
-    const rig = figurine(costume({name:'Fermali Tantuni',id:118} as PlaceSummary),false);
+    const rig = figurine(costume({name:'Fermali Tantuni',reviewCount:500,id:118} as PlaceSummary),false);
     const bounds = () => new Box3().setFromObject(rig.root,true);
     rig.pose(0,0,0);
     const front=bounds();
@@ -52,4 +52,9 @@ describe('Miniature ninja rig', () => {
     rig.destroy();
     expect(disposed).toBeGreaterThan(5);
   });
+});
+it('grows at review milestones independently of the rating',()=>{
+  const looks=[0,9,10,99,100,499,500].map(reviewCount=>costume({id:118,name:'Test',reviewCount,score:4} as PlaceSummary));
+  expect(looks.map(c=>c.age)).toEqual([0,0,1,1,2,2,3]);
+  expect(new Set(looks.map(c=>c.tier)).size).toBe(1);
 });

@@ -41,7 +41,7 @@ describe('3D preferences',()=>{
     g.select('auto');
     expect(new Graphics().automatic()).toBe(true);
   });
-  it('scales actual mesh density and hides magic when turned off',()=>{
+  it('scales actual mesh density and hides the skillet when turned off',()=>{
     let previous=0;
     for(const mode of modes){
       const rig=figurine(costume({id:118,name:'Fermali Tantuni'} as PlaceSummary),false,mode);

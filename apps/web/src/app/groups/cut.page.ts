@@ -1,3 +1,4 @@
+import { Orders } from './orders';
 import { Graphics } from '../ninja/graphics';
 import { ArcadeGear } from './arcade-gear';
 import { Kitchen } from './kitchen';
@@ -313,6 +314,7 @@ export class CutPage {
   readonly names = skins;
   readonly unlock = unlock;
   readonly lvl = computed(() => level(this.cuts()));
+  readonly orders = new Orders();
   readonly sound = new SliceSound();
   readonly scenes = scenes;
   readonly unlocked = computed(() => spitScene(this.lvl()), { equal: (a, b) => a.tier === b.tier });
@@ -355,6 +357,10 @@ export class CutPage {
     return 'kb.round.' + this.player()?.id;
   }
   constructor() {
+    effect(() => {
+      const p = this.player();
+      if (p) untracked(() => this.orders.start(p.id));
+    });
     void inject(ConfigStore)
       .load()
       .catch(() => this.error.set('failed'));
@@ -411,6 +417,8 @@ export class CutPage {
     let retryAt = 0;
     const tick = (resumed = false) => {
       if (document.hidden || !this.roundReady || this.busy()) return;
+      const player = this.player();
+      if (player) this.orders.start(player.id);
       const now = Math.floor((Date.now() + this.offset) / 1000);
       // A sleeping tab cannot know which seconds another device already collected.
       if (resumed || now - this.clock() > 2) {
@@ -607,6 +615,7 @@ export class CutPage {
     this.streak.set(streak);
     this.last = now;
     this.taps.push(streak);
+    this.orders.cut(this.player()!.id);
     this.sound.play(!!this.prev);
     this.sparks.update((pool) => [...pool.slice(-4), ++this.strike]);
     clearTimeout(this.reset);

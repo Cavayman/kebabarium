@@ -13,17 +13,17 @@ function noise(u:number,v:number,n:number) {
 }
 
 export function toastedWrap(segments:number,close:boolean){
-  const geo=new T.CylinderGeometry(1.092,.925,1.9,close?segments*4:16,close?32:4,true);
-  const pos=geo.getAttribute('position');
-  const uv=geo.getAttribute('uv');
+  // One rounded pocket, from the tucked bottom to the wavy open edge.
+  const geo=new T.CylinderGeometry(1,1,1,close?segments*3:32,close?44:18,true);
+  const pos=geo.getAttribute('position'), uv=geo.getAttribute('uv');
   for(let i=0;i<pos.count;i++){
     const u=uv.getX(i),v=uv.getY(i),a=u*Math.PI*2;
-    const seam=Math.abs(u-.59-.048*v);
-    const r=1+.012*Math.cos(a*7)+.009*Math.sin(a*11+v*6)+.038*Math.exp(-seam*87)
-      +.013*(noise(u,v,26)-.5);
-    // The exposed tortilla carries the face. Tuck the folds under the headband.
-    const fitted=r*(.925+.075*Math.max(0,(v-.8)/.2)+.1*Math.max(0,Math.min(1,(.65-v)*9)));
-    pos.setXYZ(i,pos.getX(i)*fitted,pos.getY(i)+.16+v*v*(.04*Math.sin(a*6)-.12*Math.cos(a)),pos.getZ(i)*fitted);
+    const edge=.98-1.85*(v-.55)**2-.78*v**9;
+    const seam=Math.atan2(Math.sin(a-edge),Math.cos(a-edge));
+    const r=(1.01+.167*Math.sin(v*2.83))*Math.sqrt(Math.max(0,1-(1-v)**10))
+      *(1+.009*Math.cos(a*6+v*4)+.041*Math.exp(-((seam/.088)**2)));
+    const y=-2.79+3.9*v+v**6*(.04*Math.sin(a*6)-.12*Math.cos(a));
+    pos.setXYZ(i,Math.sin(a)*r,y,Math.cos(a)*r);
   }
   geo.computeVertexNormals();
   const width=close?768:96,height=width/3;
@@ -33,14 +33,15 @@ export function toastedWrap(segments:number,close:boolean){
     const grain=noise(u,v,320)-.5;
     const blister=noise(u,v*.47,33)*.52+noise(u,v*.48,67)*.31+noise(u,v*.5,128)*.17;
     const toast=Math.max(0,blister+grain*.15-.52)*1.94;
-    const fold=Math.exp(-Math.abs(u-.598-.048*v)*210);
-    const grill=Math.pow(Math.max(0,Math.sin((v+u*.36)*46+blister)),6)*.16;
-    const cheek=Math.max(0,1-Math.min(u,1-u)*5)*Math.max(0,1-Math.abs(v-.42)*3);
-    const brown=Math.min(1,toast+grill+fold*.38)*(1-.82*cheek);
+    const delta=u*Math.PI*2-(.98-1.85*(v-.55)**2-.78*v**9);
+    const fold=Math.exp(-Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))-.054)*24);
+    const grill=Math.pow(Math.max(0,Math.sin((v+u*.36)*46+blister)),6)*.065;
+    const cheek=Math.max(0,1-Math.min(u,1-u)*5)*Math.max(0,1-Math.abs(v-.57)*3);
+    const brown=Math.min(1,toast*.69+grill+fold*.55)*(1-.82*cheek);
     const tint=grain*17-12*(1-v)+10*(noise(u,v,14)-.5);
     data[p]=Math.min(255,255-101*brown+tint);
-    data[p+1]=Math.min(255,227-161*brown+tint);
-    data[p+2]=Math.max(0,171-145*brown+tint);
+    data[p+1]=Math.min(255,195-116*brown+tint);
+    data[p+2]=Math.max(0,94-80*brown+tint);
     data[p+3]=255;
   }
   const map=new T.DataTexture(data,width,height);

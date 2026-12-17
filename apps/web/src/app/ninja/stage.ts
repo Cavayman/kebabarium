@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { figurine } from './figurine';
 import { overview } from './overview';
-import { costume } from './ninja';
+import { costume, maturity } from './ninja';
 import type { Actor } from './stage.component';
 import { pixelRatio, profiles, type Graphics, type Quality } from './graphics';
 
@@ -97,12 +97,13 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
       for(const [id,model] of models) model.root.visible=actors.some(a=>a.place.id===id);
       for(const a of actors) {
         const previous=models.get(a.place.id);
-        if(previous && (previous.root.userData['score']!==a.place.score || previous.root.userData['status']!==a.place.status)) {
+        if(previous && (previous.root.userData['age']!==maturity(a.place) || previous.root.userData['score']!==a.place.score || previous.root.userData['status']!==a.place.status)) {
           previous.destroy();
           models.delete(a.place.id);
         }
         if(!models.has(a.place.id)){
           const model=figurine(costume(a.place),close,quality);
+          model.root.userData['age']=maturity(a.place);
           model.root.userData['score']=a.place.score;
           model.root.userData['status']=a.place.status;
           scene.add(model.root);

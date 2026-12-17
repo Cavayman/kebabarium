@@ -16,7 +16,7 @@ describe('Ninja encounters', () => {
   it('keeps the brand name and switches dialogue with the character and rating',()=>{
     TestBed.configureTestingModule({providers:[provideTestI18n()]});
     const f=TestBed.createComponent(Encounter);
-    for(const [id,score,action] of [[116,4,'flirt'],[49,4,'train'],[49,2,'feed'],[116,5,'challenge']] as const) {
+    for(const [id,score,action] of [[116,4,'recipe'],[49,4,'train'],[49,2,'feed'],[116,5,'challenge']] as const) {
       f.componentRef.setInput('place',{id,name:'На Мангал Kebab House',score,status:'open'});
       f.detectChanges();
       expect(f.nativeElement.querySelector('h2').textContent).toContain('Манґал-');

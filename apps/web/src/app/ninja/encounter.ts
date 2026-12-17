@@ -17,7 +17,7 @@ import { Graphics } from './graphics';
         <button class="exit" type="button" (click)="leave()" [attr.aria-label]="t('layout.close')">×</button>
         <div class="art" #art (pointerdown)="begin($event)" (pointermove)="rotate($event)"
           (pointerup)="drag=null" (pointercancel)="drag=null">
-          <div class="seal"></div>
+
           @if (graphics.monitor()) { <span class="fps">{{graphics.rates().portrait}} FPS</span> }
           <kb-stage [actors]="actors()" [portrait]="true" [casting]="casting()" [yaw]="yaw()" (active)="ready.set($event)" />
           @if (!ready()) { <kb-ninja [place]="place()" [casting]="casting()" /> }
@@ -28,6 +28,7 @@ import { Graphics } from './graphics';
         <section>
           <div class="rank">✦ @if (place().rank) { № {{ place().rank }} &nbsp; / &nbsp; } {{ place().name }}</div>
           <h2>{{ nickname(place(),t('npc.language')==='en') }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
+          <small>{{t('npc.age.'+look().age)}} · {{t('npc.reviews')}} · {{place().reviewCount ?? 0}}</small>
           <p aria-live="polite">{{ t('npc.' + line()) }}</p>
           <button class="main" type="button" (click)="leave('details')">❖ &nbsp; {{ t('npc.details') }}</button>
           <button type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
@@ -40,7 +41,7 @@ import { Graphics } from './graphics';
           @if (reply() === 'answers') {
             <button type="button" (click)="reply.set('lines')">↩ &nbsp; {{ t('npc.talk') }}</button>
           } @else if (look().tier!=='closed' && look().tier!=='new') {
-            <button type="button" (click)="reply.set('answers')">{{ action()==='flirt'?'♡':'✦' }} &nbsp; {{ t('npc.'+action()) }}</button>
+            <button type="button" (click)="reply.set('answers')">✦ &nbsp; {{ t('npc.'+action()) }}</button>
           }
         </section>
       </div>
@@ -77,13 +78,13 @@ export class Encounter {
   readonly nickname=nickname;
   readonly action=computed(()=>{
     const c=this.look();
-    return c.tier==='zombie'?'feed':c.tier==='elite'?'challenge':c.warrior?'train':'flirt';
+    return c.tier==='zombie'?'feed':c.tier==='elite'?'challenge':c.warrior?'train':'recipe';
   });
   readonly line = computed(()=>{
     const c=this.look();
     if(this.reply()==='skills') return 'skills.'+c.skill;
     if(c.tier==='closed' || c.tier==='new') return c.tier;
-    if(this.reply()==='answers') return this.action()==='flirt'?'answers.'+c.variant%4:this.action()+'Reply';
+    if(this.reply()==='answers') return this.action()==='recipe'?'answers.'+c.variant%4:this.action()+'Reply';
     if(c.tier==='zombie') return 'zombie';
     if(c.tier==='elite') return c.maxed?'maxed':'champion';
     if(c.warrior) return c.skill===0?'ronin':'guard';

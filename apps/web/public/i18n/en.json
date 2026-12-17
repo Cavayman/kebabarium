@@ -1,5 +1,13 @@
 {
   "groups": {
+    "daily": "Daily orders",
+    "album": "Album",
+    "albumHint": "Finish 3 orders to earn today’s sticker. Seven flavours, one per weekday. Saved on this device.",
+    "dailyDone": "Done! Today’s sticker",
+    "tryIngredient": "Try again",
+    "assemble": "Add in order",
+    "servedOrder": "Served! Next cuts",
+    "orderCuts": "Cuts for filling",
     "expand": "Open full page",
     "shop": "Workshop",
     "auto": "Auto grill",
@@ -208,11 +216,11 @@
     "eco": "Eco",
     "normal": "Balanced",
     "ultra": "Ultra",
-    "magic": "Magic strength",
+    "magic": "Flip height",
     "meter": "Show FPS",
     "browser": "Display",
     "cats": "Cats",
-    "ninjas": "Ninjas",
+    "ninjas": "Wraps",
     "hint": "Frames per second. Zero means the layer drew no frames.",
     "done": "Done"
   },
@@ -220,10 +228,10 @@
     "skyline": "Show as a giant on the map",
     "closed": "The grill has gone cold. The stories and reviews are still here. Want to read them?",
     "new": "I’m the new wrap in town. First quest — earn a rating.",
-    "zombie": "Braaaains… I mean, saaauce. Want to see what people say about me?",
+    "zombie": "I’m falling apart. Could use some sauce.",
     "turn": "Turn figure around",
     "details": "Show place and reviews",
-    "cast": "Show me your technique",
+    "cast": "Flip the cheese!",
     "rate": "Leave a review",
     "talk": "Say hello again",
     "language": "en",
@@ -238,30 +246,37 @@
     "champion": "This golden flatbread belt took years to earn. Think you can take it?",
     "maxed": "Kebab maxing complete. Even my fries have abs. Ready for the final round?",
     "lines": {
-      "0": "Caught you staring. Must be the golden aura. Or my smile. Staying for shawarma?",
-      "1": "It gets hot here even after closing. Trust me to pick your spice level?",
-      "2": "Looking for the secret entrance? The password is ‘double garlic’.",
-      "3": "I like speed. But take your time with the first bite.",
-      "4": "I think I know your taste. Let me guess?",
-      "5": "Come closer. I only whisper the secret to perfect flatbread.",
-      "6": "One wrap for two? Bold. You’ll have to win the last bite.",
-      "7": "Can you handle my chili without breaking eye contact?",
-      "8": "No mask for me tonight. No dinner plans for you?",
-      "9": "Your wrap is ready. Tell me, is that all you came for?"
+      "0": "Crunchy outside, cheesy inside.",
+      "1": "Hear that pickle crunch?",
+      "2": "Listen to the cheese sizzle!",
+      "3": "My hair is made of fries.",
+      "4": "One more turn!",
+      "5": "Sauce on the side or on your shirt?",
+      "6": "Double napkins today.",
+      "7": "Hold tight, I’m stuffed!",
+      "8": "My secret is extra cheese.",
+      "9": "Toasted and ready!"
     },
     "skills": {
-      "0": "Levitation! Make a wish while the wrap is in the air.",
-      "1": "Fire spin! One flick spreads the filling evenly.",
-      "2": "Shadow serve. Blink and the wrap is in your hands.",
-      "3": "Summoning! One wrong sign and we get pineapple again."
+      "0": "Golden side up!",
+      "1": "No spatula needed.",
+      "2": "One second to crispy!",
+      "3": "Caught it! Not a crumb lost."
     },
-    "flirt": "Flirt back",
     "answers": {
-      "0": "Smooth. You can stay, but hands off my garlic sauce.",
-      "1": "That smile is dangerous. I almost dropped the wrap.",
-      "2": "An extra point for confidence. Now, how spicy?",
-      "3": "One more line like that and dinner is on me."
-    }
+      "0": "Tomatoes, pickles and fries.",
+      "1": "Crispy cheese and garlic sauce.",
+      "2": "Chilli. Napkins on your right.",
+      "3": "Cheese, cheese and more cheese."
+    },
+    "recipe": "What’s inside?",
+    "age": {
+      "0": "Tiny wrap",
+      "1": "Junior wrap",
+      "2": "Grown-up wrap",
+      "3": "Grill master"
+    },
+    "reviews": "reviews"
   },
   "brand": "kebabarium",
   "dash": {
@@ -332,12 +347,12 @@
     "review": "Leave a review"
   },
   "legend": {
-    "caption": "Taller wrap, higher rating",
-    "lean": "Mini",
-    "max": "Max",
-    "flies": "Zombie",
-    "ninja": "Ninja",
-    "elite": "Legend"
+    "caption": "Reviews set size · ratings set mood",
+    "lean": "Sad",
+    "max": "Fiery",
+    "flies": "Tears",
+    "ninja": "Happy",
+    "elite": "Cheesy"
   },
   "layout": {
     "reset": "Reset",

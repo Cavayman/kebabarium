@@ -13,17 +13,11 @@ const clans: [RegExp, string, string, string][] = [
   [/кебабця/i, '#c785ff', '#ffe655', 'К'],
 ];
 const branches = [118,116,49,165,48,12,8,70,144,351];
-const coats = [
-  ['#f4f2ef','#686678','#87deff'], ['#ffcc80','#b85528','#8affe6'],
-  ['#666382','#302b48','#ffe372'], ['#fff3cf','#e97633','#adffaf'],
-  ['#fbf7ea','#454357','#8adfff'], ['#b1b4ce','#555472','#ffe773'],
-  ['#f2dfca','#754133','#85ffbd'], ['#565369','#25223c','#ffae60'],
-  ['#ece4ff','#9685b5','#62ebf5'], ['#ffdaa2','#ef9650','#d6ff73'],
-] as const;
+const variants = 10;
 
 export function outfit(id:number) {
   const seed=branches.indexOf(id);
-  const variant=seed<0 ? id%coats.length : seed;
+  const variant=seed<0 ? id%variants : seed;
   return {variant,skill:variant===8?3:variant%4};
 }
 
@@ -54,15 +48,19 @@ export function nickname(p:PlaceSummary,english=false) {
   return stem+'-'+(stem.toLowerCase().endsWith(ending)?(english?'san':'сан'):ending);
 }
 
+export function maturity(p:PlaceSummary) {
+  const count=p.reviewCount ?? 0;
+  return count<10 ? 0 : count<100 ? 1 : count<500 ? 2 : 3;
+}
+
 export function costume(p: PlaceSummary) {
   const name = p.chainName || p.name;
   const clan = clans.find(([pattern]) => pattern.test(name));
   const {variant,skill}=outfit(p.id);
-  const [fur, patch, eye] = coats[variant]!;
   const hue = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
   const level=power(p);
   const tier = p.status==='dead' ? 'closed' : !level ? 'new' : level===1 ? 'zombie' : level>=4 ? 'elite' : 'normal';
-  return { fur, patch, eye, variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
+  return { age:maturity(p), variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
     color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }

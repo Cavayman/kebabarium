@@ -13,16 +13,8 @@ dialog {
   &:active { cursor:grabbing }
   .turn { position:absolute; bottom:7%; right:4%; width:42px; height:42px; text-align:center; padding:0; font-size:23px; border-radius:50% }
   position:relative; width:min(100%,68dvh); margin:auto;
-  background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--accent) 40%,transparent),transparent);
 }
 kb-ninja { position:relative; filter:drop-shadow(0 15px 15px #08051dae) }
-.seal {
-  position:absolute; top:6%; left:5%; width:84%; aspect-ratio:1; border-radius:50%;
-  border:2px solid var(--accent); box-shadow:0 0 38px var(--accent),inset 0 0 45px var(--accent);
-  opacity:.55; outline:2px dashed var(--glow); outline-offset:12px;
-  &::before, &::after { content:''; position:absolute; inset:15%; border:2px solid var(--glow); transform:rotate(45deg) }
-  &::after { transform:rotate(15deg) }
-}
 section {
   pointer-events:auto; padding:clamp(20px,3vw,42px); background:linear-gradient(145deg,#292736de,#0b0b15df);
   border:1px solid #ffffff38; border-top:2px solid var(--accent); border-radius:22px;
@@ -42,13 +34,11 @@ button {
 @media(prefers-reduced-motion:no-preference) {
   dialog.leaving {
     &::backdrop { animation: fade-away .34s ease both }
-    section,.exit,.seal,.turn,.fps { animation: fade-away .17s ease both; pointer-events:none }
+    section,.exit,.turn,.fps { animation: fade-away .17s ease both; pointer-events:none }
   }
-  .seal { animation:spin 36s linear infinite }
   section { animation:enter .35s ease-out both }
 }
 @keyframes fade-away { to { opacity:0 } }
-@keyframes spin { to { transform:rotate(360deg) } }
 @keyframes enter { from { transform:translateY(24px); opacity:0 } }
 @media(max-width:730px) and (orientation:portrait) {
   .stage { grid-template-columns:1fr; align-content:center; padding:18px 6px }

@@ -679,3 +679,19 @@ main:has(.play) { max-width: 980px; }
     &.mastered b { color: var(--ink); }
   }
 }
+.ticket {
+  background:linear-gradient(110deg,#39211f,#241b30); border:1px dashed #ffbe6159;
+  padding:8px 11px; border-radius:14px; margin:6px 0; font-size:12px; color:#ffe5bc;
+  button { background:none; color:inherit; border:none; cursor:pointer; padding:0; font:inherit; }
+  .ticket-head,.ticket-track,.recipe,.ingredients,.stamps { display:flex; align-items:center; gap:5px; justify-content:space-between; }
+  .ticket-head { width:100%; color:#ffca70; min-height:26px; }
+  .ticket-track progress { flex:1; min-width:24px; height:6px; margin:0; accent-color:#ffa032; }
+  .recipe,.stamps { font-size:18px; margin:6px 0; }
+  .recipe small {font-size:11px; flex:1}
+  .next {border-bottom:2px solid #ffbd49}
+  .done,.stamps span { opacity:.28; filter:grayscale(1) }
+  .stamps .earned-stamp {opacity:1;filter:none}
+  .ingredients button {flex:1; background:#ffffff12; border-radius:10px; font-size:22px; min-height:42px; box-shadow:0 2px #120c18}
+  .ingredients button:active {transform:translateY(2px)}
+  strong {display:block;color:#ffcf51; padding:5px 0;}
+}

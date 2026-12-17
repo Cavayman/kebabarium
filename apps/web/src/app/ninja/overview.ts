@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { figurine } from './figurine';
-import { costume, outfit, power } from './ninja';
+import { costume, maturity, power } from './ninja';
 import type { Actor } from './stage.component';
 
 // Render the actual models into a small GPU atlas once. Dense city views cost one
@@ -17,7 +17,7 @@ export function overview(renderer:T.WebGLRenderer, lights:T.Light[], sample:Acto
     '#5686ec','#1ba89f','#b463de','#ff7855','#ff7716','#ed3933','#ffb414','#e7527e',
     '#ffce45','#ff7534','#ff356d','#ffbf21'];
   const models=colors.map((color,i)=>{
-    const c=costume({...sample.place,status:'open',score:scores[Math.floor(i/4)]!,id:500+i});
+    const c=costume({...sample.place,status:'open',reviewCount:[0,10,100,500][i%4]!,score:scores[Math.floor(i/4)]!,id:500+i});
     const model=figurine({...c,color,skill:i%4,warrior:i%2===0},false,'eco');
     model.root.position.set(2.5+5*(i%4),.35+6.25*Math.floor(i/4),0);
     model.root.rotation.x=.16;
@@ -72,7 +72,7 @@ export function overview(renderer:T.WebGLRenderer, lights:T.Light[], sample:Acto
         dummy.scale.set(5*scale,6.25*rise,1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i,dummy.matrix);
-        mesh.setColorAt(i,params.setRGB(outfit(p.id).skill,row,dimmed.has(p.id)?.13:p.status==='dead'?.32:1));
+        mesh.setColorAt(i,params.setRGB(maturity(p),row,dimmed.has(p.id)?.13:p.status==='dead'?.32:1));
       }
       mesh.instanceMatrix.needsUpdate=true;
       if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;

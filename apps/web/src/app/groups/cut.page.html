@@ -190,6 +190,41 @@
             }
           }
         </button>
+        <div class="ticket">
+          <button class="ticket-head" (click)="orders.album.set(!orders.album())" [attr.aria-expanded]="orders.album()">
+            <b>{{orders.stickers[orders.day()]}} {{t('daily')}} · {{orders.served()}}/3</b>
+            <span>{{t('album')}} {{orders.album() ? '▴' : '▾'}}</span>
+          </button>
+          @if (orders.album()) {
+            <div class="stamps">
+              @for (stamp of orders.stickers; track stamp; let i = $index) {
+                <span [class.earned-stamp]="orders.has(i)">{{stamp}}</span>
+              }
+            </div>
+            <small>{{t('albumHint')}}</small>
+          }
+          @if (orders.served() === 3) {
+            <strong role="status">★ ★ ★ · {{t('dailyDone')}} {{orders.stickers[orders.day()]}}</strong>
+          } @else if (orders.ready()) {
+            <div class="recipe" aria-live="polite">
+              <small>{{t(orders.missed() ? 'tryIngredient' : 'assemble')}}</small>
+              @for (id of orders.recipe(); track $index) {
+                <span [class.done]="$index < orders.step()" [class.next]="$index === orders.step()">{{orders.ingredients[id]}}</span>
+              }
+            </div>
+            <div class="ingredients">
+              @for (id of orders.choices(); track id) {
+                <button (click)="orders.add(id)">{{orders.ingredients[id]}}</button>
+              }
+            </div>
+          } @else {
+            <div class="ticket-track">
+              <small>{{t(orders.served() ? 'servedOrder' : 'orderCuts')}}</small>
+              <progress [max]="orders.required()" [value]="orders.taps()"></progress>
+              <b>{{orders.taps()}}/{{orders.required()}}</b>
+            </div>
+          }
+        </div>
         <div class="production">
           <span>⚙ {{ ovens() }} · +{{ rate() }} ✦/{{ t('sec') }}</span>
           <span>
