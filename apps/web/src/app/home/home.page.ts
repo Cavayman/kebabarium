@@ -101,7 +101,26 @@ export class HomePage {
     [...this.places()].filter((p) => p.status !== 'dead').sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (b.score ?? -1) - (a.score ?? -1)),
   );
 
+  private readonly start = document.getElementById('city-start');
   constructor() {
+    if(this.start){
+      const panel=this.start;
+      if(!matchMedia('(max-width:800px)').matches) panel.remove();
+      else {
+        this.boot.shown.set(true);
+        // Never block navigation if the provider is slow or fails.
+        const timer=setTimeout(()=>panel.classList.add('ready'),5000);
+        inject(DestroyRef).onDestroy(()=>{clearTimeout(timer);panel.remove();});
+        effect(()=>{
+          if(this.mapFailed() || !this.canShowMap()) panel.classList.add('ready');
+          if(!this.mapReady()) return;
+          clearTimeout(timer);
+          if(panel.dataset['hold'] || panel.scrollTop || panel.contains(document.activeElement) ||
+              panel.querySelector('input')?.value) panel.classList.add('ready');
+          else panel.remove();
+        });
+      }
+    }
     effect(() => {
       this.view.view();
       this.city();

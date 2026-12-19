@@ -28,6 +28,18 @@ export function sitemap(rows: Spot[]) {
     urls.map(u=>'<url><loc>'+host+u+'</loc></url>').join('\n')+'</urlset>';
 }
 
+const manifest = {
+  specVersion:'1.0',
+  entries:[
+    {identifier:'urn:air:kebabarium.com:guide',displayName:'Кебабаріум · довідник',
+      type:'text/plain',url:host+'/llms.txt',description:'Публічні мапи шаурми у Львові й Сумах та правила Cut Kebab.',
+      representativeQueries:['Де знайти мапу шаурми Львова?','Як грати в Cut Kebab?']},
+    {identifier:'urn:air:kebabarium.com:places',displayName:'Кебабаріум · публічні сторінки',
+      type:'application/xml',url:host+'/sitemap.xml',description:'Список сторінок міст, відкритих закладів та гри.',
+      representativeQueries:['Де знайти картки кебабних у Сумах?','Які заклади є на мапі Львова?']}
+  ]
+};
+
 const nav = '<nav><a href="/lviv">Львів</a> · <a href="/sumy">Суми</a> · <a href="/cut">Cut Kebab</a></nav>';
 export function pageInfo(route: string, rows: Spot[]) {
   const [,slug,,id] = route.split('/');
@@ -55,9 +67,18 @@ export function pageInfo(route: string, rows: Spot[]) {
     title:'Кебабаріум',description:'Мапа шаурми, гра й кімнати друзів.',image,private:true,body:'',
   };
   const places=rows.filter(p=>p.slug===city && p.status==='open');
-  return { title:map+' | Кебабаріум', image, url:link,
+  const cover='/city-'+city+'-v1.webp';
+  return { cover, title:map+' | Кебабаріум', image, url:link,
     description:'Знайди шаурму поруч, порівняй оцінки та прочитай відгуки. На 3D-мапі міста '+name+' кожен заклад має власну шаурму. Шукай корону або стеж за кольором лаваша.',
-    body:'<h2>Заклади на мапі · '+places.length+'</h2><ul>'+places.map(p=>'<li><a href="'+path(p)+'">'+escape(p.name)+'</a> '+escape(p.address??'')+'</li>').join('')+'</ul>',
+    body:`<section id="city-start" data-city="${city==='lviv'?'Lviv':'Sumy'}">
+      <img src="${cover}" width="720" height="378" fetchpriority="high" alt="${map} · Cut Kebab">
+      <div class="city-head">
+        <div class="city-row"><h1>${name}</h1><small>Завантажуємо 3D-мапу…</small><button type="button">До мапи</button></div>
+        <input type="search" placeholder="Знайти заклад або вулицю" aria-label="Знайти заклад або вулицю" autocomplete="off">
+      </div>
+      <output>Заклади · ${places.length}</output>
+      <ul>${places.map(p=>'<li><a href="'+path(p)+'"><b>'+escape(p.name)+'</b> <span>'+escape(p.address??'')+'</span></a></li>').join('')}</ul>
+      <p>${escape(map)}</p>${nav}</section>`,
     schema:{'@type':'ItemList',name:map,itemListElement:places.map((p,i)=>({'@type':'ListItem',position:i+1,name:p.name,url:host+path(p)}))} };
 }
 
@@ -71,11 +92,16 @@ export function renderPage(asset: Response, page: ReturnType<typeof pageInfo>) {
   const canonical=url && !page.private ? '<link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'">' : '';
   const schema=page.schema && !page.private ? '<script type="application/ld+json">'+
     JSON.stringify({'@context':'https://schema.org',...page.schema,url}).replaceAll('<','\\u003c')+'</script>' : '';
+  const start=page.cover ? `<link rel="preload" as="image" media="(max-width:800px)" href="${page.cover}" fetchpriority="high">
+    <script defer src="/city-start-v1.js"></script>` : '';
   const writer=new HTMLRewriter()
     .on('noscript',{element:e=>{e.setInnerContent('Увімкни JavaScript для інтерактивної мапи та гри.');}})
     .on('title',{element:e=>{e.setInnerContent(page.title);}})
-    .on('head',{element:e=>{e.append('<style>.kb-directory a{color:#ffbc67}.kb-directory li{margin:8px 0}.kb-directory{line-height:1.5}</style>'+canonical+schema,{html:true});}})
-    .on('kb-root',{element:e=>{e.setInnerContent('<main class="kb-directory" style="padding:24px;max-height:100dvh;overflow:auto;background:#17141b;color:#fff">'+
+    .on('head',{element:e=>{e.prepend(start,{html:true});e.append('<style>.kb-directory a{color:#ffbc67}.kb-directory li{margin:8px 0}.kb-directory{line-height:1.5}</style>'+canonical,{html:true});}})
+    .on('body',{element:e=>{e.append(schema,{html:true});}})
+    .on('kb-root',{element:e=>{
+      if(page.cover) { e.before(page.body,{html:true}); return; }
+      e.setInnerContent('<main class="kb-directory" style="padding:24px;max-height:100dvh;overflow:auto;background:#17141b;color:#fff">'+
       '<h1>'+escape(page.title)+'</h1><p>'+escape(page.description)+'</p>'+nav+page.body+'</main>',{html:true});}});
   for(const [selector,value] of Object.entries({
     'meta[name="description"]':page.description,
@@ -90,6 +116,7 @@ export function renderPage(asset: Response, page: ReturnType<typeof pageInfo>) {
 
 export async function discovery(c: Context<AppEnv>) {
   const route=c.req.path;
+  if(route==='/.well-known/ard.json') return c.json(manifest,200,{'Cache-Control':'public, max-age=3600'});
   if(route==='/sitemap.xml') return c.body(sitemap(await catalogue(c)),200,{
     'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=120'
   });
@@ -101,5 +128,13 @@ export async function discovery(c: Context<AppEnv>) {
     try { rows=await catalogue(c); }
     catch { return asset; } // Never take down the map for a metadata query.
   }
-  return renderPage(asset,pageInfo(route,rows));
+  const page=renderPage(asset,pageInfo(route,rows));
+  // Retain no-transform and let the Worker compress the rewritten HTML on the wire.
+  if (route==='/' || route==='/lviv' || route==='/sumy') {
+    page.headers.append('Vary','Accept-Encoding');
+    const accepted=c.req.raw.cf?.clientAcceptEncoding ?? c.req.header('Accept-Encoding') ?? '';
+    if(typeof accepted==='string' && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(accepted))
+      page.headers.set('Content-Encoding','gzip');
+  }
+  return page;
 }

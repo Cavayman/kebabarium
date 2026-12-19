@@ -7,6 +7,13 @@ const html='<html><head><title>old</title><meta name="description"><meta propert
 const render=(path:string)=>renderPage(new Response(html,{headers:{'Content-Type':'text/html','ETag':'old'}}),pageInfo(path,[row]));
 
 describe('public landing pages',()=>{
+  it('routes the agent catalogue before the SPA fallback',async()=>{
+    const result=await SELF.fetch('https://kb.test/.well-known/ard.json');
+    expect(result.status).toBe(200);
+    expect(result.headers.get('content-type')).toContain('application/json');
+    const {entries}=await result.json<{entries:{url:string}[]}>();
+    expect(entries.map(e=>e.url)).toEqual(['https://kebabarium.com/llms.txt','https://kebabarium.com/sitemap.xml']);
+  });
   it('links only open places and removes private data from the sitemap',async()=>{
     const xml=sitemap([row,{...row,id:6,status:'dead'}]);
     expect(xml).toContain('https://kebabarium.com/sumy/place/5');
@@ -18,6 +25,10 @@ describe('public landing pages',()=>{
     const city=await render('/sumy').text();
     expect(city).toContain('/sumy/place/5');
     expect(city).toContain('share-sumy.png');
+    expect(city).toContain('city-sumy-v1.webp');
+    expect(city).toContain('type="search"');
+    expect(city.indexOf('id="city-start"')).toBeLessThan(city.indexOf('<kb-root'));
+    expect(await render('/cut').text()).not.toContain('city-start');
     expect(city).not.toContain('<img src=x>');
     const res=render('/sumy/place/5');
     const detail=await res.text();

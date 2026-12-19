@@ -231,3 +231,34 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
     transition-duration: 0.01ms !important;
   }
 }
+
+// The Worker serves the searchable catalogue before the interactive map boots.
+#city-start {
+  position:fixed; inset:0; z-index:110; overflow:auto; overscroll-behavior:contain;
+  color:#fff6e7; background:#110f15; font:15px/1.4 system-ui,sans-serif;
+  padding:env(safe-area-inset-top) 0 32px;
+  @media (min-width:801px) and (scripting:enabled) {display:none}
+  > * {max-width:550px;margin:0 auto;display:block}
+  > :not(img) {width:calc(100% - 32px)}
+  img {display:block;width:100%;height:auto;border-radius:0 0 20px 20px}
+  .city-head {position:sticky;top:0;background:#110f15;padding-bottom:5px}
+  .city-row {display:flex;gap:10px;align-items:center;min-height:64px}
+  h1 {font-size:22px;margin:0 auto 0 0}
+  small {font-size:12px;color:#ffc376}
+  input,button,small {display:none}
+  @media (scripting:enabled) {input {display:block}}
+  &.interactive input,&.interactive small {display:block}
+  &.ready {small {display:none} button {display:block}}
+  input,button {height:44px;padding:0 15px;border-radius:14px;border:1px solid #ffffff24}
+  button {background:#ff982c;color:#251306;font-weight:750;cursor:pointer}
+  input {width:100%;background:#24212a;font-size:16px}
+  input::placeholder {color:#ccc4d1}
+  output {color:#ffbc67;padding:18px 0 6px;font-size:13px;font-weight:650}
+  ul {list-style:none;padding:0}
+  li {border-bottom:1px solid #ffffff12}
+  a {color:#fff6e7;text-decoration:none;padding:12px 0;display:inline-block}
+  li a {display:block}
+  span {display:block;color:#c2bbc7;font-size:13px;margin-top:3px}
+  nav a {color:#ffbc67}
+  @media (orientation:landscape) and (max-height:480px) {img {display:none}}
+}

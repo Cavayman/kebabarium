@@ -98,6 +98,7 @@ export class MapComponent {
   });
   readonly figuresReady = signal(false);
   readonly hasNinjas = computed(()=>this.useColumns() && this.places().length>0);
+  private mapDestroyed=false;
   private groupLeads = new Map<number,number>();
   private orderedNinjas: PlaceSummary[] = [];
   readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
@@ -169,6 +170,7 @@ export class MapComponent {
     document.addEventListener('visibilitychange', resume);
     document.addEventListener('keydown', onKey);
     inject(DestroyRef).onDestroy(() => {
+      this.mapDestroyed=true;
       document.removeEventListener('visibilitychange', resume);
       document.removeEventListener('keydown', onKey);
       cancelAnimationFrame(this.frame);
@@ -220,7 +222,9 @@ export class MapComponent {
         return { x, y: y - (spot ? this.columnTopPx(spot) : 32) };
       });
       this.providerReady.set(true);
-      this.ready.emit();
+      if (p.firstTiles && document.getElementById('city-start')) {
+        void p.firstTiles.then(()=>{if(this.provider===p && !this.mapDestroyed) this.ready.emit();});
+      } else this.ready.emit();
     } catch (e) {
       console.error('map init failed', e);
       this.unavailable.emit();

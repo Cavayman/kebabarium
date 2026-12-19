@@ -1,3 +1,4 @@
+import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
 import { fastWebGL2 } from './webgl';
 import type { City, PlaceSummary, RuntimeConfig } from '@kebabarium/shared';
 import { metersPerPixel, type LngLat, type MapProvider, type PlacesOptions } from './map-provider';
@@ -6,7 +7,7 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 
 let mapsLibrary:Promise<google.maps.MapsLibrary>|undefined;
 export function loadGoogleMap(key:string) {
-  return mapsLibrary??=import('@googlemaps/js-api-loader').then(({setOptions,importLibrary})=>{
+  return mapsLibrary??=Promise.resolve().then(()=>{
     setOptions({key,v:'weekly',language:document.documentElement.lang || 'uk'});
     return importLibrary('maps');
   }).catch(error=>{mapsLibrary=undefined;throw error;});
@@ -22,6 +23,7 @@ export class GoogleMapProvider implements MapProvider {
   private mapCb?: (c: LngLat) => void;
   private moveCbs = new Set<() => void>();
   private flight = 0;
+  firstTiles?:Promise<void>;
 
   constructor(private readonly config: RuntimeConfig | null) {}
 
@@ -57,6 +59,15 @@ export class GoogleMapProvider implements MapProvider {
     // Camera property events can fire several times with the previous projection.
     this.map.addListener('idle', fire);
     const ready = new Promise<void>(resolve => google.maps.event.addListenerOnce(this.map, 'idle', () => resolve()));
+    // idle can precede the raster imagery. Keep the interactive directory
+    // until tiles are present while actors and controls initialize in parallel.
+    this.firstTiles=new Promise<void>(resolve=>{
+      const timer=setTimeout(resolve,3500);
+      google.maps.event.addListenerOnce(this.map,'tilesloaded',()=>{
+        clearTimeout(timer);
+        resolve();
+      });
+    });
     overlay.setMap(this.map);
     await ready;
   }

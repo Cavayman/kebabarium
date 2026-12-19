@@ -18,7 +18,7 @@ import { apiBodyLimit, apiSecurityHeaders } from './security';
 export type { AppEnv } from './env';
 
 export const app = new Hono<AppEnv>();
-for (const route of ['/', '/lviv', '/sumy', '/cut', '/lviv/place/*', '/sumy/place/*', '/sitemap.xml',
+for (const route of ['/', '/lviv', '/sumy', '/cut', '/lviv/place/*', '/sumy/place/*', '/sitemap.xml', '/.well-known/ard.json',
   '/admin','/admin/*','/me','/groups','/r/*','/not-found']) app.get(route,discovery);
 
 app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard);

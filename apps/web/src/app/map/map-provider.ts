@@ -19,6 +19,7 @@ export interface PlacesOptions {
 
 /** What the app needs from a map engine. Google (production) and MapLibre (dev only) implement it. */
 export interface MapProvider {
+  readonly firstTiles?: Promise<void>;
   init(el: HTMLElement, city: City): Promise<void>;
   /** Columns start flat; `growColumns()` animates them up (after the boot screen fades). */
   setPlaces(places: PlaceSummary[], opts?: PlacesOptions): void;
