@@ -40,7 +40,10 @@ adminRoutes.get('/admin/overview', async (c) => {
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
   const db = c.env.DB;
   const [launch, places, ours, ext, runs] = await db.batch([
-    db.prepare("SELECT COALESCE(SUM(visits),0) AS visits, COALESCE(SUM(plays),0) AS plays FROM launch_counts WHERE day >= date('now','-6 days')"),
+    db.prepare(`SELECT channel, SUM(visits) AS visits, SUM(plays) AS plays FROM (
+      SELECT channel, visits, plays FROM launch_channels WHERE day >= date('now','-6 days')
+      UNION ALL SELECT 'legacy', visits, plays FROM launch_counts WHERE day >= date('now','-6 days')
+    ) GROUP BY channel ORDER BY visits DESC`),
     db
       .prepare(
         `SELECT COUNT(*) AS total, COALESCE(SUM(status = 'open'), 0) AS open, COALESCE(SUM(status = 'closed_temp'), 0) AS closedTemp,
@@ -62,9 +65,13 @@ adminRoutes.get('/admin/overview', async (c) => {
     db.prepare(`SELECT MAX(finished_at) AS lastSyncAt, MAX(CASE WHEN kind = 'scan' THEN finished_at END) AS lastScanAt FROM sync_runs`),
   ]);
   const first = <T>(r: D1Result | undefined) => (r!.results[0] ?? {}) as T;
+  const channels = launch!.results as {channel:string; visits:number; plays:number}[];
   return c.json({
     city: { slug: city.slug, name: city.name },
-    launch: first<{ visits: number; plays: number }>(launch),
+    channels,
+    launch: channels.reduce<{visits:number; plays:number}>((total,row)=>({
+      visits: total.visits+Number(row.visits), plays: total.plays+Number(row.plays)
+    }),{visits:0,plays:0}),
     places: first<Record<string, number>>(places),
     reviews: { ...first<Record<string, number>>(ours), ...first<Record<string, number>>(ext) },
     ...first<{ lastSyncAt: string | null; lastScanAt: string | null }>(runs),

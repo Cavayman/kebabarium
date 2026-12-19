@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { discovery } from './discovery';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Env } from './env';
 import { ApiError } from './errors';
@@ -17,6 +18,8 @@ import { apiBodyLimit, apiSecurityHeaders } from './security';
 export type { AppEnv } from './env';
 
 export const app = new Hono<AppEnv>();
+for (const route of ['/', '/lviv', '/sumy', '/cut', '/lviv/place/*', '/sumy/place/*', '/sitemap.xml',
+  '/admin','/admin/*','/me','/groups','/r/*','/not-found']) app.get(route,discovery);
 
 app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard);
 // No session lookup or per-user rows. Only count events on the public domain.
@@ -25,10 +28,12 @@ app.post('/api/launch/:event', async (c) => {
   if (event !== 'visit' && event !== 'play') return c.body(null, 400);
   if (c.env.ENVIRONMENT === 'production' && new URL(c.req.url).hostname !== 'kebabarium.com')
     return c.body(null, 403);
+  const source = c.req.header('X-KB-Source') ?? 'legacy';
+  const channel = ['threads','threads-ads','instagram','telegram','facebook','ads','ai','search','direct','legacy'].includes(source) ? source : 'other';
   const play = Number(event === 'play');
   await c.env.DB.prepare(
-    "INSERT INTO launch_counts(day, visits, plays) VALUES(date('now'), ?, ?) ON CONFLICT(day) DO UPDATE SET visits=visits+excluded.visits, plays=plays+excluded.plays"
-  ).bind(1-play, play).run();
+    "INSERT INTO launch_channels(day, channel, visits, plays) VALUES(date('now'), ?, ?, ?) ON CONFLICT(day,channel) DO UPDATE SET visits=visits+excluded.visits, plays=plays+excluded.plays"
+  ).bind(channel, 1-play, play).run();
   return c.body(null, 204);
 });
 // Shared cache: no guest nicknames, Google names, IDs or viewer-specific fields.

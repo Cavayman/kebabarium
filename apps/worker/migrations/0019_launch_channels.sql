@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS launch_channels (
+  day TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  visits INTEGER NOT NULL DEFAULT 0,
+  plays INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(day, channel)
+) WITHOUT ROWID;

@@ -508,6 +508,12 @@
     "yes": "Yes"
   },
   "admin": {
+    "source": "First source",
+    "sources": {
+      "threads": "Threads", "threads-ads": "Threads Ads", "instagram": "Instagram", "telegram": "Telegram", "facebook": "Facebook",
+      "ads": "Other ads", "ai": "AI", "search": "Search", "direct": "Direct / unknown",
+      "legacy": "Unclassified", "other": "Other"
+    },
     "launchWeek": "All cities · Last 7 days · UTC",
     "launchVisits": "Visits by tab",
     "launchPlays": "Visits with a first cut",

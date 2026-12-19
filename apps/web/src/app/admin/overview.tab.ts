@@ -27,6 +27,17 @@ export type AdminTab = 'overview' | 'places' | 'chains' | 'moderation' | 'sync' 
             <div class="tile"><b>{{ n(a.plays) }}</b><span>{{ t('admin.launchPlays') }}</span></div>
             <div class="tile"><b>{{ a.visits ? (100*a.plays/a.visits).toFixed(1)+'%' : '—' }}</b><span>{{ t('admin.launchConversion') }}</span></div>
           </div>
+          @if (d.channels?.length) {
+            <table class="sources">
+              <thead><tr><th>{{ t('admin.source') }}</th><th>{{ t('admin.launchVisits') }}</th><th>{{ t('admin.launchPlays') }}</th><th>%</th></tr></thead>
+              <tbody>
+                @for (row of d.channels; track row.channel) {
+                  <tr><th>{{ t('admin.sources.'+row.channel) }}</th><td>{{ n(row.visits) }}</td><td>{{ n(row.plays) }}</td>
+                    <td>{{ row.visits ? (100*row.plays/row.visits).toFixed(1)+'%' : '—' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          }
         }
         <h3>{{ t('admin.places') }}</h3>
         <div class="tiles">
@@ -67,6 +78,9 @@ export type AdminTab = 'overview' | 'places' | 'chains' | 'moderation' | 'sync' 
   `,
   styleUrl: './admin.scss',
   styles: `
+    .sources {width:100%;font-size:12px;font-variant-numeric:tabular-nums;border-collapse:collapse}
+    .sources :is(th,td) {padding:8px 4px;text-align:right;border-bottom:1px solid #ffffff20}
+    .sources th:first-child {text-align:left;color:var(--acc2)}
     h3 { font-family: var(--font-display); font-size: 13px; font-weight: 600; margin: 16px 0 8px; color: var(--dim); }
     .when { margin: 0; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }

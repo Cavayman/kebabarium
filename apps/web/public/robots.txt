@@ -3,3 +3,7 @@ Allow: /
 Disallow: /admin
 Disallow: /me
 Disallow: /api/
+Disallow: /r/
+Disallow: /groups
+
+Sitemap: https://kebabarium.com/sitemap.xml

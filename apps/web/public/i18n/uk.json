@@ -508,6 +508,12 @@
     "yes": "Так"
   },
   "admin": {
+    "source": "Перший перехід",
+    "sources": {
+      "threads": "Threads", "threads-ads": "Threads Ads", "instagram": "Instagram", "telegram": "Telegram", "facebook": "Facebook",
+      "ads": "Інша реклама", "ai": "ШІ", "search": "Пошук", "direct": "Прямі / невідомі",
+      "legacy": "Без мітки", "other": "Інші"
+    },
     "launchWeek": "Усі міста за останні 7 днів · UTC",
     "launchVisits": "Візити за вкладками",
     "launchPlays": "Візити з першим зрізом",

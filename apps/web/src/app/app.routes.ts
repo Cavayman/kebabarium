@@ -15,6 +15,7 @@ export const routes: Routes = [
   { path: 'me', canMatch: [authGuard], loadComponent: () => import('./pages/me/me.page').then((m) => m.MePage), title: 'Кебабаріум · Профіль' },
   { path: 'admin', canMatch: [adminGuard], loadComponent: () => import('./admin/admin.page').then((m) => m.AdminPage), title: 'Кебабаріум · Admin' },
   { path: ':city/place/:id', component: PlacePage },
-  { path: ':city', loadComponent: () => import('./home/home.page').then((m) => m.HomePage), title: 'Кебабаріум' },
+  { path: ':city', loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
+    title: route => 'Шаурма та кебаб · ' + (route.params['city']==='sumy'?'Суми':'Львів') + ' | Кебабаріум' },
   { path: '**', component: NotFoundPage },
 ];
