@@ -1,7 +1,16 @@
+import { fastWebGL2 } from './webgl';
 import type { City, PlaceSummary, RuntimeConfig } from '@kebabarium/shared';
 import { metersPerPixel, type LngLat, type MapProvider, type PlacesOptions } from './map-provider';
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+let mapsLibrary:Promise<google.maps.MapsLibrary>|undefined;
+export function loadGoogleMap(key:string) {
+  return mapsLibrary??=import('@googlemaps/js-api-loader').then(({setOptions,importLibrary})=>{
+    setOptions({key,v:'weekly',language:document.documentElement.lang || 'uk'});
+    return importLibrary('maps');
+  }).catch(error=>{mapsLibrary=undefined;throw error;});
+}
 
 /** Google can silently fall back to raster. OverlayView exposes the container
  * projection on both renderers without sharing Google's WebGL context. */
@@ -18,14 +27,12 @@ export class GoogleMapProvider implements MapProvider {
 
   async init(el: HTMLElement, city: City): Promise<void> {
     if (!this.config?.mapsBrowserKey) throw new Error('Google Maps key is not configured');
-    const { setOptions, importLibrary } = await import('@googlemaps/js-api-loader');
-    setOptions({ key: this.config.mapsBrowserKey, v: 'weekly', language: document.documentElement.lang || 'uk' });
-    const { Map, OverlayView, RenderingType } = await importLibrary('maps');
+    const { Map, OverlayView, RenderingType } = await loadGoogleMap(this.config.mapsBrowserKey);
     this.map = new Map(el, {
       mapId: this.config.mapId ?? undefined,
       center: city.center,
       zoom: city.zoom + 1,
-      renderingType: RenderingType.VECTOR,
+      renderingType: fastWebGL2() ? RenderingType.VECTOR : RenderingType.RASTER,
       tiltInteractionEnabled: true,
       headingInteractionEnabled: true,
       colorScheme: google.maps.ColorScheme.DARK,

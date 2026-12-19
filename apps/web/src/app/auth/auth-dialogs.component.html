@@ -32,4 +32,7 @@
       </form>
     </div>
   }
+  @if (ui.cityOpen() && auth.me() && !ui.nicknameOpen() && !ui.loginOpen()) {
+    @defer (on immediate) { <kb-city-dialog /> }
+  }
 </ng-container>

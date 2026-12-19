@@ -15,7 +15,7 @@ const KEY = (id: string) => `kb.pos.${id}`;
 const SIZE_KEY = (id: string) => `kb.size.${id}`;
 const IDS = ['lb', 'feed', 'near', 'chat','groups','cut'];
 const DOCKABLE: PanelId[] = ['lb', 'feed', 'chat'];
-/** Open on desktop at start; the chat waits in the dock as a pill. */
+/** Compact desktop layout and fallback when storage is unavailable. */
 const OPEN_AT_START: PanelId[] = ['lb', 'feed'];
 
 /**
@@ -28,7 +28,14 @@ export class LayoutStore {
   readonly front = signal<PanelId|null>(null);
   private readonly positions = signal<Record<string, Pos>>(this.load());
   private readonly sizes = signal<Record<string, Size>>(this.loadSizes());
-  private readonly openSet = signal<Set<PanelId>>(new Set(this.mobile() ? [] : OPEN_AT_START));
+  private initial():PanelId[]{
+    if(this.mobile()) return [];
+    try {
+      if(matchMedia('(min-width: 1100px)').matches && localStorage.getItem('kb.chat.closed')!=='1') return ['chat','feed'];
+    }catch{}
+    return OPEN_AT_START;
+  }
+  private readonly openSet = signal<Set<PanelId>>(new Set(this.initial()));
 
   readonly hasCustomLayout = computed(() => Object.keys(this.positions()).length + Object.keys(this.sizes()).length > 0);
   readonly collapsedPills = computed(() => DOCKABLE.filter((id) => !this.openSet().has(id)));
@@ -39,7 +46,7 @@ export class LayoutStore {
     const mq = matchMedia(MOBILE_QUERY);
     mq.addEventListener?.('change', (e) => {
       this.mobile.set(e.matches);
-      this.openSet.set(new Set(e.matches ? [] : OPEN_AT_START));
+      this.openSet.set(new Set(this.initial()));
     });
   }
 
@@ -102,11 +109,15 @@ export class LayoutStore {
   }
 
   open(id: PanelId): void {
+    if(id==='chat' && !this.mobile()) try{localStorage.removeItem('kb.chat.closed');}catch{}
+    if(id==='lb' && this.isOpen('chat')) this.collapse('chat');
+    if(id==='chat' && this.isOpen('lb')) this.collapse('lb');
     this.front.set(id);
     this.openSet.update((s) => (this.mobile() ? new Set([id]) : new Set([...s, id])));
   }
 
   collapse(id: PanelId): void {
+    if(id==='chat' && !this.mobile()) try{localStorage.setItem('kb.chat.closed','1');}catch{}
     this.openSet.update((s) => {
       const n = new Set(s);
       n.delete(id);

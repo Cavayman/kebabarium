@@ -98,6 +98,7 @@ export class MapComponent {
   });
   readonly figuresReady = signal(false);
   readonly hasNinjas = computed(()=>this.useColumns() && this.places().length>0);
+  private groupLeads = new Map<number,number>();
   private orderedNinjas: PlaceSummary[] = [];
   readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
   readonly championTitle = input('№1');
@@ -234,8 +235,13 @@ export class MapComponent {
       this.picker.set(null);
       return;
     }
-    this.spread = spreadPlaces(places);
-    this.orderedNinjas = [...this.spread.shown].sort((a,b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+    // Drop stale memberships if IDs are reused with different coordinates.
+    if (places.some(place=>{
+      const prev=this.shownById.get(place.id);
+      return prev && !this.spread.groupOf.has(place.id) && (place.lat!==prev.lat || place.lng!==prev.lng);
+    })) this.groupLeads.clear();
+    this.spread = spreadPlaces([...places].sort((a,b)=>a.id-b.id));
+    this.orderedNinjas = [...this.spread.shown].sort((a,b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.id-b.id);
     this.shownById = new Map(this.spread.shown.map((p) => [p.id, p]));
     this.provider!.setPlaces([], { dimmedIds, plates: this.spread.groups.map((g) => ({ center: g.center, radiusM: g.plateM })) });
     const open = this.picker();
@@ -400,22 +406,45 @@ export class MapComponent {
     const size = this.ninjaSize();
     const el = this.mapEl().nativeElement;
     const width=el.clientWidth, height=el.clientHeight;
-    const actors: NinjaMarker[] = [];
+    // Group before viewport clipping. A lead crossing the edge must not release
+    // its neighbours. A small dead band absorbs projection rounding during zoom.
+    const groups: NinjaMarker[] = [];
+    const leads = new Map<number,number>();
+    const buckets=new Map<number,NinjaMarker[]>();
+    const band=size*1.3;
+    const dimmed=this.dimmed();
     for (const place of this.orderedNinjas) {
       const {x,y} = p.project(place);
-      if (x < -size/2 || x > width + size/2 || y < 0 || y > height + size*1.2) continue;
-      const clash = actors.find(n => Math.abs(n.x-x) < size*.72 && Math.abs(n.y-y) < size*1.15);
+      if (!Number.isFinite(x+y) || (x===-9999 && y===-9999)) continue;
+      const previous=this.groupLeads.get(place.id);
+      const row=Math.floor(y/band);
+      const clash = buckets.get(row)?.find(n => {
+        const slack = previous===n.place.id ? 1.11 : previous!=null ? .95 : 1;
+        return Math.abs(n.x-x)<size*.72*slack && Math.abs(n.y-y)<size*1.15*slack;
+      });
       if (clash) {
         clash.ids.push(place.id);
-        if(this.dimmed().has(clash.place.id) && !this.dimmed().has(place.id)) {
+        if(dimmed.has(clash.place.id) && !dimmed.has(place.id)) {
           clash.place=place;
           clash.x=x;
           clash.y=y;
         }
       }
-      else actors.push({place,x,y,size,ids:[place.id],preview:[],countOnly:false});
+      else {
+        const marker:NinjaMarker={place,x,y,size,ids:[place.id],preview:[],countOnly:false};
+        groups.push(marker);
+        // A muted lead may move by a band when an active result takes its place.
+        const radius=dimmed.has(place.id)?2:1;
+        for(let r=row-radius;r<=row+radius;r++){
+          const bucket=buckets.get(r);
+          if(bucket) bucket.push(marker);
+          else buckets.set(r,[marker]);
+        }
+      }
     }
-    const dimmed=this.dimmed();
+    for(const group of groups) for(const id of group.ids) leads.set(id,group.place.id);
+    this.groupLeads=leads;
+    const actors=groups.filter(({x,y})=>x >= -size && x <= width+size && y >= -size*.4 && y <= height+size*1.65);
     for(const marker of actors){
       if(marker.ids.length===1) continue;
       const {x,y,ids,preview}=marker;

@@ -75,6 +75,9 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     @media (max-width: 450px) {
       .logo, .car { display: none; }
       .chip { padding: 0 6px; }
+      .chip[data-review],.chip[data-chat] {min-width:32px;min-height:34px;padding:0}
+      .city kb-icon {display:none}
+      .city .chip {color:var(--dim);font-size:11px}
       .city span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; }
     }
     @media (max-width: 370px) {

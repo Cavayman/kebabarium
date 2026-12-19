@@ -67,11 +67,15 @@ export class BootScreenComponent {
     const started = performance.now();
     let last = started;
     let clock = 0;
+    let painted = -100;
     const tick = () => {
       const now = performance.now();
       clock += Math.min(now - last, 1000) * (this.ready() ? 5 : 2);
       last = now;
       if (!this.ready() && clock > hold) clock = hold;
+      // The terminal only changes a few characters per frame.
+      if (now-painted < 33) { this.frame=requestAnimationFrame(tick); return; }
+      painted=now;
       const f = bootFrame(steps, clock, this.stats());
       this.lines.set(f.lines);
       if (f.finished || now - started >= BOOT_HARD_MAX_MS) return this.finish();

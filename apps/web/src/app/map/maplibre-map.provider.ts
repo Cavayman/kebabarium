@@ -16,6 +16,12 @@ export class MapLibreMapProvider implements MapProvider {
   private mapCb?: (c: LngLat) => void;
 
   async init(el: HTMLElement, city: City): Promise<void> {
+    if (!document.querySelector('link[href="/maplibre/maplibre-gl.css"]')) {
+      const link=document.createElement('link');
+      link.rel='stylesheet';
+      link.href='/maplibre/maplibre-gl.css';
+      document.head.append(link);
+    }
     const ml = await import('maplibre-gl');
     ml.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
     this.map = new ml.Map({

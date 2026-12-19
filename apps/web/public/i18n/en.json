@@ -1,4 +1,5 @@
 {
+  "expansion": {"mine":"My city","title":"Where should we look for shawarma?","hint":"Optionally choose a country and city. We’ll open its map or add your vote for a new city. This replaces your previous vote.","country":"Country","city":"City","send":"Open map or vote","skip":"Skip","withdraw":"Withdraw vote","invalid":"Check the city name","saved":"Vote saved 🌯","removed":"Vote withdrawn","queue":"City requests","note":"All countries · up to 100 cities. Approval adds a city to the plan without starting a scan.","votes":"Votes","status":"Decision","planned":"Planned","plan":"Approve","later":"Defer"},
   "groups": {
     "daily": "Daily orders",
     "album": "Album",

@@ -78,6 +78,17 @@ describe('LayoutStore', () => {
     expect(phone.isOpen('cut')).toBe(true);
   });
 
+  it('opens chat on wide screens and remembers switching to the leaderboard',()=>{
+    setWidth(1280);
+    const match=window.matchMedia;
+    window.matchMedia=q=>q.includes('min-width')?{...match(q),matches:true}:match(q);
+    const layout=TestBed.inject(LayoutStore);
+    expect(layout.isOpen('chat')).toBe(true);
+    layout.open('lb');
+    expect(layout.isOpen('chat')).toBe(false);
+    expect(TestBed.runInInjectionContext(()=>new LayoutStore()).isOpen('lb')).toBe(true);
+  });
+
   it('keeps several windows open on desktop', () => {
     setWidth(1280);
     const s = TestBed.inject(LayoutStore);

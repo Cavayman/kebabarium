@@ -1,4 +1,4 @@
-<div class="app" [class.maplibre]="cfg.config()?.mapProvider === 'maplibre'" *transloco="let t">
+<div role="main" class="app" [class.maplibre]="cfg.config()?.mapProvider === 'maplibre'" *transloco="let t">
   @if (!boot.shown()) {
     <kb-boot [stats]="stats()" [ready]="mapReady() || !canShowMap()" [city]="city()" (done)="onBootDone()" />
   }
@@ -39,7 +39,7 @@
   <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()" (chatToggled)="selectedId.set(null)"><kb-account /></kb-navbar>
 
   @if (dash()) {
-    <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" />
+    @defer (on immediate) { <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" /> }
   } @else {
     @if (layout.hasCustomLayout() && !layout.mobile()) {
       <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
@@ -50,7 +50,7 @@
     }
     <kb-feed-panel [active]="!layout.isOpen('cut') && layout.isOpen('feed') && !(nearby.result() && layout.isOpen('near'))" [class.off]="layout.isOpen('cut') || !layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
     @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
-      <kb-nearby-panel [manual]="nearby.manual()" [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" />
+      @defer (on immediate) { <kb-nearby-panel [manual]="nearby.manual()" [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" /> }
     }
     @if (nearby.phase() === 'pick') {
       <div class="pick-hint chip glass">{{ title() }} · {{ t('near.pickHint') }}
@@ -74,24 +74,24 @@
     </kb-glass-panel>
   }
   @if (layout.isOpen('chat')) {
-    <kb-chat-panel [city]="city()" />
+    @defer (on idle) { <kb-chat-panel [city]="city()" /> }
   }
   @if (!layout.mobile() || !selectedId()) {
     <kb-dock [only]="dash() || selectedId() ? [] : null" (near)="startNearby($event)"
-      [showGame]="!dash() && !selectedId() && !layout.isOpen('chat') && !nearby.result() && nearby.phase() === 'idle' && !slotsOpen()"
+      [showGame]="!dash() && !selectedId() && !nearby.result() && nearby.phase() === 'idle' && !slotsOpen()"
       [showSlots]="!dash() && (nearby.phase() === 'idle' || nearby.phase() === 'done') && places().length > 0"
       (slots)="slotsOpen.set(true)" />
   }
   @if (slotsOpen()) {
-    <kb-slots [city]="city()" [places]="nearby.result()?.items ?? places()"
+    @defer (on immediate) { <kb-slots [city]="city()" [places]="nearby.result()?.items ?? places()"
       [scope]="nearby.result() ? t('near.km', {n: nearby.result()!.radiusKm}) : (currentCity()?.name ?? city())"
-      (closed)="slotsOpen.set(false)" (pick)="slotsOpen.set(false); focusPlace($event)" />
+      (closed)="slotsOpen.set(false)" (pick)="slotsOpen.set(false); focusPlace($event)" /> }
   }
 
   @if (guest(); as npc) {
-    <kb-encounter [place]="npc" [origin]="origin()" (closed)="selectedId.set(null)"
+    @defer (on immediate) { <kb-encounter [place]="npc" [origin]="origin()" (closed)="selectedId.set(null)"
       [skylineEnabled]="view.view()==='3d'" (skyline)="selectedId.set(null); map()?.skyline(npc)"
-      (details)="meeting.set(false); anchorCard()" (rate)="meeting.set(false); openReview(npc.id)" />
+      (details)="meeting.set(false); anchorCard()" (rate)="meeting.set(false); openReview(npc.id)" /> }
   } @else if (selectedId(); as id) {
     <kb-place-card
       class="place-card"
@@ -107,6 +107,6 @@
   }
 
   @if (reviewFor() !== undefined) {
-    <kb-review-modal [places]="places()" [placeId]="reviewFor() ?? null" (closed)="reviewFor.set(undefined)" (submitted)="onReviewed($event)" />
+    @defer (on immediate) { <kb-review-modal [places]="places()" [placeId]="reviewFor() ?? null" (closed)="reviewFor.set(undefined)" (submitted)="onReviewed($event)" /> }
   }
 </div>

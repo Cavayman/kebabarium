@@ -83,7 +83,8 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
       angle=yaw;
       if(casting && performance.now()-castAt>=1450) castAt=performance.now();
       const budget=quality==='eco'?3:quality==='ultra'?10:6;
-      const limit=close || next.length<=budget ? next.length : near<.35?Math.min(2,budget):budget;
+      // Crossing the viewport budget should not swap a whole crowd between models.
+      const limit=close ? next.length : Math.min(next.length, 2+Math.round(near*(budget-2)));
       // Prefer the active search results when only part of a crowded map can be fully animated.
       const ordered=muted.size && next.length>limit ?
         [...next.filter(a=>!muted.has(a.place.id)),...next.filter(a=>muted.has(a.place.id))] : next;

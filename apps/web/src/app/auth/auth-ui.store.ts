@@ -8,5 +8,6 @@ import { Injectable, signal } from '@angular/core';
 export class AuthUiStore {
   readonly loginOpen = signal(false);
   readonly nicknameOpen = signal(false);
+  readonly cityOpen = signal(false);
   readonly suggested = signal('');
 }

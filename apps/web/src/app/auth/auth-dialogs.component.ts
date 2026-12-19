@@ -1,3 +1,4 @@
+import { CityDialog } from './city-dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -16,7 +17,7 @@ const NICK_RE = /^[\p{L}\p{N}_.-]{3,24}$/u;
 /** Sign-in sheet (Google button) and first-login nickname dialog, rendered once at the app root. */
 @Component({
   selector: 'kb-auth-dialogs',
-  imports: [IconComponent, RouterLink, TranslocoDirective],
+  imports: [CityDialog, IconComponent, RouterLink, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'ui.loginOpen.set(false)' },
   templateUrl: './auth-dialogs.component.html',
@@ -56,6 +57,7 @@ export class AuthDialogsComponent {
       (res) => {
         this.busy.set(false);
         this.ui.loginOpen.set(false);
+        try { this.ui.cityOpen.set(!localStorage.getItem('kb.cityAsked.'+res.me.id)); } catch {}
         if (res.needsNickname) {
           this.ui.suggested.set(res.suggestedNickname ?? '');
           this.nick.set(res.suggestedNickname ?? '');

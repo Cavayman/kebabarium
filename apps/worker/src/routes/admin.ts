@@ -39,7 +39,7 @@ adminRoutes.get('/admin/overview', async (c) => {
   const city = await getCityBySlug(c.env.DB, c.req.query('city') ?? 'lviv');
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
   const db = c.env.DB;
-  const [launch, places, ours, ext, runs] = await db.batch([
+  const [launch, places, ours, ext, runs, requests] = await db.batch([
     db.prepare(`SELECT channel, SUM(visits) AS visits, SUM(plays) AS plays FROM (
       SELECT channel, visits, plays FROM launch_channels WHERE day >= date('now','-6 days')
       UNION ALL SELECT 'legacy', visits, plays FROM launch_counts WHERE day >= date('now','-6 days')
@@ -63,11 +63,15 @@ adminRoutes.get('/admin/overview', async (c) => {
       .prepare(`SELECT COALESCE(SUM(source = 'google'), 0) AS google, COALESCE(SUM(source = 'threads'), 0) AS threads FROM external_reviews WHERE city_id = ?`)
       .bind(city.id),
     db.prepare(`SELECT MAX(finished_at) AS lastSyncAt, MAX(CASE WHEN kind = 'scan' THEN finished_at END) AS lastScanAt FROM sync_runs`),
+    db.prepare(`SELECT r.country,r.city_key AS cityKey,MIN(r.city) AS city,COUNT(*) AS votes,d.approved
+      FROM city_requests r LEFT JOIN city_decisions d USING(country,city_key)
+      GROUP BY r.country,r.city_key ORDER BY d.approved IS NULL DESC,votes DESC,r.country,r.city_key LIMIT 100`),
   ]);
   const first = <T>(r: D1Result | undefined) => (r!.results[0] ?? {}) as T;
   const channels = launch!.results as {channel:string; visits:number; plays:number}[];
   return c.json({
     city: { slug: city.slug, name: city.name },
+    cityRequests: requests!.results,
     channels,
     launch: channels.reduce<{visits:number; plays:number}>((total,row)=>({
       visits: total.visits+Number(row.visits), plays: total.plays+Number(row.plays)
@@ -421,4 +425,13 @@ adminRoutes.put('/admin/settings', async (c) => {
   if (!r.ok) throw new ApiError(400, 'validation_error', r.message, { field: r.field });
   await saveSettings(c.env.DB, r.value);
   return c.json(settingsResponse(r.value));
+});
+
+adminRoutes.put('/admin/city-request',async c=>{
+  const decision=await body(c,z.object({country:z.string().length(2),cityKey:z.string().min(1).max(200),approved:z.boolean()}));
+  const result=await c.env.DB.prepare(`INSERT INTO city_decisions(country,city_key,approved)
+    SELECT country,city_key,? FROM city_requests WHERE country=? AND city_key=? LIMIT 1
+    ON CONFLICT(country,city_key) DO UPDATE SET approved=excluded.approved`)
+    .bind(Number(decision.approved),decision.country,decision.cityKey).run();
+  return c.body(null,result.meta.changes?204:404);
 });

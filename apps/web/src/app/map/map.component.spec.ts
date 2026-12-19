@@ -81,6 +81,11 @@ describe('3D wraps and compact markers', () => {
     expect(wrapWidth(place(1, 5), 56, 1.8, true)).toBeLessThan(82);
   });
 
+  it('retains the same 2D group when its leader crosses the viewport',()=>{
+    const group=layoutMarkers([place(1,5),place(2,4)],p=>({x:p.id*20-25,y:p.id*20-25}),390,600,false);
+    expect(group.map(m=>m.ids)).toEqual([[1,2]]);
+  });
+
   it('keeps all 300 spots across row boundaries without losing the selected one', () => {
     const spots = Array.from({length:300},(_,i) => place(i+1,4));
     const ordered = markerOrder(spots,300,new Set());
@@ -127,6 +132,21 @@ describe('MapComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect([...fake.dimmed]).toEqual([2]);
+  });
+
+  it('keeps a cluster anchored past the viewport edge and ignores subpixel zoom jitter',()=>{
+    const el=fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el,{clientWidth:{value:400},clientHeight:{value:600}});
+    let x=20, gap=32;
+    fake.z=12;
+    fake.project=c=>({x:x+(c.lng>24.1?gap:0),y:200});
+    fixture.componentRef.setInput('places',[place(1,4,{rank:1}),place(2,4,{rank:2,lng:24.2})]);
+    fixture.detectChanges();
+    x=-25; gap=34; fake.fireMove();
+    expect(fixture.componentInstance.ninjas().map(n=>n.ids)).toEqual([[1,2]]);
+    expect(fixture.componentInstance.ninjas()[0]?.x).toBe(-25);
+    gap=42; fake.fireMove();
+    expect(fixture.componentInstance.ninjas().map(n=>n.ids)).toEqual([[1],[2]]);
   });
 
   it('projects NPCs during the camera callback and bounds their screen size', () => {

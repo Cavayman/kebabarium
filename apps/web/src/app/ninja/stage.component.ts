@@ -1,3 +1,4 @@
+import { fastWebGL2 } from '../map/webgl';
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import type { PlaceSummary } from '@kebabarium/shared';
 import type { stage } from './stage';
@@ -68,7 +69,7 @@ export class StageComponent {
 
   async start() {
     this.active.emit(false);
-    if(typeof WebGL2RenderingContext==='undefined') return;
+    if(typeof WebGL2RenderingContext==='undefined' || (!this.portrait() && !fastWebGL2())) return;
     try {
       const {stage}=await import('./stage');
       if(this.life.destroyed || this.engine()) return;

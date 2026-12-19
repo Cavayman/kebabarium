@@ -1,3 +1,4 @@
+import { cityName, countryCodes, validCity } from '@kebabarium/shared';
 import type { LoginResponse } from '@kebabarium/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -77,4 +78,33 @@ authRoutes.patch('/me', requireUser, async (c) => {
   }
   await updateProfile(c.env.DB, id, patch);
   return c.json(toMe((await getUserById(c.env.DB, id))!));
+});
+
+// One editable vote per signed-in account. No coordinates, IP or automated scans.
+authRoutes.put('/me/city-request', requireUser, async c=>{
+  const {country,city}=await body(c,z.object({
+    country:z.string().refine(v=>countryCodes.includes(v)),
+    city:z.string().max(160).transform(cityName).refine(v=>validCity.test(v))
+  }));
+  const key=city.toLowerCase();
+  const db=c.env.DB;
+  const user=c.get('user')!.id;
+  if(country==='UA'){
+    const {results}=await db.prepare('SELECT slug,name,name_en FROM cities WHERE active=1')
+      .all<{slug:string;name:string;name_en:string|null}>();
+    const match=results.find(row=>[row.name,row.name_en,row.slug].some(n=>n?.toLowerCase()===key));
+    if(match) {
+      await db.prepare('DELETE FROM city_requests WHERE user_id=?').bind(user).run();
+      return c.json({slug:match.slug});
+    }
+  }
+  await db.prepare(`INSERT INTO city_requests(user_id,country,city_key,city) VALUES(?,?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET country=excluded.country,city_key=excluded.city_key,city=excluded.city
+    WHERE country<>excluded.country OR city_key<>excluded.city_key`).bind(user,country,key,city).run();
+  return c.json({slug:null});
+});
+
+authRoutes.delete('/me/city-request',requireUser,async c=>{
+  await c.env.DB.prepare('DELETE FROM city_requests WHERE user_id=?').bind(c.get('user')!.id).run();
+  return c.body(null,204);
 });

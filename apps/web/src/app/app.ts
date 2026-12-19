@@ -1,3 +1,4 @@
+import { ConfigStore } from './core/config.store';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { launch } from './core/launch';
@@ -14,6 +15,7 @@ import { AuthDialogsComponent } from './auth/auth-dialogs.component';
 })
 export class App {
   constructor() {
+    if(/^\/(lviv|sumy)?$/.test(location.pathname)) void inject(ConfigStore).load().catch(()=>{});
     inject(AuthStore).load();
     launch.record();
   }

@@ -205,3 +205,21 @@ describe('sync & budget', () => {
     expect((await call('POST', '/api/admin/scan', admin, { city: 'atlantis' })).status).toBe(404);
   });
 });
+
+it('deduplicates voluntary city requests and restricts planning to admins',async()=>{
+  const vote='/api/me/city-request', review='/api/admin/city-request';
+  const list=async()=> (await (await call('GET','/api/admin/overview?city=lviv',admin)).json<any>()).cityRequests;
+  const city={country:'CZ',city:' Praha '};
+  expect((await call('PUT',vote,'',city)).status).toBe(401);
+  expect((await call('PUT',vote,user,{...city,city:'<b>'})).status).toBe(400);
+  for(const who of [user,user,admin]) expect((await call('PUT',vote,who,city)).status).toBe(200);
+  expect(await list()).toEqual([{country:'CZ',cityKey:'praha',city:'Praha',votes:2,approved:null}]);
+  const decision={country:'CZ',cityKey:'praha',approved:true};
+  expect((await call('PUT',review,user,decision)).status).toBe(403);
+  expect((await call('PUT',review,admin,decision)).status).toBe(204);
+  expect((await list())[0].approved).toBe(1);
+  expect(await (await call('PUT',vote,user,{country:'UA',city:'Львів'})).json()).toEqual({slug:'lviv'});
+  expect((await list())[0].votes).toBe(1);
+  expect((await call('DELETE',vote,admin)).status).toBe(204);
+  expect(await list()).toEqual([]);
+});

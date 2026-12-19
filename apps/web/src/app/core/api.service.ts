@@ -46,6 +46,13 @@ export type Candidate = { name: string } & (
 export class ApiService {
   private readonly http = inject(HttpClient);
 
+  requestCity(country:string,city:string) {
+    return this.http.put<{slug:string|null}>('/api/me/city-request',{country,city});
+  }
+  withdrawCity() { return this.http.delete<void>('/api/me/city-request'); }
+  decideCity(country:string,cityKey:string,approved:boolean) {
+    return this.http.put<void>('/api/admin/city-request',{country,cityKey,approved});
+  }
   config(): Observable<RuntimeConfig> {
     return this.http.get<RuntimeConfig>('/api/config');
   }
@@ -175,6 +182,7 @@ export interface AdminChatMessage {
 
 /** Per-city numbers for the admin overview (all counted server-side from the data). */
 export interface AdminOverview {
+  cityRequests?: {country:string;cityKey:string;city:string;votes:number;approved:0|1|null}[];
   channels?: { channel:string; visits:number; plays:number }[];
   launch?: { visits: number; plays: number };
   city: { slug: string; name: string };

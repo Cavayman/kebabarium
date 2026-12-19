@@ -12,10 +12,16 @@ export class ConfigStore {
   private loading: Promise<void> | null = null;
 
   load(): Promise<void> {
-    this.loading ??= Promise.all([firstValueFrom(this.api.config()), firstValueFrom(this.api.cities())]).then(([cfg, cities]) => {
+    this.loading ??= Promise.all([firstValueFrom(this.api.config()).then(cfg=>{
+      const key=cfg.mapsBrowserKey;
+      if(cfg.mapProvider==='google' && key && /^\/(lviv|sumy)?$/.test(location.pathname)){
+        void import('../map/google-map.provider').then(m=>m.loadGoogleMap(key)).catch(()=>{});
+      }
+      return cfg;
+    }), firstValueFrom(this.api.cities())]).then(([cfg, cities]) => {
       this.config.set(cfg);
       this.cities.set(cities);
-    });
+    }).catch(error=>{this.loading=null;throw error;});
     return this.loading;
   }
 }

@@ -39,6 +39,21 @@ export type AdminTab = 'overview' | 'places' | 'chains' | 'moderation' | 'sync' 
             </table>
           }
         }
+        @if (d.cityRequests?.length) {
+          <h3>{{t('expansion.queue')}}</h3>
+          <p class="muted">{{t('expansion.note')}}</p>
+          <table class="sources">
+            <thead><tr><th>{{t('expansion.city')}}</th><th>{{t('expansion.votes')}}</th><th>{{t('expansion.status')}}</th></tr></thead>
+            <tbody>
+              @for (r of d.cityRequests; track r.country+r.cityKey) {
+                <tr><th>{{countryName(r.country)}} · {{r.city}}</th><td>{{r.votes}}</td>
+                  <td><button type="button" class="chip" [class.acc]="r.approved===1" [disabled]="saving()" (click)="decide(r.country,r.cityKey,true)">{{t(r.approved===1?'expansion.planned':'expansion.plan')}}</button>
+                  <button type="button" class="chip" [disabled]="saving() || r.approved===0" (click)="decide(r.country,r.cityKey,false)">{{t('expansion.later')}}</button></td></tr>
+              }
+            </tbody>
+          </table>
+          @if (failed()) { <p role="alert">{{t('review.errNetwork')}}</p> }
+        }
         <h3>{{ t('admin.places') }}</h3>
         <div class="tiles">
           @for (k of placeKeys; track k) {
@@ -102,6 +117,18 @@ export class OverviewTab {
   private readonly api = inject(ApiService);
   private readonly t = inject(TranslocoService);
 
+  readonly saving=signal(false);
+  readonly failed=signal(false);
+  private readonly names=new Intl.DisplayNames([this.t.getActiveLang()], {type:'region'});
+  countryName(code:string){return this.names.of(code)??code;}
+  decide(country:string,key:string,approved:boolean) {
+    this.saving.set(true);
+    this.failed.set(false);
+    this.api.decideCity(country,key,approved).subscribe({
+      next:()=>{this.saving.set(false);this.load();},
+      error:()=>{this.saving.set(false);this.failed.set(true);}
+    });
+  }
   constructor() {
     effect(() => {
       this.city();

@@ -2,7 +2,7 @@
   @if (auth.me(); as me) {
     <button type="button" class="avatar" (click)="menuOpen.set(!menuOpen())" aria-haspopup="menu" [attr.aria-expanded]="menuOpen()" [attr.aria-label]="me.displayName">
       @if (me.avatarUrl) {
-        <img [src]="me.avatarUrl" alt="" referrerpolicy="no-referrer" />
+        <img width="34" height="34" [src]="me.avatarUrl" alt="" referrerpolicy="no-referrer" />
       } @else {
         {{ initial() }}
       }
@@ -10,6 +10,7 @@
     @if (menuOpen()) {
       <div class="menu glass" role="menu">
         <div class="who"><b>{{ me.displayName }}</b></div>
+        <button type="button" role="menuitem" (click)="menuOpen.set(false); ui.cityOpen.set(true)"><kb-icon name="pin" [size]="14" />{{t('expansion.mine')}}</button>
         <a role="menuitem" routerLink="/me" (click)="menuOpen.set(false)"><kb-icon name="user" [size]="14" />{{ t('auth.profile') }}</a>
         <a role="menuitem" routerLink="/groups" (click)="menuOpen.set(false)"><kb-icon name="users" [size]="14" />{{ t('groups.mine') }}</a>
         <a role="menuitem" routerLink="/cut" (click)="menuOpen.set(false)">✦ Cut Kebab</a>
