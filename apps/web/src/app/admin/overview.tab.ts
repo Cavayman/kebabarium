@@ -20,6 +20,14 @@ export type AdminTab = 'overview' | 'places' | 'chains' | 'moderation' | 'sync' 
           {{ t('admin.lastSync') }}: <b>{{ when(d.lastSyncAt) }}</b> · {{ t('admin.lastScan') }}: <b>{{ when(d.lastScanAt) }}</b>
         </p>
 
+        @if (d.launch; as a) {
+          <h3>kebabarium.com · {{ t('admin.launchWeek') }}</h3>
+          <div class="tiles">
+            <div class="tile"><b>{{ n(a.visits) }}</b><span>{{ t('admin.launchVisits') }}</span></div>
+            <div class="tile"><b>{{ n(a.plays) }}</b><span>{{ t('admin.launchPlays') }}</span></div>
+            <div class="tile"><b>{{ a.visits ? (100*a.plays/a.visits).toFixed(1)+'%' : '—' }}</b><span>{{ t('admin.launchConversion') }}</span></div>
+          </div>
+        }
         <h3>{{ t('admin.places') }}</h3>
         <div class="tiles">
           @for (k of placeKeys; track k) {

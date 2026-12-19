@@ -1,4 +1,5 @@
 import { Orders } from './orders';
+import { launch } from '../core/launch';
 import { Graphics } from '../ninja/graphics';
 import { ArcadeGear } from './arcade-gear';
 import { Kitchen } from './kitchen';
@@ -615,6 +616,7 @@ export class CutPage {
     this.streak.set(streak);
     this.last = now;
     this.taps.push(streak);
+    if (streak === 1) launch.record(true);
     this.orders.cut(this.player()!.id);
     this.sound.play(!!this.prev);
     this.sparks.update((pool) => [...pool.slice(-4), ++this.strike]);

@@ -175,6 +175,7 @@ export interface AdminChatMessage {
 
 /** Per-city numbers for the admin overview (all counted server-side from the data). */
 export interface AdminOverview {
+  launch?: { visits: number; plays: number };
   city: { slug: string; name: string };
   places: { total: number; open: number; closedTemp: number; dead: number; hidden: number; unrated: number; deadCandidates: number };
   reviews: { published: number; pending: number; held: number; google: number; threads: number };

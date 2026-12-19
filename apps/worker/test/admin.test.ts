@@ -33,6 +33,14 @@ describe('admin guard', () => {
 });
 
 describe('overview', () => {
+  it('counts visits and first cuts separately without a user session', async () => {
+    const count = (event: string) => SELF.fetch(url('/api/launch/'+event), {method:'POST',headers:MUTATE_HEADERS});
+    expect((await SELF.fetch(url('/api/launch/play'), {method:'POST'})).status).toBe(403);
+    expect((await count('other')).status).toBe(400);
+    for (const event of ['visit','visit','play']) expect((await count(event)).status).toBe(204);
+    const res = await call('GET','/api/admin/overview?city=lviv',admin);
+    expect(await res.json()).toMatchObject({launch:{visits:2,plays:1}});
+  });
   it('summarises a city with numbers taken straight from the data', async () => {
     const res = await call('GET', '/api/admin/overview?city=lviv', admin);
     expect(res.status).toBe(200);

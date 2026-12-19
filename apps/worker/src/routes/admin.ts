@@ -39,7 +39,8 @@ adminRoutes.get('/admin/overview', async (c) => {
   const city = await getCityBySlug(c.env.DB, c.req.query('city') ?? 'lviv');
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
   const db = c.env.DB;
-  const [places, ours, ext, runs] = await db.batch([
+  const [launch, places, ours, ext, runs] = await db.batch([
+    db.prepare("SELECT COALESCE(SUM(visits),0) AS visits, COALESCE(SUM(plays),0) AS plays FROM launch_counts WHERE day >= date('now','-6 days')"),
     db
       .prepare(
         `SELECT COUNT(*) AS total, COALESCE(SUM(status = 'open'), 0) AS open, COALESCE(SUM(status = 'closed_temp'), 0) AS closedTemp,
@@ -63,6 +64,7 @@ adminRoutes.get('/admin/overview', async (c) => {
   const first = <T>(r: D1Result | undefined) => (r!.results[0] ?? {}) as T;
   return c.json({
     city: { slug: city.slug, name: city.name },
+    launch: first<{ visits: number; plays: number }>(launch),
     places: first<Record<string, number>>(places),
     reviews: { ...first<Record<string, number>>(ours), ...first<Record<string, number>>(ext) },
     ...first<{ lastSyncAt: string | null; lastScanAt: string | null }>(runs),

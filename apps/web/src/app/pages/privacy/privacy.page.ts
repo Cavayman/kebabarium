@@ -13,5 +13,5 @@ import { toSignal } from '@angular/core/rxjs-interop';
 })
 export class PrivacyPage {
   readonly lang = toSignal(inject(TranslocoService).langChanges$, { initialValue: 'uk' });
-  readonly updated = '2026-12-15';
+  readonly updated = '2026-12-19';
 }

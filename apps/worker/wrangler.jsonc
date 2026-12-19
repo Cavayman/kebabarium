@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kebabarium",
+  "workers_dev": true,
+  "routes": [{ "pattern": "kebabarium.com", "custom_domain": true }],
   "main": "src/index.ts",
   "compatibility_date": "2026-08-20",
   "compatibility_flags": ["nodejs_compat"],

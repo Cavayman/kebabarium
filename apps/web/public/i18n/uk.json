@@ -508,6 +508,10 @@
     "yes": "Так"
   },
   "admin": {
+    "launchWeek": "Усі міста за останні 7 днів · UTC",
+    "launchVisits": "Візити за вкладками",
+    "launchPlays": "Візити з першим зрізом",
+    "launchConversion": "Конверсія в Cut Kebab",
     "title": "Адмінка",
     "places": "Заклади",
     "chains": "Мережі",

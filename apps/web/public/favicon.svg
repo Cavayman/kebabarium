@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="9" fill="#ff7a00"/><rect x="9" y="17" width="3.2" height="7" rx="1.2" fill="#1a0a00"/><rect x="14.4" y="10" width="3.2" height="14" rx="1.2" fill="#1a0a00"/><rect x="19.8" y="14" width="3.2" height="10" rx="1.2" fill="#1a0a00"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="bread" x2=".25" y2="1"><stop stop-color="#ffe9a7"/><stop offset="1" stop-color="#ff8a24"/></linearGradient></defs>
+  <rect width="64" height="64" rx="17" fill="#211728"/>
+  <rect x="10" y="16" width="44" height="43" rx="17" fill="url(#bread)"/>
+  <path d="M10 22 6 7l15 8L32 3l11 12 15-8-4 15Q32 28 10 22" fill="#ffcf32" stroke="#462335" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="m32 10 5 6-5 5-5-5Z" fill="#f34"/>
+  <path d="M13 23q19 5 38 0" stroke="#fff39a" stroke-width="3" fill="none"/>
+  <g fill="#32172c"><circle cx="22" cy="36" r="4.5"/><circle cx="42" cy="36" r="4.5"/><path d="M25 43h14a7 7 0 0 1-14 0"/></g>
+  <g fill="white"><circle cx="21" cy="35" r="1.5"/><circle cx="41" cy="35" r="1.5"/></g>
+  <path d="M16 43h4m24 0h4" stroke="#fb6b60" stroke-width="4" stroke-linecap="round"/>
+</svg>

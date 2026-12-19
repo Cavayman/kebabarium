@@ -508,6 +508,10 @@
     "yes": "Yes"
   },
   "admin": {
+    "launchWeek": "All cities · Last 7 days · UTC",
+    "launchVisits": "Visits by tab",
+    "launchPlays": "Visits with a first cut",
+    "launchConversion": "Cut Kebab conversion",
     "title": "Admin",
     "places": "Spots",
     "chains": "Chains",

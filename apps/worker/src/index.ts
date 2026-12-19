@@ -19,6 +19,18 @@ export type { AppEnv } from './env';
 export const app = new Hono<AppEnv>();
 
 app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard);
+// No session lookup or per-user rows. Only count events on the public domain.
+app.post('/api/launch/:event', async (c) => {
+  const event = c.req.param('event');
+  if (event !== 'visit' && event !== 'play') return c.body(null, 400);
+  if (c.env.ENVIRONMENT === 'production' && new URL(c.req.url).hostname !== 'kebabarium.com')
+    return c.body(null, 403);
+  const play = Number(event === 'play');
+  await c.env.DB.prepare(
+    "INSERT INTO launch_counts(day, visits, plays) VALUES(date('now'), ?, ?) ON CONFLICT(day) DO UPDATE SET visits=visits+excluded.visits, plays=plays+excluded.plays"
+  ).bind(1-play, play).run();
+  return c.body(null, 204);
+});
 // Shared cache: no guest nicknames, Google names, IDs or viewer-specific fields.
 app.get('/api/grill/top', async (c) => {
   const key = new Request(new URL('/api/grill/top?v=2', c.req.url));

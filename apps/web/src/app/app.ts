@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { launch } from './core/launch';
 import { AuthStore } from './auth/auth.store';
 import { ToastComponent } from './ui/toast';
 import { AuthDialogsComponent } from './auth/auth-dialogs.component';
@@ -14,5 +15,6 @@ import { AuthDialogsComponent } from './auth/auth-dialogs.component';
 export class App {
   constructor() {
     inject(AuthStore).load();
+    launch.record();
   }
 }
