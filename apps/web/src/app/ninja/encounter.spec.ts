@@ -83,6 +83,21 @@ describe('Ninja encounters', () => {
     expect(f.componentInstance.leaving()).toBe(false);
     http.verify();
   });
+  it('shows the street, status and directions before any conversation',()=>{
+    TestBed.configureTestingModule({providers:[provideTestI18n()]});
+    const f=TestBed.createComponent(Encounter);
+    const place={id:45,name:'Батяр Кебаб',score:4,status:'closed_temp',lat:49.84,lng:24.02,address:'вулиця Галицька, 15, Львів, Львівська область, Україна, 79000'};
+    f.componentRef.setInput('place',place);
+    f.detectChanges();
+    const el:HTMLElement=f.nativeElement;
+    expect(el.querySelector('.where')!.textContent).toContain('вулиця Галицька, 15');
+    expect(el.querySelector('.where')!.textContent).toContain('тимчасово зачинено');
+    expect(el.querySelector('a.go')!.getAttribute('href')).toContain('destination=49.84,24.02');
+    f.componentRef.setInput('place',{...place,status:'dead'});
+    f.detectChanges();
+    expect(el.querySelector('.where')!.textContent).toContain('не працює');
+    expect(el.querySelector('a.go')).toBeNull();
+  });
   it('keeps the dialogue for closed locations without offering a review',()=>{
     TestBed.configureTestingModule({providers:[provideTestI18n()]});
     const f=TestBed.createComponent(Encounter);
@@ -106,7 +121,7 @@ describe('Ninja encounters', () => {
       const el = f.nativeElement;
       expect(el.querySelector('h2').textContent).toContain(lang === 'uk' ? 'Ферма-ро' : 'Ferma-ro');
       const line = el.querySelector('p').textContent;
-      el.querySelectorAll('section button')[1].click();
+      el.querySelector('.flip').click();
       f.detectChanges();
       expect(el.querySelector('p').textContent).not.toBe(line);
       expect(el.textContent).not.toContain('npc.');

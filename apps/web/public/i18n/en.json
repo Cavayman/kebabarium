@@ -300,7 +300,6 @@
     "turn": "Turn figure around",
     "details": "Show place and reviews",
     "cast": "Flip the cheese!",
-    "rate": "Leave a review",
     "talk": "Say hello again",
     "language": "en",
     "feed": "Offer garlic sauce",
@@ -352,7 +351,7 @@
     "spots": "spots",
     "reviews": "ratings behind them",
     "avg": "city average",
-    "open": "open now",
+    "open": "spots in business",
     "updated": "data updated {{when}}",
     "top": "Top 10",
     "topHint": "weighted by how many and how fresh the reviews are",
@@ -365,7 +364,6 @@
     "gems": "Hidden gems",
     "gemsHint": "4.7 or better, but few reviews so far",
     "chains": "Chains",
-    "chainSpots": "{{n}} spots",
     "fresh": "Fresh reviews",
     "empty": "Nothing here yet",
     "toMap": "On the map"
@@ -376,6 +374,12 @@
     "few": "{{n}} reviews",
     "many": "{{n}} reviews",
     "other": "{{n}} reviews"
+  },
+  "spots": {
+    "one": "{{n}} spot",
+    "few": "{{n}} spots",
+    "many": "{{n}} spots",
+    "other": "{{n}} spots"
   },
   "nav": {
     "near": "Nearby",
@@ -434,7 +438,6 @@
     "chains": "Chains",
     "districts": "Areas",
     "tasters": "Tasters",
-    "chainSpots": "{{n}} spots",
     "ratings": "{{n}} ratings",
     "empty": "No ratings yet",
     "short": "Top"
@@ -460,13 +463,13 @@
     "new": "new spot on the map ✨"
   },
   "card": {
+    "missing": "There is no such spot. It may have been removed.",
     "independent": "independent spot",
-    "chain": "{{chain}} · chain {{score}} ({{n}} spots)",
+    "chain": "{{chain}} · chain {{score}} ({{spots}})",
     "total": "overall",
     "ours": "ours",
     "google": "Google",
-    "reviews": "{{n}} reviews",
-    "open": "open",
+    "open": "in business",
     "closedTemp": "temporarily closed",
     "dead": "closed",
     "movedTo": "closed — moved: {{name}}",
@@ -843,6 +846,7 @@
     }
   },
   "map": {
+    "failed": "Could not load the spots.",
     "moved": "moved → {{name}}",
     "cluster": "Show nearby places ({{n}})",
     "group": "{{n}} places here — pick one:"

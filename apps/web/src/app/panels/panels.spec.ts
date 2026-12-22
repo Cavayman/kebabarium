@@ -50,6 +50,37 @@ describe('panels', () => {
     expect(n.getAttribute('title')).toBe(`${(2096).toLocaleString('uk')} відгуків`);
   });
 
+  it('tells branches apart by street and opens one from the keyboard', () => {
+    const f = TestBed.createComponent(LeaderboardPanel);
+    f.componentRef.setInput('city', 'lviv');
+    f.componentRef.setInput('cityName', 'Львова');
+    f.componentRef.setInput('places', [11, 12].map((id, i) => ({ id, name: 'На Мангал', rank: i + 1, score: 4.5, reviewCount: 9, address: `вулиця Зелена, ${id}, Львів, Львівська область, Україна, 79000` })));
+    const picked: number[] = [];
+    f.componentInstance.pick.subscribe((id) => picked.push(id));
+    f.detectChanges();
+    const rows = [...f.nativeElement.querySelectorAll('.row')] as HTMLElement[];
+    expect(rows.map((r) => r.querySelector('.ad')!.textContent)).toEqual(['вулиця Зелена, 11', 'вулиця Зелена, 12']);
+    rows[1]!.querySelector('button')!.click();
+    expect(picked).toEqual([12]);
+  });
+
+  it('does not present a failed leaderboard as an empty one', () => {
+    const f = TestBed.createComponent(LeaderboardPanel);
+    f.componentRef.setInput('city', 'lviv');
+    f.componentRef.setInput('cityName', 'Львова');
+    f.detectChanges();
+    const request = () => http.expectOne((r) => r.url === '/api/cities/lviv/leaderboard');
+    request().flush(null, { status: 503, statusText: 'Down' });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).not.toContain('Ще немає оцінок');
+    f.nativeElement.querySelector('[role=alert] button').click();
+    f.detectChanges();
+    request().flush([{ rank: 1, id: 1, name: 'Doner', value: 4.8, kind: 'spots' }]);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('[role=alert]')).toBeNull();
+    expect(f.nativeElement.querySelector('.row').textContent).toContain('Doner');
+  });
+
   it('asks the API for Google-only items when the Google filter is chosen', () => {
     vi.useFakeTimers();
     const f = TestBed.createComponent(FeedPanel);

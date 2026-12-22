@@ -78,7 +78,7 @@
         <button type="button" [class.dead]="p.status === 'dead'" (click)="choose(p.id)">
           <kb-ninja [place]="p" />
           <span class="sc" [style.background]="color(p)">{{ p.score != null ? p.score.toFixed(1) : '—' }}</span>
-          <span class="nm">{{ p.name }}</span>
+          <span class="nm">{{ p.name }}@if (street(p.address); as line) {<small>{{ line }}</small>}</span>
         </button>
       }
     </div>

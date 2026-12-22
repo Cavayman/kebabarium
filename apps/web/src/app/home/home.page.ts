@@ -145,6 +145,7 @@ export class HomePage {
     this.selectedId.set(null);
     this.layout.open(id);
   }
+  readonly placesFailed = signal(false);
   readonly mapFailed = signal(false);
   readonly canShowMap = computed(() => !this.mapFailed() &&
     (this.cfg.config()?.mapProvider === 'google' || webglAvailable()));
@@ -203,6 +204,7 @@ export class HomePage {
         if (this.nearby.phase() !== 'idle' && this.nearby.switchingTo !== slug && this.nearby.phase() !== 'pick') this.closeNearby();
       });
       this.places.set([]);
+      this.placesFailed.set(false);
       this.statsLoaded = false;
       this.stats.set(null);
       untracked(() => this.loadPlaces(slug));
@@ -238,9 +240,12 @@ export class HomePage {
     }
     this.api.places(slug, fresh).subscribe({
       next: (places) => {
-        if (request === this.request && this.city() === slug) this.places.set(places);
+        if (request !== this.request || this.city() !== slug) return;
+        this.places.set(places);
+        this.placesFailed.set(false);
       },
-      error: () => { /* Keep the current map during a temporary outage. */ },
+      // Keep the current map during a temporary outage; an empty one needs an explanation.
+      error: () => { if (request === this.request) this.placesFailed.set(!this.places().length); },
     });
   }
 

@@ -29,6 +29,20 @@ button {
   border:1px solid #ffffff20; border-radius:13px; font:inherit; font-weight:700; cursor:pointer; margin-top:7px;
   &:hover, &:focus-visible { border-color:var(--glow); color:var(--glow) }
 }
+.where {
+  display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:12px; font-size:15px;
+  b { color:#8fd98a }
+  .warn { color:#ffb4a2 }
+}
+.act {
+  display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;
+  a, button {
+    margin:0; min-height:44px; padding:12px 14px; border:1px solid var(--accent); border-radius:13px;
+    background:#ffffff0c; color:white; font-weight:700; text-align:center; text-decoration:none;
+    &:hover, &:focus-visible { border-color:var(--glow); color:var(--glow) }
+  }
+  .go { background:var(--acc); border-color:transparent; color:var(--accent-ink); &:hover, &:focus-visible { color:var(--accent-ink); filter:brightness(1.1) } }
+}
 .main { background:linear-gradient(105deg,color-mix(in srgb,var(--accent) 33%,transparent),transparent); border-color:var(--accent) }
 .exit { position:absolute; z-index:1; right:18px; top:12px; pointer-events:auto; text-align:center; padding:0; width:44px; height:44px; border-radius:50%; font-size:25px }
 @media(prefers-reduced-motion:no-preference) {

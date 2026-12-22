@@ -36,6 +36,13 @@
     </section>
   }
 
+  @if (placesFailed()) {
+    <div class="outage glass" role="alert">
+      {{ t('map.failed') }}
+      <button type="button" class="chip" (click)="loadPlaces(city())">{{ t('common.retry') }}</button>
+    </div>
+  }
+
   <kb-launcher [hidePins]="dash()" #launcher [places]="places()" [city]="displayCity()" (launch)="launch($event)" (pick)="searchPick($event)" />
   <kb-navbar (launcher)="launcher.show()" [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()" (chatToggled)="selectedId.set(null)"><kb-account [city]="city()" /></kb-navbar>
 

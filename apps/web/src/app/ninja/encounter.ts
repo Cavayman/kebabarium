@@ -4,6 +4,7 @@ import type { PlaceSummary } from '@kebabarium/shared';
 import { costume, nickname, Ninja } from './ninja';
 import { StageComponent } from './stage.component';
 import { Graphics } from './graphics';
+import { routeUrl, shortAddress } from '../ui/place-text';
 import { PlaceCardComponent } from '../place/place-card.component';
 
 @Component({
@@ -38,14 +39,21 @@ import { PlaceCardComponent } from '../place/place-card.component';
           <div class="rank">✦ @if (place().rank) { № {{ place().rank }} &nbsp; / &nbsp; } {{ place().name }}</div>
           <h2>{{ nickname(place(),t('npc.language')!=='uk') }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
           <small>{{t('npc.age.'+look().age)}} · {{t('npc.reviews')}} · {{place().reviewCount ?? 0}}</small>
+          <div class="where">
+            @if (street(); as line) { <span>{{ line }}</span> }
+            <b [class.warn]="place().status !== 'open'">● {{ t(status()) }}</b>
+          </div>
+          @if (place().status !== 'dead') {
+            <div class="act">
+              <a class="go" [href]="routeUrl(place())" target="_blank" rel="noopener noreferrer">➤ &nbsp; {{ t('card.route') }}</a>
+              <button type="button" (click)="leave('rate')">★ &nbsp; {{ t('card.rate') }}</button>
+            </div>
+          }
           <p aria-live="polite">{{ t('npc.' + line()) }}</p>
           <button #toggle class="main" type="button" (click)="toggleReviews()">❖ &nbsp; {{ t('npc.details') }}</button>
-          <button type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
+          <button class="flip" type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
           @if(skylineEnabled()){
             <button type="button" (click)="leave('skyline')">⌂ &nbsp; {{t('npc.skyline')}}</button>
-          }
-          @if (place().status !== 'dead') {
-            <button type="button" (click)="leave('rate')">★ &nbsp; {{ t('npc.rate') }}</button>
           }
           @if (reply() === 'answers') {
             <button type="button" (click)="reply.set('lines')">↩ &nbsp; {{ t('npc.talk') }}</button>
@@ -95,6 +103,12 @@ export class Encounter {
   readonly rate = output<void>();
   readonly reply = signal<'lines' | 'skills' | 'answers'>('lines');
   readonly nickname=nickname;
+  readonly routeUrl=routeUrl;
+  readonly street=computed(()=>shortAddress(this.place().address));
+  readonly status=computed(()=>{
+    const s=this.place().status;
+    return s==='open'?'card.open':s==='closed_temp'?'card.closedTemp':'card.dead';
+  });
   readonly action=computed(()=>{
     const c=this.look();
     return c.tier==='zombie'?'feed':c.tier==='elite'?'challenge':c.warrior?'train':'recipe';

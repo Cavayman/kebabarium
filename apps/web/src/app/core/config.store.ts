@@ -29,7 +29,7 @@ export class ConfigStore {
 }
 
 /** Genitive city names for "Топ Львова" (uk); English uses nameEn. */
-const GENITIVE: Record<string, string> = { lviv: 'Львова', sumy: 'Сум', kyiv: 'Києва', warszawa:'Варшави', warsaw: 'Варшави', odesa: 'Одеси', kharkiv: 'Харкова' };
+const GENITIVE: Record<string, string> = { lviv: 'Львова', sumy: 'Сум', kyiv: 'Києва', warszawa:'Варшави', warsaw: 'Варшави', odesa: 'Одеси', kharkiv: 'Харкова', ternopil: 'Тернополя', lutsk: 'Луцька' };
 export const localAddress=(s:string|null|undefined,lang:string)=>lang==='pl'?s?.replace(/, Польща$/,', Polska'):s;
 export const localizedCity=(c:City,lang:string)=>lang==='uk'?c.name:
   (lang==='pl' && c.slug==='lviv'?'Lwów':c.nameEn||c.name);

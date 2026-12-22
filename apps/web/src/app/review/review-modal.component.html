@@ -9,11 +9,19 @@
     <div class="sel">
       <input #placeInput id="rv-place" class="field" autocomplete="off" [placeholder]="t('review.placePh')" [value]="query()" (input)="onQuery($any($event.target).value)" />
       @if (suggestions().length) {
-        <ul class="sug glass" role="listbox">
+        <ul class="sug">
           @for (p of suggestions(); track p.id) {
-            <li role="option" (click)="choose(p)">{{ p.name }} <small>{{ p.score?.toFixed(1) ?? '—' }}</small></li>
+            <li>
+              <button type="button" (click)="choose(p)">
+                <span>{{ p.name }}<small>{{ street(p) }}</small></span>
+                <b>{{ p.score?.toFixed(1) ?? '—' }}</b>
+              </button>
+            </li>
           }
         </ul>
+      }
+      @if (selected(); as p) {
+        @if (street(p); as line) { <small class="picked">{{ line }}</small> }
       }
     </div>
 

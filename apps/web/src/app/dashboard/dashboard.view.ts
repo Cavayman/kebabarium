@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ratingColor, type CityStats, type FeedItem, type PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
-import { formatCount, reviewsText } from '../ui/count';
+import { formatCount, reviewsText, spotsText } from '../ui/count';
 import { IconComponent } from '../ui/icon.component';
 import { asTimeLang, reviewTime } from '../ui/time';
 import { buildDashboard, type HistogramBin } from './dashboard.data';
@@ -43,6 +43,10 @@ export class DashboardView {
   color(v: number | null): string {
     return ratingColor(v);
   }
+  spots(n: number): string {
+    return spotsText(this.t, n);
+  }
+
   count(n: number): string {
     return formatCount(this.t, n);
   }

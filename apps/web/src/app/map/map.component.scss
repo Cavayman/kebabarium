@@ -521,10 +521,16 @@ kb-map {
     text-align: center;
   }
 
-  .nm {
+  .nm,
+  .nm small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .nm small {
+    display: block;
+    opacity: 0.7;
+    font-size: 12px;
   }
 }
 
