@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { LangService, type Lang } from '../core/i18n';
@@ -19,6 +19,7 @@ const NICK_RE = /^[\p{L}\p{N}_.-]{3,24}$/u;
   styleUrl: './account.component.scss',
 })
 export class AccountComponent {
+  readonly city=input('lviv');
   protected readonly auth = inject(AuthStore);
   protected readonly langs = inject(LangService);
   private readonly t = inject(TranslocoService);

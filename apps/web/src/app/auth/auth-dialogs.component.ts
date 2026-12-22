@@ -1,7 +1,7 @@
 import { CityDialog } from './city-dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { ApiErrorBody } from '@kebabarium/shared';
 import { ConfigStore } from '../core/config.store';
@@ -31,6 +31,12 @@ export class AuthDialogsComponent {
   private readonly t = inject(TranslocoService);
   private readonly toast = inject(ToastService);
 
+  private router=inject(Router);
+  get origin(){
+    const tree=this.router.parseUrl(this.router.url);
+    const slug=tree.root.children['primary']?.segments[0]?.path;
+    return this.cfg.cities().find(c=>c.slug===slug)?.slug ?? tree.queryParams['city'] ?? 'lviv';
+  }
   readonly nick = signal('');
   readonly nickError = signal<string | null>(null);
   readonly busy = signal(false);
@@ -72,6 +78,7 @@ export class AuthDialogsComponent {
   }
 
   saveNickname(): void {
+    if(this.busy())return;
     const n = this.nick().trim();
     if (!NICK_RE.test(n)) return this.nickError.set(this.t.translate('auth.nickBad'));
     this.busy.set(true);

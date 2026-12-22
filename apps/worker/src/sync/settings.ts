@@ -54,7 +54,7 @@ export const CAP_MAX: Record<string, number> = {
   'threads.search': 3000,
 };
 
-/** Outgoing fetches one hourly run may make (Workers Free allows 50; one is the Threads token refresh). */
+/** Outgoing fetches one scheduled run may make (Workers Free allows 50; one is the Threads token refresh). */
 const HOURLY_FETCH_LIMIT = 48;
 const MAX_KEYWORDS = 12;
 const KEY = 'search';
@@ -89,7 +89,7 @@ export function validateSettings(input: SearchSettings): Validation {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max || (int && !Number.isInteger(v))) return fail(field, `${min}–${max}`);
   }
   if (value.discoveryCallsPerRun + value.refreshPerRun + value.threadsPerRun > HOURLY_FETCH_LIMIT) {
-    return fail('discoveryCallsPerRun', `discovery + refresh + Threads per hour ≤ ${HOURLY_FETCH_LIMIT}`);
+    return fail('discoveryCallsPerRun', `discovery + refresh + Threads per run ≤ ${HOURLY_FETCH_LIMIT}`);
   }
   for (const [sku, max] of Object.entries(CAP_MAX)) {
     const v = input.caps?.[sku];

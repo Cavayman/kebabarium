@@ -9,13 +9,16 @@
     "typecheck": "tsc --noEmit",
     "db:migrate:local": "wrangler d1 migrations apply kebabarium --local --env dev",
     "db:seed:local": "wrangler d1 execute kebabarium --local --env dev --file=seed/dev.sql",
-    "deploy": "npm -w @kebabarium/web run build && wrangler d1 migrations apply kebabarium --remote && wrangler deploy",
+    "deploy": "npm -w @kebabarium/web run build && wrangler d1 migrations apply kebabarium --remote && wrangler deploy && node ../web/scripts/release-assets.mjs remember",
     "check-secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
     "@kebabarium/shared": "*",
+    "@mapbox/vector-tile": "^3.0.0",
     "hono": "^4.13.0",
     "jose": "^6.2.15",
+    "pbf": "^5.1.2",
+    "pmtiles": "^4.5.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

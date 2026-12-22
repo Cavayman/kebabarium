@@ -13,8 +13,9 @@
         <div class="langs seg">
           <button type="button" data-lang="uk" [class.on]="langs.current() === 'uk'" (click)="setLang('uk')">Українська</button>
           <button type="button" data-lang="en" [class.on]="langs.current() === 'en'" (click)="setLang('en')">English</button>
+            <button type="button" data-lang="pl" [class.on]="langs.current() === 'pl'" (click)="setLang('pl')">Polski</button>
         </div>
-        <a class="privacy" routerLink="/privacy" (click)="ui.loginOpen.set(false)">{{ t('privacy.title') }}</a>
+        <a class="privacy" routerLink="/privacy" [queryParams]="{city:origin}" (click)="ui.loginOpen.set(false)">{{ t('privacy.title') }}</a>
       </div>
     </div>
   }
@@ -23,16 +24,17 @@
     <div class="bg">
       <form class="sheet glass" role="dialog" aria-modal="true" (submit)="$event.preventDefault(); saveNickname()">
         <h2>{{ t('auth.nickTitle') }}</h2>
-        <input class="field" name="nickname" maxlength="24" autocomplete="nickname" [value]="nick()" (input)="nick.set($any($event.target).value); nickError.set(null)" />
+        <input class="field" [attr.aria-label]="t('auth.nickTitle')" name="nickname" maxlength="24" autocomplete="nickname" [value]="nick()" (input)="nick.set($any($event.target).value); nickError.set(null)" />
         <p class="muted">{{ t('auth.nickHint') }}</p>
         @if (nickError(); as e) {
           <p class="err" role="alert">{{ e }}</p>
         }
-        <button type="button" class="chip acc save" [disabled]="busy()" (click)="saveNickname()">{{ t('auth.save') }}</button>
+        <button type="submit" class="chip acc save" [disabled]="busy()">{{ t('auth.save') }}</button>
+        <button type="button" class="chip" [disabled]="busy()" (click)="nickError.set(null);ui.nicknameOpen.set(false)">{{t('common.cancel')}}</button>
       </form>
     </div>
   }
-  @if (ui.cityOpen() && auth.me() && !ui.nicknameOpen() && !ui.loginOpen()) {
+  @if (ui.cityOpen() && !ui.nicknameOpen() && !ui.loginOpen()) {
     @defer (on immediate) { <kb-city-dialog /> }
   }
 </ng-container>

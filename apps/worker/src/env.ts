@@ -2,6 +2,8 @@ export interface Env {
   DB: D1Database;
   ASSETS?: Fetcher;
   ENVIRONMENT: 'dev' | 'production';
+  /** Optional dedicated Overpass interpreter URL, controlled by the deployment. */
+  OVERPASS_URL?: string;
   GOOGLE_PLACES_KEY?: string;
   GOOGLE_MAPS_BROWSER_KEY?: string;
   GOOGLE_MAP_ID?: string;

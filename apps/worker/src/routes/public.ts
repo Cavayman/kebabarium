@@ -56,6 +56,7 @@ publicRoutes.get('/cities', async (c) => {
   const body: City[] = cities.map((x) => ({
     id: x.id,
     slug: x.slug,
+    country: x.country,
     name: x.name,
     nameEn: x.nameEn,
     center: { lat: x.centerLat, lng: x.centerLng },

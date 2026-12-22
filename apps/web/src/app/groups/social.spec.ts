@@ -85,7 +85,12 @@ describe('Social game', () => {
     });
     await start;
     expect(c.welcome()).toBe(87000);
+    f.componentRef.setInput('active',false);
+    f.detectChanges();
     document.dispatchEvent(new Event('visibilitychange'));
+    http.expectNone('/api/player/start');
+    f.componentRef.setInput('active',true);
+    f.detectChanges();
     expect(c.welcome()).toBe(0);
     const resumed = c.save();
     http.expectOne('/api/player/start').flush({

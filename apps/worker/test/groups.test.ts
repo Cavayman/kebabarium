@@ -21,6 +21,51 @@ async function login(sub: string, cookie = '') {
   });
   return cookieFrom(r, 'kb_session')!;
 }
+it('keeps visit marks private and counts one published text per place regardless of stars',async()=>{
+  await seedDev();
+  const cookie=await login('traveller');
+  const p=await req(cookie,'/player/start','POST',{});
+  const stamp='/player/stamps/1';
+  await req(cookie,stamp,'PUT',{visit:true,lat:0},400);
+  await req(cookie,'/player/stamps/999999','PUT',{visit:true},404);
+  for(const payload of [{},{visit:true},{visit:true},{}]) await req(cookie,stamp,'PUT',payload);
+  const read=()=>req(cookie,'/player');
+  expect((await read()).items).toEqual([expect.objectContaining({id:1,visited:1,reviewed:0})]);
+  await env.DB.prepare("INSERT INTO ratings(user_id,place_id,stars,text,is_anonymous,weight,status) VALUES(?,1,1,'cold',0,1,'published')").bind(p.id).run();
+  for(const stars of [1,5]){
+    await env.DB.prepare('UPDATE ratings SET stars=? WHERE user_id=?').bind(stars,p.id).run();
+    expect((await read()).items).toEqual([expect.objectContaining({id:1,visited:1,reviewed:1})]);
+  }
+  await env.DB.prepare("UPDATE ratings SET status='held' WHERE user_id=?").bind(p.id).run();
+  expect((await read()).items[0].reviewed).toBe(0);
+  expect((await read()).cuts).toBe(p.cuts);
+  expect((await req(await login('other-traveller'),'/player')).items).toEqual([]);
+});
+it('returns private launcher counters without message bodies, own messages or settlement',async()=>{
+  await seedDev();
+  const a=await login('widget-a'), b=await login('widget-b'), outsider=await login('widget-c');
+  expect(await req('', '/player/launcher')).toBeNull();
+  const game=await req(a,'/player/start','POST',{});
+  const {id}=await req(a,'/groups','POST',{name:'Grill'},201);
+  const url='/groups/'+id;
+  const {invite}=await req(a,url);
+  await req(b,'/groups/join','POST',{invite});
+  const other=await req(b,'/player');
+  await env.DB.prepare('UPDATE players SET auto=1,paid_at=unixepoch()-65 WHERE user_id=?').bind(game.id).run();
+  await env.DB.prepare("INSERT INTO room_messages(group_id,author,message) VALUES(?,?,'private'),(?,?,'mine')").bind(id,other.id,id,game.id).run();
+  const res=await SELF.fetch('http://kb.test/api/player/launcher',{headers:{Cookie:a}});
+  expect(res.headers.get('Cache-Control')).toContain('no-store');
+  const view:any=await res.json();
+  expect(view.game.cuts).toBe(game.cuts);
+  expect(view.game.serverTime-view.game.paidAt).toBeGreaterThanOrEqual(65);
+  expect(view.rooms[0].ids).toHaveLength(1);
+  expect(view.peers.map((p:{id:number})=>p.id)).toEqual([other.id]);
+  expect(JSON.stringify(view)).not.toContain('private');
+  expect(await req(outsider,'/player/launcher')).toMatchObject({rooms:[],peers:[]});
+  await env.DB.prepare('UPDATE friend_groups SET locked=1 WHERE id=?').bind(id).run();
+  expect(await req(a,'/player/launcher')).toMatchObject({rooms:[],peers:[]});
+});
+
 it('keeps the board private, rates once per member, supports moderation and revocation', async () => {
   await seedDev();
   const a = await login('host'),
@@ -116,7 +161,7 @@ it('limits guest privileges, links progress, keeps splits private and checks roo
   await req(a, '/player', 'PUT', { revision: 0, delta: 1, skin: 3 }, 409);
   await req(a, '/player', 'PUT', { revision: 0, delta: 4, skin: 1 });
   await req(a, '/player', 'PUT', { revision: 0, delta: 4, skin: 1 }, 409);
-  await req(a, '/player/stamps/1', 'PUT', {});
+  await req(a, '/player/stamps/1', 'PUT', {visit:true});
   const { id } = await req(a, '/groups', 'POST', { name: 'Appa club', slug: 'appa-club' }, 201);
   const url = '/groups/' + id,
     path = url + '/activity',
@@ -161,7 +206,7 @@ it('limits guest privileges, links progress, keeps splits private and checks roo
   });
   const linked = cookieFrom(login, 'kb_session')!;
   expect((await req(linked, '/player')).cuts).toBe(4);
-  expect((await req(linked, '/player')).items).toHaveLength(1);
+  expect((await req(linked, '/player')).items).toEqual([expect.objectContaining({id:1,visited:1})]);
   expect((await req(linked, url)).invite).toBe(invite);
   await req(a, url, 'GET', undefined, 401);
   await act(linked, { ...accept, state: 'paid' });

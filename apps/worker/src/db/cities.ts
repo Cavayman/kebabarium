@@ -8,10 +8,12 @@ export interface CityRow {
   zoom: number;
   bbox: [number, number, number, number];
   active: boolean;
+  country?: string;
+  searchTerms?: string|null;
 }
 
 const SELECT = `SELECT id, slug, name, name_en AS nameEn, center_lat AS centerLat, center_lng AS centerLng,
-  zoom, bbox_json AS bboxJson, active FROM cities`;
+  zoom, bbox_json AS bboxJson, active, country, search_terms AS searchTerms FROM cities`;
 
 type Raw = Omit<CityRow, 'bbox' | 'active'> & { bboxJson: string; active: number };
 const map = (r: Raw): CityRow => {

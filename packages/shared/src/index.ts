@@ -1,4 +1,5 @@
 export * from './types';
+export * from './discovery';
 export * from './scale';
 export * from './scoring';
 export const grillCosts = { auto: [10, 50, 200, 800, 3200], power: [20, 80, 320, 1280, 5120],

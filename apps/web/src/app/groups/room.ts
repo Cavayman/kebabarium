@@ -1,3 +1,4 @@
+import { LauncherActivity } from '../nav/launcher-activity';
 import { ChatPoll } from '../core/chat-poll';
 import { Component, ChangeDetectionStrategy, computed, signal, input, inject, effect, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -45,6 +46,7 @@ export function amount(text: string) {
 })
 export class RoomPanel {
   readonly upcoming = output<Activity['plans'][number] | null>();
+  readonly active = input(true);
   readonly mode = input.required<string>();
   readonly group = input.required<string>();
   readonly owner = input.required<number>();
@@ -82,12 +84,26 @@ export class RoomPanel {
   readonly messages = computed(() => [...(this.data()?.messages ?? [])].reverse());
   readonly erase = signal(0);
   private stream = viewChild<ElementRef<HTMLElement>>('stream');
+  private activity=inject(LauncherActivity);
+  markRead(){
+    const el=this.stream()?.nativeElement;
+    if(!el || document.hidden || this.mode()!=='talk' || !el.clientHeight ||
+      el.scrollHeight-el.scrollTop-el.clientHeight>4 || document.querySelector('dialog[open]'))return;
+    const bounds=el.getBoundingClientRect();
+    if(bounds.bottom<0 || bounds.top>window.innerHeight)return;
+    const last=this.data()?.messages[0];
+    if(last)this.activity.seen(this.me(),this.group(),last.id);
+  }
   private seq = 0;
   private poll?: ChatPoll;
   private scrollToRecent(force = false) {
     const el = this.stream()?.nativeElement;
     if (el && (force || el.scrollHeight - el.scrollTop - el.clientHeight < 70))
-      requestAnimationFrame(() => (el.scrollTop = el.scrollHeight));
+      requestAnimationFrame(() => {
+        if(el!==this.stream()?.nativeElement)return;
+        el.scrollTop=el.scrollHeight;
+        this.markRead();
+      });
   }
   private nonce = '';
   private previous = '';
@@ -95,7 +111,15 @@ export class RoomPanel {
     return '/api/groups/' + this.group() + '/activity';
   }
   constructor() {
+    effect(clean=>{
+      const el=this.stream()?.nativeElement;
+      if(!el || typeof IntersectionObserver==='undefined')return;
+      const observer=new IntersectionObserver(()=>this.markRead());
+      observer.observe(el);
+      clean(()=>observer.disconnect());
+    });
     effect((clean) => {
+      if (!this.active()) return;
       const mode = this.mode();
       this.group();
       // Linking a guest changes message ownership even when the room stays mounted.

@@ -158,7 +158,7 @@
     }
   } @else if (mode() === 'talk') {
     <section class="thread glass">
-      <div #stream class="stream" role="log" [attr.aria-label]="t('talk')">
+      <div #stream class="stream" (scroll)="markRead()" (document:visibilitychange)="markRead()" (click)="markRead()" role="log" [attr.aria-label]="t('talk')">
         @for (msg of messages(); track msg.id) {
           <article class="bubble" [class.mine]="me() === msg.author">
             @if (me() !== msg.author) {

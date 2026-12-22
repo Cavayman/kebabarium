@@ -138,6 +138,7 @@
             <kb-arcade-gear aria-hidden="true" [lava]="lava()" [solar]="solar()" [kitsune]="kitsune()" [hot]="heat() >= 5"/>
           }
           <canvas #grill [hidden]="!grilled()"></canvas>
+          @if(activeBuddy(); as buddy){<kb-buddy class="sidekick" [id]="buddy" [hot]="streak()>0"/>}
           @if (!grilled()) {
             <span class="fallback">🥙</span>
           }
@@ -253,6 +254,7 @@
               : t('tapHint')
         }}</small>
       </section>
+      @if(active() && !welcome() && p.cuts<100){<kb-first-tip kind="grill" />}
       <section class="glass shop">
         <div class="line">
           <h2>{{ t('shop') }}</h2>
@@ -348,7 +350,7 @@
           }
           @if (league() === 'friends' && top().length === 1) {
             <p>{{ t('noPeers') }}</p>
-            <a class="chip acc" routerLink="/groups">{{ t('mine') }} ↗</a>
+            <a class="chip acc" routerLink="/groups" [queryParams]="{city:city}">{{ t('mine') }} ↗</a>
           }
           @for (row of top(); track $index) {
             <div class="racer" [class.myRow]="row.mine">
@@ -416,18 +418,41 @@
         </div>
       </section>
     } @else {
-      <section class="glass">
+      <section class="glass passport">
+        @if(stampPlace();as d){
+          <div class="destination">
+            <h2>{{d.name}}</h2>
+            <div class="choices">
+              <button class="chip" [disabled]="busy() || !!current()" (click)="collect()">{{current()?'✓ '+t('quest.inBook'):'＋ '+t('quest.save')}}</button>
+              <button class="chip acc" [disabled]="busy() || !!current()?.visited" (click)="collect(true)">{{current()?.visited?'✓ '+t('quest.visited'):'◎ '+t('quest.here')}}</button>
+            </div>
+            @if(!current()?.visited){<p>{{t('quest.geo')}}</p>}
+            @if(!current()?.reviewed){
+              <a [routerLink]="['/',city,'place',d.id]" [queryParams]="{review:1}">{{t('quest.write')}} →</a>
+            }
+          </div>
+        }
+        <div role="status">@if(note()){ {{t('quest.'+note())}} }</div>
+        <h2>{{t('quest.title')}}</h2>
+        <div class="buddies">
+          @for (b of buddies(); track b.id){
+            <button type="button" [disabled]="!b.open" [class.chosen]="activeBuddy()===b.id" (click)="equip(b.id)">
+              <kb-buddy [id]="b.id"/>
+              <strong>{{t('quest.'+b.id)}}</strong>
+              <span>{{t('quest.'+b.id+'Goal')}}</span>
+              <b>{{b.open?(activeBuddy()===b.id?'✓ '+t('quest.play'):t('quest.pick')+' →'):b.count+' / '+b.need}}</b>
+            </button>
+          }
+        </div>
+        @if(activeBuddy()){<button class="solo" (click)="equip('none')">{{t('quest.solo')}}</button>}
         <h2>{{ t('collection') }} · {{ p.items.length }}</h2>
         <p>{{ t('stampHint') }}</p>
-        @if (stampName()) {
-          <button class="chip acc" [disabled]="busy()" (click)="collect()">
-            ＋ {{ t('stamp') }} · {{ stampName() }}
-          </button>
-        }
-        @for (i of p.items; track i.id) {
-          <a class="stamp" [routerLink]="['/', i.city, 'place', i.id]"><b>✦</b> {{ i.name }} ↗</a>
-        } @empty {
-          <a class="chip acc" [routerLink]="['/', city]">{{ t('map') }}</a>
+        <a class="chip" [routerLink]="['/',city]">{{ t('map') }} ↗</a>
+        @for(i of p.items;track i.id){
+          <a class="stamp" [routerLink]="['/',i.city,'place',i.id]">✦ {{i.name}} ↗
+            @if(i.visited){<small>✓ {{t('quest.visited')}}</small>}
+            @if(i.reviewed){<small>✓ {{t('quest.review')}}</small>}
+          </a>
         }
       </section>
     }

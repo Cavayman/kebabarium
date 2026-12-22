@@ -24,7 +24,10 @@
   position: absolute;
   right: 0;
   top: 44px;
-  width: 270px;
+  width: min(270px,calc(100vw - 42px));
+  max-height: calc(100dvh - 90px);
+  overflow-y:auto;
+  background:#1a191ff5;
   padding: 8px;
   border-radius: 18px;
   display: flex;
@@ -62,6 +65,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.row .seg button{padding-inline:6px;font-size:12px}
 .row {
   padding: 6px 10px;
   font-size: 12px;

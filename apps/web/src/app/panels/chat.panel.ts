@@ -24,6 +24,7 @@ const KNOWN_ERRORS = ['chat_cooldown', 'rate_limited', 'links_not_allowed', 'nic
   styleUrl: './chat.panel.scss',
 })
 export class ChatPanel {
+  readonly active = input(true);
   readonly city = input.required<string>();
 
   readonly items = signal<ChatMessage[]>([]);
@@ -43,6 +44,7 @@ export class ChatPanel {
 
   constructor() {
     effect(() => {
+      if (!this.active()) return this.stop();
       const city = this.city();
       this.auth.me(); // reload when the viewer signs in or out: canPost and "own" depend on it
       untracked(() => this.start(city));

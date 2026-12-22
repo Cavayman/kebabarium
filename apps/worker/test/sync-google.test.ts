@@ -260,6 +260,19 @@ describe('discovery', () => {
 });
 
 describe('refresh', () => {
+  it('only pulls pending ratings in the requested city and bounds the final scan chunk',async()=>{
+    const city=(await getCityBySlug(env.DB,'lviv'))!;
+    const scan=fakeFetch(()=>({}));
+    const result=await runDiscovery(env.DB,genv(),city,newStats(),scan.f,40,undefined,1);
+    expect(result.done).toBe(1);
+    expect(scan.calls).toHaveLength(1);
+    await env.DB.prepare("UPDATE places SET google_last_synced_at='2026-01-01'").run();
+    await env.DB.prepare("UPDATE places SET google_place_id='gp-4',google_last_synced_at=NULL,status='open' WHERE id=4").run();
+    const {f,calls}=fakeFetch(()=>({rating:4.1}));
+    for(const scope of [99999,city.id,city.id])await runRefresh(env.DB,genv(),newStats(),f,40,undefined,scope);
+    expect(calls).toHaveLength(1);
+  });
+
   it('updates ratings, stores reviews and marks permanently closed places dead', async () => {
     await env.DB.prepare(`UPDATE places SET google_place_id = 'gp-4', google_last_synced_at = NULL WHERE id = 4`).run();
     await env.DB.prepare(`UPDATE places SET google_last_synced_at = '2000-01-01T00:00:00.000Z' WHERE google_place_id IS NOT NULL AND id != 4`).run();

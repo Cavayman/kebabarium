@@ -13,6 +13,20 @@
   height: 100%;
   overflow: hidden;
 }
+@media(min-width:1120px){
+  .app:not(:has(.social)):has(kb-launcher .pins) .reset {top:120px}
+}
+kb-first-tip {
+  position:absolute;z-index:5;left:50%;translate:-50% 0;width:min(300px,94%);
+  bottom:calc(100px + var(--map-clearance));
+  @media(max-width:1040px){bottom:calc(134px + var(--map-clearance))}
+  @media(max-height:490px){display:none}
+}
+.stats-view {
+  .social, kb-chat-panel {display:none}
+  kb-dashboard {bottom:calc(var(--map-clearance) + 60px)}
+  kb-dock {bottom:calc(var(--map-clearance) - 12px)}
+}
 .reset {
   position: absolute;
   left: 50%;

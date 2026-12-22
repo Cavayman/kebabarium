@@ -38,7 +38,7 @@
         <p class="err">{{ err }}</p>
       }
     } @else if (auth.me()) {
-      <p class="signin">{{ t('chat.needNick') }} <a routerLink="/me">{{ t('chat.toProfile') }}</a></p>
+      <p class="signin">{{ t('chat.needNick') }} <a routerLink="/me" [queryParams]="{city:city()}">{{ t('chat.toProfile') }}</a></p>
     } @else {
       <p class="signin">{{ t('chat.signIn') }}</p>
     }

@@ -55,6 +55,7 @@
       </div>
     </section>
 
+    @if(d.districts.length){
     <section class="card">
       <h2><kb-icon name="pin" [size]="15" />{{ t('dash.districts') }}</h2>
       <p class="hint">{{ t('dash.districtsHint') }}</p>
@@ -71,6 +72,7 @@
         }
       </ul>
     </section>
+    }
 
     <section class="card">
       <h2><kb-icon name="chat" [size]="15" />{{ t('dash.discussed') }}</h2>

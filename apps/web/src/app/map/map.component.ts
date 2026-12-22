@@ -18,6 +18,7 @@ import {
 import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
+import { ClusterMotion } from './cluster-motion';
 import { Radar } from './radar';
 import { Ninja } from '../ninja/ninja';
 import { StageComponent, type Actor } from '../ninja/stage.component';
@@ -96,7 +97,11 @@ export class MapComponent {
     }
     return figures;
   });
-  readonly figuresReady = signal(false);
+  private motion = new ClusterMotion();
+  private settle = 0;
+  private readonly animated = signal<Actor[] | null>(null);
+  readonly rendered = computed(() => this.animated() ?? this.figures());
+  readonly lightweight = computed(() => this.stage()?.lightweight() ?? false);
   readonly hasNinjas = computed(()=>this.useColumns() && this.places().length>0);
   private mapDestroyed=false;
   private groupLeads = new Map<number,number>();
@@ -174,6 +179,7 @@ export class MapComponent {
       document.removeEventListener('visibilitychange', resume);
       document.removeEventListener('keydown', onKey);
       cancelAnimationFrame(this.frame);
+      cancelAnimationFrame(this.settle);
       this.offMove?.();
       this.radar?.hide();
       this.provider?.destroy();
@@ -183,7 +189,7 @@ export class MapComponent {
   private async init(): Promise<void> {
     try {
       const p = await this.factory(this.providerKind(), this.config());
-      await p.init(this.mapEl().nativeElement, this.city());
+      await p.init(this.mapEl().nativeElement, this.city(), this.useColumns());
       this.provider = p;
 
       this.cityId = this.city().id;
@@ -213,7 +219,7 @@ export class MapComponent {
       this.offMove = p.onMove(() => {
         if (!this.useColumns()) return this.scheduleLabels();
         this.refreshLabels();
-        this.stage()?.syncCamera(this.figures(),this.proximity(),this.dimmed());
+        this.stage()?.syncCamera(this.rendered(),this.proximity(),this.dimmed());
         this.scheduleLabels(true);
       });
       this.radar = new Radar(p, this.overlayEl().nativeElement, item => {
@@ -235,6 +241,7 @@ export class MapComponent {
     if (!this.useColumns()) {
       this.shownById.clear();
       this.ninjas.set([]);
+      this.resetMotion();
       this.provider!.setPlaces([]);
       this.picker.set(null);
       return;
@@ -381,6 +388,34 @@ export class MapComponent {
     return Math.min(158,Math.max(42,46+(z-12)*9)+Math.max(0,z-15.5)*32);
   }
 
+  private resetMotion() {
+    cancelAnimationFrame(this.settle);
+    this.animated.set(null);
+    this.motion = new ClusterMotion();
+  }
+
+  private animateGroups(groups:NinjaMarker[], provider:MapProvider) {
+    cancelAnimationFrame(this.settle);
+    if (!groups.length || this.lightweight() || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      this.resetMotion();
+      return;
+    }
+    const projected = new Map<number,{x:number;y:number}>();
+    for (const g of groups) projected.set(g.place.id,g);
+    const actors=this.motion.layout(groups, id=>{
+      const place=this.shownById.get(id);
+      return projected.get(id) ?? (place ? provider.project(place) : undefined);
+    }, performance.now());
+    this.animated.set(actors);
+    // Camera callbacks drive the transition while moving. Finish the last
+    // split without recalculating geometry or asking the provider to repaint.
+    const finish=()=>{
+      this.animated.set(this.motion.sample(performance.now()));
+      if (this.motion.active) this.settle=requestAnimationFrame(finish);
+    };
+    if (this.motion.active) this.settle=requestAnimationFrame(finish);
+  }
+
   private scheduleLabels(projected=false): void {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
@@ -414,18 +449,19 @@ export class MapComponent {
     // its neighbours. A small dead band absorbs projection rounding during zoom.
     const groups: NinjaMarker[] = [];
     const leads = new Map<number,number>();
-    const buckets=new Map<number,NinjaMarker[]>();
+    const plane=p.groupingPlane?.();
+    const buckets=new Map<number,{anchor:{x:number;y:number};marker:NinjaMarker}[]>();
     const band=size*1.3;
     const dimmed=this.dimmed();
     for (const place of this.orderedNinjas) {
-      const {x,y} = p.project(place);
+      const {x,y} = plane ? plane(place) : p.project(place);
       if (!Number.isFinite(x+y) || (x===-9999 && y===-9999)) continue;
       const previous=this.groupLeads.get(place.id);
       const row=Math.floor(y/band);
-      const clash = buckets.get(row)?.find(n => {
+      const clash = buckets.get(row)?.find(({marker:n,anchor}) => {
         const slack = previous===n.place.id ? 1.11 : previous!=null ? .95 : 1;
-        return Math.abs(n.x-x)<size*.72*slack && Math.abs(n.y-y)<size*1.15*slack;
-      });
+        return Math.abs(anchor.x-x)<size*.72*slack && Math.abs(anchor.y-y)<size*1.15*slack;
+      })?.marker;
       if (clash) {
         clash.ids.push(place.id);
         if(dimmed.has(clash.place.id) && !dimmed.has(place.id)) {
@@ -437,22 +473,40 @@ export class MapComponent {
       else {
         const marker:NinjaMarker={place,x,y,size,ids:[place.id],preview:[],countOnly:false};
         groups.push(marker);
-        // A muted lead may move by a band when an active result takes its place.
-        const radius=dimmed.has(place.id)?2:1;
+        const entry={anchor:{x,y},marker};
+        // The grouping anchor stays fixed even if a search promotes another member.
+        const radius=1;
         for(let r=row-radius;r<=row+radius;r++){
           const bucket=buckets.get(r);
-          if(bucket) bucket.push(marker);
-          else buckets.set(r,[marker]);
+          if(bucket) bucket.push(entry);
+          else buckets.set(r,[entry]);
         }
       }
     }
     for(const group of groups) for(const id of group.ids) leads.set(id,group.place.id);
     this.groupLeads=leads;
+    if(plane) for(const group of groups) {
+      const point=p.project(group.place);
+      group.x=point.x;
+      group.y=point.y;
+    }
     const actors=groups.filter(({x,y})=>x >= -size && x <= width+size && y >= -size*.4 && y <= height+size*1.65);
     for(const marker of actors){
       if(marker.ids.length===1) continue;
       const {x,y,ids,preview}=marker;
       const trio=ids.length>=3;
+      // At street scale there is room for two rows, even at a shared address.
+      if(ids.length>3 && size>=70){
+        marker.countOnly=true;
+        const members=ids.slice().sort((a,b)=>Number(dimmed.has(a))-Number(dimmed.has(b))).slice(0,6);
+        const cols=Math.ceil(members.length/2);
+        members.forEach((id,i)=>{
+          const row=i<cols?0:1, count=row?members.length-cols:cols;
+          const dx=(i%cols-(count-1)/2)*.29;
+          preview.push({place:this.shownById.get(id)!,x:x+dx*size,y:y-12-(1-row)*size*.4,size:size*.47});
+        });
+        continue;
+      }
       marker.countOnly=ids.length>3 || (trio && size<70);
       const foot=Math.max(.075, 10/size);
       // Keep the lead branch centred in the back row of a trio.
@@ -472,6 +526,7 @@ export class MapComponent {
       if(trio) [preview[0],preview[1]]=[preview[1]!,preview[0]!];
     }
     this.ninjas.set(actors);
+    this.animateGroups(actors,p);
     const top = this.top();
     const moved = this.movedPlaces();
     const label = (x: PlaceSummary, dead: boolean): Label => {

@@ -78,10 +78,10 @@ describe('search settings tab', () => {
     expect(el(f, '[data-status]').textContent).toContain('Збережено');
   });
 
-  it('warns when the hourly refresh would run out of the monthly cap', () => {
+  it('warns when the scheduled refresh would run out of the monthly cap', () => {
     const f = render();
     const num = el(f, '[data-num="refreshPerRun"]') as HTMLInputElement;
-    num.value = '3';
+    num.value = '8';
     num.dispatchEvent(new Event('input'));
     f.detectChanges();
     expect(el(f, '[data-proj="refreshPerRun"]').classList).toContain('warn');

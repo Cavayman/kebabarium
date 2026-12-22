@@ -9,7 +9,7 @@
   "assets": {
     "directory": "../web/dist/web/browser",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "none",
     "run_worker_first": [
       "/api/*", "/__scheduled", "/", "/lviv", "/sumy", "/cut",
       "/lviv/place/*", "/sumy/place/*", "/sitemap.xml", "/.well-known/ard.json",
@@ -19,7 +19,7 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "kebabarium", "database_id": "4f50f9c0-d2c0-4d38-9976-7b8038522c57", "migrations_dir": "migrations" }
   ],
-  "triggers": { "crons": ["0 * * * *", "*/10 * * * *"] },
+  "triggers": { "crons": ["0 */6 * * *", "*/10 * * * *"] },
   "observability": { "enabled": true },
   "vars": { "ENVIRONMENT": "production" },
   "env": {

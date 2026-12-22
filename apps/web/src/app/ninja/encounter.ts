@@ -4,33 +4,42 @@ import type { PlaceSummary } from '@kebabarium/shared';
 import { costume, nickname, Ninja } from './ninja';
 import { StageComponent } from './stage.component';
 import { Graphics } from './graphics';
+import { PlaceCardComponent } from '../place/place-card.component';
 
 @Component({
   selector: 'kb-encounter',
-  imports: [Ninja, StageComponent, TranslocoDirective],
+  imports: [Ninja, StageComponent, TranslocoDirective, PlaceCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './encounter.scss',
   template: `
     <dialog #scene [attr.aria-label]="place().name" [style.--accent]="look().color"
-      [style.--glow]="look().light" [class.leaving]="leaving()" (cancel)="$event.preventDefault(); leave()" (click)="backdrop($event)">
-      <div class="stage" *transloco="let t">
+      [style.--glow]="look().light" [class.leaving]="leaving()" (cancel)="$event.preventDefault(); reviews() ? toggleReviews() : leave()" (click)="backdrop($event)">
+      <div class="stage" [class.reading]="reviews()" *transloco="let t">
         <button class="exit" type="button" (click)="leave()" [attr.aria-label]="t('layout.close')">×</button>
         <div class="art" #art (pointerdown)="begin($event)" (pointermove)="rotate($event)"
           (pointerup)="drag=null" (pointercancel)="drag=null">
 
           @if (graphics.monitor()) { <span class="fps">{{graphics.rates().portrait}} FPS</span> }
-          <kb-stage [actors]="actors()" [portrait]="true" [casting]="casting()" [yaw]="yaw()" (active)="ready.set($event)" />
-          @if (!ready()) { <kb-ninja [place]="place()" [casting]="casting()" /> }
+          <kb-stage #portraitStage [actors]="actors()" [portrait]="true" [casting]="casting()" [yaw]="yaw()" (active)="ready.set($event)" />
+          @if (portraitStage.lightweight()) { <kb-ninja [place]="place()" [casting]="casting()" /> }
           @if (ready()) {
             <button class="turn" [attr.aria-label]="t('npc.turn')" (click)="yaw.update(halfTurn)">⟳</button>
           }
         </div>
+        @if (reviews()) {
+          <section class="panel">
+            <button #toggle class="return" type="button" (click)="toggleReviews()">
+              ← &nbsp; {{ t('groups.back') }} · {{ nickname(place(),t('npc.language')!=='uk') }}
+            </button>
+            <kb-place-card [embedded]="true" [placeId]="place().id" [city]="city()" [champion]="champion()" (rate)="leave('rate')" />
+          </section>
+        } @else {
         <section>
           <div class="rank">✦ @if (place().rank) { № {{ place().rank }} &nbsp; / &nbsp; } {{ place().name }}</div>
-          <h2>{{ nickname(place(),t('npc.language')==='en') }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
+          <h2>{{ nickname(place(),t('npc.language')!=='uk') }} <small>★ {{ place().score?.toFixed(1) ?? '—' }}</small></h2>
           <small>{{t('npc.age.'+look().age)}} · {{t('npc.reviews')}} · {{place().reviewCount ?? 0}}</small>
           <p aria-live="polite">{{ t('npc.' + line()) }}</p>
-          <button class="main" type="button" (click)="leave('details')">❖ &nbsp; {{ t('npc.details') }}</button>
+          <button #toggle class="main" type="button" (click)="toggleReviews()">❖ &nbsp; {{ t('npc.details') }}</button>
           <button type="button" (click)="cast()">✧ &nbsp; {{ t('npc.cast') }}</button>
           @if(skylineEnabled()){
             <button type="button" (click)="leave('skyline')">⌂ &nbsp; {{t('npc.skyline')}}</button>
@@ -44,6 +53,7 @@ import { Graphics } from './graphics';
             <button type="button" (click)="reply.set('answers')">✦ &nbsp; {{ t('npc.'+action()) }}</button>
           }
         </section>
+        }
       </div>
     </dialog>
   `,
@@ -70,7 +80,16 @@ export class Encounter {
     if(this.drag) this.yaw.set(this.drag.yaw+(e.clientX-this.drag.x)*.019);
   }
   readonly closed = output<void>();
-  readonly details = output<void>();
+  readonly city = input('lviv');
+  readonly champion = input(false);
+  readonly reviews = signal(false);
+  private readonly toggle = viewChild<ElementRef<HTMLButtonElement>>('toggle');
+
+  toggleReviews() {
+    if (this.leaving()) return;
+    this.reviews.update(open => !open);
+    requestAnimationFrame(() => this.toggle()?.nativeElement.focus({preventScroll:true}));
+  }
   readonly skylineEnabled=input(false);
   readonly skyline=output<void>();
   readonly rate = output<void>();
@@ -117,7 +136,7 @@ export class Encounter {
     return `translate(${o.x-rect.x-rect.width/2}px,${o.y-rect.y-rect.height/2}px) scale(${scale})`;
   }
 
-  leave(action:'closed'|'details'|'rate'|'skyline'='closed') {
+  leave(action:'closed'|'rate'|'skyline'='closed') {
     if (this.leaving()) return;
     this.leaving.set(true);
     const art=this.art()?.nativeElement;

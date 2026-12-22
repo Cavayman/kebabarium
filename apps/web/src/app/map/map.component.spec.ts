@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { City, PlaceSummary } from '@kebabarium/shared';
+import { By } from '@angular/platform-browser';
+import { StageComponent } from '../ninja/stage.component';
 import { MapComponent } from './map.component';
 import { provideTestI18n } from '../core/testing';
 import { MAP_PROVIDER_FACTORY } from './map-provider';
@@ -149,6 +151,31 @@ describe('MapComponent', () => {
     expect(fixture.componentInstance.ninjas().map(n=>n.ids)).toEqual([[1],[2]]);
   });
 
+  it('keeps groups stable when screen distances change with perspective during a pan',()=>{
+    const el=fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el,{clientWidth:{value:400},clientHeight:{value:600}});
+    let gap=20;
+    Object.assign(fake,{groupingPlane:()=> (c:{lng:number})=>({x:c.lng>24.1?25:0,y:200})});
+    fake.project=c=>({x:100+(c.lng>24.1?gap:0),y:gap*2});
+    fixture.componentRef.setInput('places',[place(1,4,{rank:1}),place(2,4,{rank:2,lng:24.2})]);
+    fixture.detectChanges();
+    for(gap of [20,52,19,48]){
+      fake.fireMove();
+      expect(fixture.componentInstance.ninjas().map(n=>[n.ids,n.y])).toEqual([[[1,2],gap*2]]);
+    }
+  });
+
+  it('shows all six neighbouring wraps at street scale without dropping any picker IDs',()=>{
+    const el=fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el,{clientWidth:{value:400},clientHeight:{value:600}});
+    fake.z=17;
+    fake.project=()=>({x:180,y:250});
+    fixture.componentRef.setInput('places',Array.from({length:6},(_,i)=>place(i+1,4)));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.ninjas()[0]?.ids).toHaveLength(6);
+    expect(new Set(fixture.componentInstance.figures().map(a=>a.place.id)).size).toBe(6);
+  });
+
   it('projects NPCs during the camera callback and bounds their screen size', () => {
     const el=fixture.nativeElement.querySelector('.kb-map-canvas');
     Object.defineProperties(el,{clientWidth:{value:800},clientHeight:{value:2000}});
@@ -160,6 +187,21 @@ describe('MapComponent', () => {
       return fixture.componentInstance.ninjas()[0]!.size;
     });
     expect(sizes).toEqual([42,46,50.5,55,158]);
+  });
+
+  it('only mounts lightweight mascots on an explicit compatibility fallback', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, {clientWidth:{value:800},clientHeight:{value:2000}});
+    fixture.componentRef.setInput('places', [place(2,4)]);
+    fixture.detectChanges();
+    const stage:StageComponent = fixture.debugElement.query(By.directive(StageComponent)).componentInstance;
+    stage.lightweight.set(false);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.kb-npc');
+    expect(button.querySelector('kb-ninja')).toBeNull();
+    stage.lightweight.set(true);
+    fixture.detectChanges();
+    expect(button.querySelector('kb-ninja')).toBeTruthy();
   });
 
   it('draws all NPCs once and keeps them when rankings change', () => {

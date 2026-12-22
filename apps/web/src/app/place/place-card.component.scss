@@ -13,7 +13,7 @@
 .card {
   position: relative;
   width: 344px;
-  &:not(.full) {
+  &:not(.full):not(.embedded) {
     max-height: min(460px, calc(100dvh - 90px));
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -102,9 +102,18 @@ h3 {
   gap: 6px;
   padding-right: 4px;
 }
-.full .revs {
-  max-height: none;
+.full {
+  .row {padding-right:0}
+  h3 {font:700 clamp(17px,3vw,22px) var(--font-display)}
+  .revs {max-height:none;gap:10px;padding:0}
+  .rv {padding:12px 14px;border-radius:14px}
+  .rv p {font-size:14px;line-height:1.55;margin-top:6px}
+  .rv .h {font-size:12px}
+  .cta {display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px}
+  .cta .chip {height:auto;min-height:44px;padding:6px 8px;text-align:center;white-space:normal}
 }
+.rv .h {flex-wrap:wrap;overflow-wrap:anywhere}
+.rv .h .when {margin-left:auto}
 .rv {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 12px;
@@ -185,7 +194,7 @@ div.status {
   }
 }
 @media (max-width: 560px) {
-  .card:not(.full) {
+  .card:not(.full):not(.embedded) {
     max-height: min(68dvh, 540px);
     padding: 16px;
     border-radius: 24px;
@@ -193,4 +202,12 @@ div.status {
     .close { width: 40px; height: 40px; }
     .chip { min-height: 44px; }
   }
+}
+.card.embedded {
+  width:100%; max-width:none; animation:none; padding:16px;
+  .row { padding-right:0 }
+  .revs { max-height:none; overflow:visible; padding:0; gap:10px; margin:14px 0 }
+  .rv { padding:12px }
+  .rv p { font-size:14px; line-height:1.5; margin-top:6px }
+  .cta .chip { min-height:44px; white-space:normal; text-align:center }
 }

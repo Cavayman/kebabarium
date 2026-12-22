@@ -1,3 +1,7 @@
+import {BuddyArt} from './buddy';
+import {companions,locateOnce,type Buddy} from './companions';
+import type {PlaceDetail} from '@kebabarium/shared';
+import { FirstTip } from '../ui/first-tip';
 import { Orders } from './orders';
 import { launch } from '../core/launch';
 import { Graphics } from '../ninja/graphics';
@@ -8,6 +12,7 @@ import {
   ChangeDetectionStrategy,
   DestroyRef,
   computed,
+  input,
   linkedSignal,
   effect,
   inject,
@@ -26,7 +31,7 @@ import { Ninja } from '../ninja/ninja';
 import { AuthStore } from '../auth/auth.store';
 import { AuthUiStore } from '../auth/auth-ui.store';
 import { ConfigStore } from '../core/config.store';
-import { PlayerStore, level, mascot, skins, unlock, type Player } from './player';
+import { grillPending, grillRate, PlayerStore, level, mascot, skins, unlock, type Player } from './player';
 import type { roast } from './grill';
 import { ApiService } from '../core/api.service';
 import {
@@ -43,7 +48,6 @@ import {
   workers,
   shifts,
   type Shift,
-  idleCap,
 } from '@kebabarium/shared';
 
 interface Racer {
@@ -81,9 +85,9 @@ export function standings(rows: Racer[], mine: Racer, privateLeague: boolean) {
 }
 @Component({
   selector: 'kb-cut',
-  imports: [ArcadeGear, Kitchen, RouterLink, StageComponent, Ninja, TranslocoDirective],
+  imports: [BuddyArt, FirstTip, ArcadeGear, Kitchen, RouterLink, StageComponent, Ninja, TranslocoDirective],
   templateUrl: './cut.page.html',
-  styleUrls: ['./cut.page.scss', './fever.scss'],
+  styleUrls: ['./cut.page.scss', './fever.scss','./passport.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CutPage {
@@ -98,10 +102,30 @@ export class CutPage {
   readonly city =
     this.route.paramMap?.get('city') || this.route.queryParamMap.get('city') || 'lviv';
   readonly stamp = Number(this.route.queryParamMap.get('stamp'));
-  readonly stampName = signal('');
+  readonly stampPlace = signal<PlaceDetail|null>(null);
+  readonly note = signal('');
+  readonly current = computed(()=>this.player()?.items.find(i=>i.id===this.stampPlace()?.id));
+  readonly buddies = computed(()=>companions(this.player()?.items??[]));
+  private buddyKey = computed(()=>'kb.buddy.'+this.player()?.id);
+  private choice = linkedSignal(()=>{
+    const key=this.buddyKey();
+    try{return localStorage.getItem(key)}catch{return null}
+  });
+  readonly activeBuddy = computed(()=>{
+    const id=this.choice();
+    if(id==='none')return null;
+    const list=this.buddies().filter(x=>x.open);
+    return (list.find(x=>x.id===id)??list.at(-1))?.id;
+  });
+  equip(id:Buddy|'none'){
+    if(id!=='none'&&!this.buddies().some(b=>b.id===id&&b.open))return;
+    this.choice.set(id);
+    try{localStorage.setItem(this.buddyKey(),id)}catch{}
+    this.change('cook');
+  }
   private api = inject(ApiService);
   readonly tab = signal(
-    this.stamp ? 'book' : this.route.queryParamMap.get('league') === 'friends' ? 'race' : 'cook',
+    this.stamp || this.route.queryParamMap.get('book') ? 'book' : this.route.queryParamMap.get('league') === 'friends' ? 'race' : 'cook',
   );
   readonly player = this.store.player;
   readonly nick = signal('');
@@ -126,7 +150,7 @@ export class CutPage {
   readonly neon = computed(() => this.player()?.neon ?? 0);
   readonly sauce = computed(() => this.player()?.sauce ?? 0);
   readonly ovens = computed(() => this.auto() + 2 * this.line());
-  readonly baseRate = computed(() => this.ovens() * (1 + this.solar()) + 3 * this.neon() + 6 * this.lava());
+  readonly baseRate = computed(() => grillRate(this.player() ?? {cuts:0}));
   readonly aura = computed(() =>
     this.neon()
       ? ['', '#45ffe8', '#ff61c8', '#ab83ff', '#48d5ff', '#ffd352'][this.neon()]
@@ -207,7 +231,7 @@ export class CutPage {
     const key = this.league(),
       id = this.player()?.id;
     if (
-      !id ||
+      !this.active() || !id ||
       this.tab() !== 'race' ||
       document.hidden ||
       this.requests.has(key) ||
@@ -218,7 +242,7 @@ export class CutPage {
     try {
       await this.save();
       if (
-        document.hidden ||
+        !this.active() || document.hidden ||
         this.tab() !== 'race' ||
         key !== this.league() ||
         id !== this.player()?.id
@@ -260,23 +284,7 @@ export class CutPage {
   readonly rate = computed(() =>
     this.crew().reduce((r, k) => r + shifts[k].rate + this.sauce(), this.baseRate()),
   );
-  readonly pending = computed(() => {
-    const p = this.player(),
-      now = this.clock();
-    if (!p?.paidAt) return 0;
-    const from = p.paidAt,
-      until = Math.min(now, from + idleCap);
-    return workers.reduce(
-      (sum, k) =>
-        shiftSlots(k).reduce(
-          (total, s) =>
-            total +
-            Math.max(0, Math.min(p[s] ?? 0, until) - from) * (shifts[k].rate + this.sauce()),
-          sum,
-        ),
-      Math.max(0, until - from) * this.baseRate(),
-    );
-  });
+  readonly pending = computed(() => grillPending(this.player(),this.clock()));
   readonly balance = computed(
     () =>
       this.cuts() +
@@ -357,7 +365,21 @@ export class CutPage {
   private get key() {
     return 'kb.round.' + this.player()?.id;
   }
+  readonly active=input(true);
+  readonly shortcut=input<{id:'cook'|'hero'|'book'|'race'|'friends'}|null>(null);
   constructor() {
+    effect(()=>{
+      const target=this.shortcut()?.id;
+      if(!target)return;
+      untracked(()=>{
+        if(target==='friends'||target==='race')this.league.set(target==='friends'?'friends':'global');
+        const tab=target==='friends'?'race':target;
+        // A cached player may still belong to the previous game session.
+        // Do not save until /player/start has restored the current skin and revision.
+        if(this.roundReady) this.change(tab);
+        else this.tab.set(tab);
+      });
+    });
     effect(() => {
       const p = this.player();
       if (p) untracked(() => this.orders.start(p.id));
@@ -366,7 +388,7 @@ export class CutPage {
       .load()
       .catch(() => this.error.set('failed'));
     effect(clean => {
-      if (!this.grilled()) return;
+      if (!this.grilled() || !this.active()) return;
       const stop = this.graphics.watchFrames();
       if (stop) clean(stop);
     });
@@ -435,28 +457,45 @@ export class CutPage {
       const gain = this.pending() - old;
       if (gain > 0 && this.tab() === 'cook') this.animate(gain, false, true);
     };
-    const passive = setInterval(tick, 1000);
+    let paused=false;
     const flush = () => {
       this.up();
+      if (!this.active()) return;
       if (document.hidden) { this.sound.cancelWrap(); void this.save(); }
       else {
         tick(true);
         void this.scores();
       }
     };
-    const timer = setInterval(() => {
-      if (!document.hidden) {
-        if (this.extra()) void this.save();
-        void this.scores();
+    effect(()=>{
+      if(this.grilled()) this.grill?.setActive(this.active());
+    });
+    effect(clean=>{
+      if (!this.active()) {
+        paused=true;
+        untracked(()=>{
+          this.up();
+          this.sound.cancelWrap();
+          if(this.extra()) void this.save();
+        });
+        return;
       }
-    }, 30000);
+      if(paused && !document.hidden) untracked(flush);
+      paused=false;
+      const passive=setInterval(tick,1000);
+      const timer=setInterval(()=>{
+        if (!document.hidden) {
+          if (this.extra()) void this.save();
+          void this.scores();
+        }
+      },30000);
+      clean(()=>{clearInterval(timer);clearInterval(passive);});
+    });
     document.addEventListener('visibilitychange', flush);
     this.life.onDestroy(() => {
       this.up();
       this.sound.dispose();
       if (this.store.flushGame === flushGame) this.store.flushGame = undefined;
-      clearInterval(timer);
-      clearInterval(passive);
       clearTimeout(this.reset);
       document.removeEventListener('visibilitychange', flush);
       void this.save();
@@ -541,30 +580,34 @@ export class CutPage {
         void this.save();
       }
     } catch {}
-    this.stampName.set('');
-    if (
-      this.stamp > 0 &&
-      Number.isSafeInteger(this.stamp) &&
-      !p.items.some((i) => i.id === this.stamp)
-    ) {
-      const place = await firstValueFrom(this.api.place(this.stamp, 1));
-      if (place.status === 'open') this.stampName.set(place.name);
+    this.stampPlace.set(null);
+    this.note.set('');
+    if(this.stamp>0 && Number.isSafeInteger(this.stamp)){
+      try{
+        const place=await firstValueFrom(this.api.place(this.stamp,1));
+        if(place.status==='open') this.stampPlace.set(place);
+        else this.note.set('closed');
+      }catch{this.note.set('closed')}
     }
   }
-  async collect() {
-    if (!this.stampName() || this.busy()) return;
+  async collect(visit=false){
+    const place=this.stampPlace(), id=this.player()?.id;
+    if(!place || !id || this.busy())return;
     this.busy.set(true);
-    try {
-      if (await this.save()) {
-        await this.store.stamp(this.stamp);
-        this.stampName.set('');
-        this.error.set('');
+    this.note.set(visit?'locating':'');
+    try{
+      if(visit){
+        const result=await locateOnce(place.lat,place.lng);
+        if(result!=='ok'){this.note.set(result);return}
       }
-    } catch {
-      this.error.set('failed');
-    } finally {
-      this.busy.set(false);
-    }
+      if(this.life.destroyed || id!==this.player()?.id || !(await this.save()) || id!==this.player()?.id || this.life.destroyed)return;
+      const before=this.buddies();
+      await this.store.stamp(place.id,visit);
+      const unlocked=this.buddies().some((b,i)=>b.open&&!before[i]?.open);
+      this.note.set(unlocked?'unlocked':'saved');
+      this.error.set('');
+    }catch{this.note.set('retry')}
+    finally{this.busy.set(false)}
   }
   change(tab: string) {
     this.up();
@@ -616,7 +659,7 @@ export class CutPage {
     this.streak.set(streak);
     this.last = now;
     this.taps.push(streak);
-    if (streak === 1) launch.record(true);
+    if (streak === 1) launch.record('play');
     this.orders.cut(this.player()!.id);
     this.sound.play(!!this.prev);
     this.sparks.update((pool) => [...pool.slice(-4), ++this.strike]);
@@ -705,10 +748,10 @@ export class CutPage {
     const total = delta + this.strength() * taps.reduce((sum,n) => sum + sliceUnits(n), 0);
     try {
       const data = await firstValueFrom(
-        this.http.put<Player>('/api/player', { revision: p.revision, delta, skin, taps }),
+        this.http.put<Player>('/api/player', { revision: p.revision, delta, skin, taps }, {headers:{'X-KB-Compact':'1'}}),
       );
       if (this.player()?.id !== p.id || data.id !== p.id) return false;
-      this.sync(data);
+      this.sync({...data,items:data.items??this.player()!.items});
       this.taps.splice(0, taps.length);
       this.legacy -= delta;
       this.extra.update(v => Math.max(0, v - total));

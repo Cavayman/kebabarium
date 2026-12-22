@@ -11,14 +11,15 @@
       <div class="menu glass" role="menu">
         <div class="who"><b>{{ me.displayName }}</b></div>
         <button type="button" role="menuitem" (click)="menuOpen.set(false); ui.cityOpen.set(true)"><kb-icon name="pin" [size]="14" />{{t('expansion.mine')}}</button>
-        <a role="menuitem" routerLink="/me" (click)="menuOpen.set(false)"><kb-icon name="user" [size]="14" />{{ t('auth.profile') }}</a>
-        <a role="menuitem" routerLink="/groups" (click)="menuOpen.set(false)"><kb-icon name="users" [size]="14" />{{ t('groups.mine') }}</a>
-        <a role="menuitem" routerLink="/cut" (click)="menuOpen.set(false)">✦ Cut Kebab</a>
+        <a role="menuitem" routerLink="/me" [queryParams]="{city:city()}" (click)="menuOpen.set(false)"><kb-icon name="user" [size]="14" />{{ t('auth.profile') }}</a>
+        <a role="menuitem" routerLink="/groups" [queryParams]="{city:city()}" (click)="menuOpen.set(false)"><kb-icon name="users" [size]="14" />{{ t('groups.mine') }}</a>
+        <a role="menuitem" routerLink="/cut" [queryParams]="{city:city()}" (click)="menuOpen.set(false)">✦ Cut Kebab</a>
         <div class="row">
           <span>{{ t('auth.language') }}</span>
           <div class="seg">
             <button type="button" data-lang="uk" [class.on]="langs.current() === 'uk'" (click)="setLang('uk')">Українська</button>
             <button type="button" data-lang="en" [class.on]="langs.current() === 'en'" (click)="setLang('en')">English</button>
+            <button type="button" data-lang="pl" [class.on]="langs.current() === 'pl'" (click)="setLang('pl')">Polski</button>
           </div>
         </div>
         <label class="tog"><input type="checkbox" [checked]="me.showRealName" (change)="toggle('showRealName')" />{{ t('auth.showName') }}</label>

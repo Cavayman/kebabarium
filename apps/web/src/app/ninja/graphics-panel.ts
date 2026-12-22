@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { Graphics, modes } from './graphics';
 
@@ -67,7 +67,7 @@ import { Graphics, modes } from './graphics';
 export class GraphicsPanel {
   readonly g=inject(Graphics);
   readonly modes=modes;
-  readonly open=signal(false);
+  readonly open=this.g.panelOpen;
   constructor(){
     effect(cleanup=>{
       const stop = this.g.watchFrames();

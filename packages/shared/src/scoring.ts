@@ -51,10 +51,11 @@ export function rankScore(score: number, reviews: number, lastReviewAt: string |
 
 const WORDS = {
   uk: ['погано', 'так собі', 'норм', 'смачно', 'топ!'],
+  pl: ['słabo', 'tak sobie', 'w porządku', 'smacznie', 'sztos!'],
   en: ['bad', 'meh', 'okay', 'tasty', 'top!'],
 } as const;
 
-export function ratingWord(stars: 1 | 2 | 3 | 4 | 5, lang: 'uk' | 'en'): string {
+export function ratingWord(stars: 1 | 2 | 3 | 4 | 5, lang: 'uk' | 'en' | 'pl'): string {
   return WORDS[lang][stars - 1]!;
 }
 

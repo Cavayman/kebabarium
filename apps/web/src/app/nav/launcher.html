@@ -1,0 +1,72 @@
+<ng-container *transloco="let t">
+  @if(!hidePins() && pins().length){
+    <div class="pins glass">
+      @for(item of pinned();track item[0]){
+        <button type="button" [class]="item[2]" [attr.title]="t('apps.'+item[0])" [attr.aria-label]="t('apps.'+item[0])" (click)="open(item[0])"><kb-icon [name]="item[1]" [size]="18"/></button>
+      }
+    </div>
+  }
+  <dialog #dialog (close)="visible.set(false)" aria-labelledby="apps-title" (click)="($event.target===dialog) && dialog.close()">
+    <section>
+      <header>
+        <div><h2 id="apps-title">Kebabarium <span>Launcher</span></h2>
+          <small>{{city()}} · {{t('apps.spots')}} {{places().length}}
+          @if(player(); as p){ · LV {{level(p.cuts)}} · {{t('apps.stamps')}} {{p.items.length}}}
+          </small>
+        </div>
+        <button type="button" autofocus (click)="dialog.close()" [attr.aria-label]="t('apps.close')"><kb-icon name="close" [size]="19"/></button>
+      </header>
+      @if(initialized()){
+      <label><kb-icon name="search" [size]="19"/>
+        <input type="search" autocomplete="off" [placeholder]="t('apps.search')" [attr.aria-label]="t('apps.search')" [value]="query()" (input)="query.set($any($event.target).value)" (keydown.enter)="first()" />
+      </label>
+      @if(query().trim()){
+        <div class="results">
+          @for(p of results();track p.id){
+            <button type="button" (click)="dialog.close();pick.emit(p.id)">
+              <span>{{p.score?.toFixed(1) ?? '—'}}</span>
+              <div>{{p.name}}<small>{{p.address}}</small></div>
+            </button>
+          } @empty {<p>{{t('apps.empty')}}</p>}
+        </div>
+      } @else {
+        @if(expanded()){
+        <div class="tools">
+          @if(!editing() && activity.overtaker();as nick){
+            <small class="passed" role="status">{{t('apps.passed',{name:nick})}}</small>
+          } @else {
+            <small>{{editing()?t('apps.pinHelp'):t('apps.title')}}</small>
+          }
+          <button type="button" [attr.aria-pressed]="editing()" (click)="editing.set(!editing())">{{t(editing()?'apps.done':'apps.pin')}}</button>
+        </div>
+        }
+        <div class="grid" [class.simple]="!expanded()">
+          @for(item of (expanded()?apps:shortcuts);track item[0]){
+            <button type="button" [attr.data-app]="item[0]" [class]="item[2]" [attr.aria-pressed]="editing()?pins().includes(item[0]):null"
+              [disabled]="editing() && pins().length===3 && !pins().includes(item[0])" (click)="choose(item[0])">
+              <i><kb-icon [name]="item[1]" [size]="23"/>
+                @if(editing()){
+                  @if(pins().includes(item[0])){<em>✓</em>}
+                } @else if(item[0]==='cook' && activity.income()>0){
+                  <em class="gain" [attr.aria-label]="t('apps.grilled',{n:activity.income()})" [title]="t('apps.grilled',{n:activity.income()})">+{{amount()}}</em>
+                } @else if(item[0]==='groups' && activity.unread()){
+                  <em class="unread" [attr.aria-label]="t('apps.unread',{n:activity.unread()})">{{activity.unread()>99?'99+':activity.unread()}}</em>
+                } @else if(item[0]==='friends' && activity.overtaker()){
+                  <em aria-hidden="true">↑</em>
+                }
+              </i>
+              {{t(item[0]==='profile' && !auth.me()?'nav.login':'apps.'+item[0])}}
+            </button>
+          }
+        </div>
+        @if(!expanded() && activity.overtaker();as nick){
+          <small class="news" role="status">{{t('apps.passed',{name:nick})}}</small>
+        }
+        <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="toggleDirectory()">
+          {{t(expanded()?'apps.less':'apps.more')}} <kb-icon name="chevron" [size]="15"/>
+        </button>
+      }
+      }
+    </section>
+  </dialog>
+</ng-container>

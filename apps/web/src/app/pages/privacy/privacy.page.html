@@ -1,12 +1,33 @@
-<main class="doc glass" *transloco="let t">
-  <a class="back" routerLink="/">← {{ t('notFound.back') }}</a>
+<main class="wrap" *transloco="let t">
+  <kb-page-header [city]="city"/>
+  <article class="doc glass">
   <h1>{{ t('privacy.title') }}</h1>
-  @if (lang() === 'en') {
+  @if (lang() === 'pl') {
+    <p class="muted">Aktualizacja {{ updated }}</p>
+    <p>Kebabarium to niekomercyjny projekt fanowski, w którym można oceniać lokale z kebabem i shawarmą.</p>
+    <h2>Jakie dane zapisujemy</h2>
+    <p>Jeśli zaproponujesz miasto, zapiszemy kraj i miasto na koncie, aby policzyć jeden głos. Administrator widzi sumy. Możesz zmienić lub wycofać głos w menu „Moje miasto”. GPS nie jest potrzebny.</p>
+    <p>Wizyty, otwarcia lokali, wyszukiwania w pobliżu, pierwsze cięcia, utworzenia grup i dołączenia przez zaproszenia liczymy raz na kartę na dobę UTC. Karta pamięta te akcje i kanał wejścia. Przeglądarka zapisuje datę ostatniej wizyty, by oszacować powroty następnego dnia. Analityka zawiera tylko sumy według dnia i kanału, bez identyfikatorów, współrzędnych i pełnych adresów URL. Respektujemy Do Not Track i Global Privacy Control.</p>
+    <p>Po naciśnięciu „Jestem tu” urządzenie sprawdza odległość. W paszporcie zapisujemy lokal powiązany z kontem bez współrzędnych GPS. Pieczątki, wizyty i opublikowane opinie z tekstem odblokowują kompanów. Wybór zostaje w przeglądarce.</p>
+    <p>Gość wybiera nick. Sesja trwa 30 dni. Usunięcie ciasteczek może spowodować utratę dostępu, a wygaśnięcie sesji nie usuwa danych. Logowanie przez Google łączy grupy, postęp i prywatny paszport gościa z kontem. Do synchronizacji cięcia są zapisane na urządzeniu.</p>
+    <p>Każdy z pełnym linkiem zaproszenia może dołączyć. Członkowie widzą zdjęcie pokoju, nazwy, identyfikatory, wyniki, maskotki, lokale, głosy, czat, plany i udział w spotkaniach. Rozliczenia widzą tylko dwie zainteresowane osoby. Nie przesyłamy pieniędzy. Wyjście lub usunięcie z grupy usuwa wpisy, głosy, wiadomości, organizowane spotkania, zgłoszenia i rozliczenia w tym pokoju. Administratorzy widzą nazwy i liczebność grup oraz mogą zawieszać dostęp.</p>
+    <ul>
+      <li>Opinie obejmują ocenę, opcjonalny tekst i podpis, lokal oraz czas.</li>
+      <li>Ochrona przed spamem wykorzystuje zmieniany co miesiąc jednokierunkowy skrót adresu IP i sieci (/24 lub /64) oraz losowy identyfikator urządzenia w ciasteczku. Nie zapisujemy samego IP.</li>
+      <li>Po zalogowaniu przez Google zapisujemy identyfikator konta, e-mail, imię i nazwisko, zdjęcie, nick i ustawienia. E-mail nie jest publiczny.</li>
+      <li>Ciasteczka <code>kb_session</code> (sesja na 30 dni) i <code>kb_dev</code> (ochrona przed spamem przez rok). Nie używamy ciasteczek reklamowych ani śledzących.</li>
+    </ul>
+    <h2>Usługi zewnętrzne</h2>
+    <p>Dane lokali, oceny i opinie oznaczone „Google” pochodzą z Map Google. Publiczne wpisy Threads pobieramy przez API i podajemy autora oraz link do oryginału. Mapę dostarcza Google Maps. Cloudflare Turnstile sprawdza, czy opinie piszą ludzie.</p>
+    <h2>Twoje możliwości</h2>
+    <p>Możesz zmieniać i usuwać oceny, ukryć się w rankingu i wybrać, czy pokazywać swoje imię i nazwisko. Aby usunąć konto i wszystkie opinie, napisz na <a href="mailto:hello@kebabarium.app">hello&#64;kebabarium.app</a>.</p>
+  } @else if (lang() === 'en') {
     <p class="muted">Updated {{ updated }}</p>
     <p>Kebabarium is a non-commercial fan site for rating shawarma and kebab spots.</p>
     <h2>What we store</h2>
     <p>If you request a new city, we store your chosen city and country with your account to count one vote. Admins see totals per city. Change or withdraw it in the account menu under My city. No GPS is needed.</p>
-    <p>On kebabarium.com we count visits and first manual cuts in Cut Kebab once per tab per UTC day. The tab remembers the date, whether you played and a first-touch category such as Threads or search. Counters receive the category without full URLs or advertising identifiers. Only daily totals are saved for analytics. We respect Do Not Track and Global Privacy Control.</p>
+    <p>We count visits, spot opens, nearby searches, first cuts, group creation and invite joins once per tab per UTC day. The tab remembers these actions and the source category. Your browser stores the last visit date to estimate next-day returns. Only totals by day and channel are stored for analytics, without IDs, coordinates or full URLs. We respect Do Not Track and Global Privacy Control.</p>
+    <p>When you tap “I’m here”, your device checks your distance from the spot. The passport saves only the spot linked to your account, without GPS coordinates. Stamps, check-ins and published written reviews unlock cosmetic buddies. Your selection stays in this browser.</p>
     <p>Guests choose a nickname. The browser session lasts 30 days. Clearing cookies can cost you access, and expiration does not delete records. Signing in with Google links this guest’s groups, progress and private passport to that account. Unsynced cuts are buffered on the device.</p>
     <p>Anyone with the full invitation can join. Members see the room photo, names, IDs, game scores, mascots, shared places, votes, chat, plans and attendance. Bill shares are visible to each pair involved. No money moves. Leaving or removal deletes your posts, votes, messages, hosted plans, attendance and shares in that room. Admins see room names and counts and can suspend access.</p>
     <ul>
@@ -26,8 +47,9 @@
     <p>Кебабаріум — некомерційний фан-сайт для оцінювання шаурми й кебабу.</p>
     <h2>Що ми зберігаємо</h2>
     <p>Якщо ти просиш додати місто, ми зберігаємо вказані місто й країну з акаунтом для одного голосу. Адмін бачить підсумки за містами. Змінити чи відкликати голос можна в меню акаунта «Моє місто». GPS для цього не потрібен.</p>
-    <p>На kebabarium.com рахуємо відвідування й перший ручний зріз у Cut Kebab раз на добу за UTC для кожної вкладки. Вкладка запам’ятовує дату, факт гри й категорію першого переходу, наприклад Threads або пошук. У лічильники передаємо категорію без повних адрес і рекламних ідентифікаторів. Для аналітики зберігаємо лише добові підсумки. За ввімкнених Do Not Track або Global Privacy Control події не надсилаємо.</p>
+    <p>Раз на добу за UTC для кожної вкладки рахуємо візит, відкриття закладу, запуск пошуку поруч, перший зріз, створення групи й вхід за запрошенням. Вкладка пам’ятає ці дії та канал переходу. Браузер зберігає дату останнього візиту для оцінки повернень наступного дня. В аналітиці зберігаємо лише підсумки за датою й каналом без ідентифікаторів, координат чи повних URL. Враховуємо Do Not Track і Global Privacy Control.</p>
     <ul>
+      <li>Після натискання «Я тут» пристрій перевіряє відстань. У паспорті зберігається відмітка закладу для твого профілю без координат GPS. Штампи, візити та опубліковані текстові відгуки відкривають декоративних напарників. Вибір напарника зберігається у браузері.</li>
       <li>Гість вибирає нік. Сесія діє 30 днів. Після очищення cookie можна втратити доступ. Завершення сесії не видаляє дані. Вхід через Google прив’язує групи гостя, прогрес і приватний паспорт до цього акаунта. До синхронізації зрізи зберігаються на пристрої.</li>
       <li>За повним запрошенням може долучитися кожен. Учасники бачать фото кімнати, імена, ідентифікатори, ігрові результати, маскотів, спільні заклади, оцінки, чат, плани й участь. Кожну частку чека бачать лише двоє учасників розрахунку. Грошей сервіс не переказує. При виході або виключенні зникають твої дописи, оцінки, повідомлення, організовані зустрічі, відмітки участі та борги в групі. Адмін бачить назви й кількість учасників та може призупинити доступ.</li>
       <li><b>Відгуки</b>, які ти залишаєш: зірки, текст і підпис (якщо є), заклад, час.</li>
@@ -42,4 +64,5 @@
     <h2>Контакт</h2>
     <p><a href="mailto:hello@kebabarium.app">hello&#64;kebabarium.app</a></p>
   }
+  </article>
 </main>

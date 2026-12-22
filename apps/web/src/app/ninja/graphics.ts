@@ -22,6 +22,7 @@ export function pixelRatio(q:Quality,width:number,height:number,portrait=false) 
 
 @Injectable({providedIn:'root'})
 export class Graphics {
+  readonly panelOpen=signal(false);
   readonly quality = signal<Quality>('ultra');
   readonly automatic = signal(true);
   readonly magic = signal(100);

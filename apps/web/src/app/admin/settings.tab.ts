@@ -4,15 +4,15 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { ApiService, type AdminSettingsResponse, type NumericSetting, type SearchSettings } from '../core/api.service';
 
 type ListKey = 'queries' | 'threadsQueries';
-/** Upper estimate of hourly runs in a month (31 days). */
-const RUNS_PER_MONTH = 24 * 31;
+/** Upper estimate of scheduled runs in a month (31 days). */
+const RUNS_PER_MONTH = 4 * 31;
 /** Hourly run: discovery + refresh + Threads, plus one Threads token refresh, stay under 50 outgoing fetches. */
 const HOURLY_LIMIT = 48;
 
 interface NumField {
   key: NumericSetting;
   step: number;
-  /** SKU whose monthly cap this hourly number spends, for the "≈ N / month" projection. */
+  /** SKU whose monthly cap this per-run number spends, for the "≈ N / month" projection. */
   sku?: string;
 }
 

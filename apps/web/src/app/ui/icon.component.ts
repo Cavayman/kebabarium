@@ -3,6 +3,14 @@ import { DomSanitizer } from '@angular/platform-browser';
 
 /** Thin line icons (UI chrome never uses emoji — spec §5). Static, trusted SVG strings. */
 const PATHS = {
+  apps: '<path stroke-width="3.8" d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/>',
+  search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+  spit:'<path d="M12 2v3M5 5h14l-3 12H8zM12 17v4m-5 0h10M7 10l11-3M8 14l9-3"/>',
+  book:'<rect x="5" y="3" width="15" height="18" rx="3"/><circle cx="13" cy="10" r="3"/><path d="M10 16h6M3 8h3M3 16h3"/>',
+  wallet:'<path d="M20 8V6H5a2 2 0 0 1 0-4h12M3 4v14a2 2 0 0 0 2 2h15v-4"/><rect x="13" y="10" width="9" height="5" rx="2"/>',
+  board:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 14h6"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M8 15l3 3 5-5"/>',
+  shield:'<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/>',
   dice: '<g transform="rotate(14 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></g>',
   share: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M9 10.5l6-4m-6 7l6 4"/>',
   pin: '<path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',

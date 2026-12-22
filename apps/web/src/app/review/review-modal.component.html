@@ -27,6 +27,7 @@
 
     <label class="lbl" for="rv-text">{{ t('review.text') }} <small>({{ t('review.optional') }})</small></label>
     <textarea #textArea id="rv-text" class="field" [maxLength]="maxText" [placeholder]="t('review.textPh')" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+    <small>{{ t('groups.quest.tip') }}</small>
     <div class="cnt">{{ text().length }}/{{ maxText }}</div>
 
     @if (needsLogin()) {

@@ -30,8 +30,8 @@ describe('runSync', () => {
   });
 });
 
-describe('hourly discovery budget', () => {
-  it('splits the hourly Google calls between all cities instead of giving each city the full amount', async () => {
+describe('six-hour discovery budget', () => {
+  it('splits the six-hour Google calls between all cities instead of giving each city the full amount', async () => {
     const perCity = new Map<string, number>();
     const cities = await env.DB.prepare(`SELECT slug, bbox_json AS b FROM cities WHERE active = 1`).all<{ slug: string; b: string }>();
     expect(cities.results.length).toBeGreaterThan(1);
@@ -64,10 +64,10 @@ describe('scheduled handler', () => {
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM sync_runs').first<{ n: number }>())!.n).toBe(before);
   });
 
-  it('runs the full sync on the hourly cron', async () => {
+  it('runs the full sync on the six-hour cron', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(routeFetch());
     const ctx = createExecutionContext();
-    await worker.scheduled(createScheduledController({ cron: '0 * * * *' }), { ...env, THREADS_TOKEN: 't' }, ctx);
+    await worker.scheduled(createScheduledController({ cron: '0 */6 * * *' }), { ...env, THREADS_TOKEN: 't' }, ctx);
     await waitOnExecutionContext(ctx);
     const last = await env.DB.prepare(`SELECT kind, finished_at AS f FROM sync_runs ORDER BY id DESC LIMIT 1`).first<{ kind: string; f: string | null }>();
     expect(last).toMatchObject({ kind: 'all' });

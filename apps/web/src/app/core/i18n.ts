@@ -2,13 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, isDevMode, type EnvironmentProviders, type Provider } from '@angular/core';
 import { provideTransloco, TranslocoService, type Translation, type TranslocoLoader } from '@jsverse/transloco';
 
-export type Lang = 'uk' | 'en';
-export const LANGS: Lang[] = ['uk', 'en'];
+export type Lang = 'uk' | 'en' | 'pl';
+export const LANGS: Lang[] = ['uk', 'en', 'pl'];
 const STORAGE_KEY = 'kb.lang';
 
-/** Remembered choice wins; otherwise English for English browsers, Ukrainian for everyone else. */
+/** Remembered choice wins; otherwise use a supported browser language. */
 export function detectLang(browser: string | undefined, stored: string | null): Lang {
-  if (stored === 'uk' || stored === 'en') return stored;
+  if (stored === 'uk' || stored === 'en' || stored === 'pl') return stored;
+  if(browser?.toLowerCase().startsWith('pl'))return 'pl';
   return browser?.toLowerCase().startsWith('en') ? 'en' : 'uk';
 }
 
@@ -22,10 +23,12 @@ export class HttpTranslationLoader implements TranslocoLoader {
 
 export function provideI18n(): Array<Provider | EnvironmentProviders> {
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+  const initial=detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined,stored);
+  if(typeof document!=='undefined')document.documentElement.lang=initial;
   return provideTransloco({
     config: {
       availableLangs: LANGS,
-      defaultLang: detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined, stored),
+      defaultLang: initial,
       fallbackLang: 'uk',
       reRenderOnLangChange: true,
       prodMode: !isDevMode(),

@@ -20,6 +20,8 @@ export class StageComponent {
   readonly yaw = input(0);
   readonly dimmed = input<Set<number>>(new Set());
   readonly casting = input(false);
+  // Loading the 3D chunk is distinct from running in compatibility mode.
+  readonly lightweight = signal(false);
   readonly active = output<boolean>();
   readonly failed = output<void>();
   react(id:number) { this.engine()?.react(id); }
@@ -47,6 +49,7 @@ export class StageComponent {
     this.engine()?.destroy();
     this.engine.set(null);
     this.active.emit(false);
+    this.lightweight.set(true);
     this.failed.emit();
   }
 
@@ -69,14 +72,19 @@ export class StageComponent {
 
   async start() {
     this.active.emit(false);
-    if(typeof WebGL2RenderingContext==='undefined' || (!this.portrait() && !fastWebGL2())) return;
+    if(typeof WebGL2RenderingContext==='undefined' || (!this.portrait() && !fastWebGL2())) {
+      this.lightweight.set(true);
+      return;
+    }
+    this.lightweight.set(false);
     try {
       const {stage}=await import('./stage');
       if(this.life.destroyed || this.engine()) return;
-      this.engine.set(stage(this.canvas().nativeElement,this.portrait(),this.graphics.frames));
-      this.active.emit(true);
+      this.engine.set(stage(this.canvas().nativeElement,this.portrait(),this.graphics.frames, () => this.active.emit(true)));
     } catch(error) {
       console.warn('3D figures unavailable',error);
+      if(this.life.destroyed) return;
+      this.lightweight.set(true);
       this.failed.emit();
     }
   }
@@ -86,6 +94,7 @@ export class StageComponent {
     this.engine()?.destroy();
     this.engine.set(null);
     this.active.emit(false);
+    this.lightweight.set(true);
     this.failed.emit();
   }
 }

@@ -1,3 +1,4 @@
+import { PlayerStore } from '../groups/player';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -32,6 +33,7 @@ const MAX_TEXT = 280;
   styleUrl: './review-modal.component.scss',
 })
 export class ReviewModalComponent {
+  private readonly passport = inject(PlayerStore);
   readonly places = input<PlaceSummary[]>([]);
   readonly placeId = input<number | null>(null);
   readonly closed = output<void>();
@@ -134,6 +136,7 @@ export class ReviewModalComponent {
       .subscribe({
         next: (r) => {
           this.sending.set(false);
+          if(r.status==='published') void this.passport.refreshPassport().catch(()=>{});
           this.submitted.emit({ ...r, placeId: place.id });
           this.closed.emit();
         },

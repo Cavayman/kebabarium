@@ -1,4 +1,6 @@
-import { env, SELF } from 'cloudflare:test';
+import worker from '../src/index';
+import {vi} from 'vitest';
+import { createExecutionContext,env, SELF } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cookieFrom, googleIdToken, MUTATE_HEADERS, seedDev } from './helpers';
 
@@ -25,6 +27,182 @@ beforeAll(async () => {
   user = await loginAs('user-1', 'user1@example.com');
 });
 
+describe('reviewed discovery',()=>{
+  const path='/api/admin/discover';
+  const candidate={source:'osm',ref:'node/954',name:'I Love Kebab',address:'Test 4',lat:49.81,lng:24.1,category:'kebab'};
+  const request={city:'lviv',candidate,evidence:'On site',neighbors:[],reviewed:true};
+  it('keeps city previews private and activates only with an explicit first publication',async()=>{
+    const preview={...request,city:'lutsk',candidate:{...candidate,lat:50.74,lng:25.34}};
+    expect((await call('GET',path+'/sample?city=lutsk',user)).status).toBe(403);
+    expect((await call('POST',path+'/compare',user,{city:'lutsk'})).status).toBe(403);
+    await env.DB.prepare("INSERT INTO discovery_samples(slug,sample) VALUES('lutsk','{}')").run();
+    expect(await (await call('GET',path+'/sample?city=lutsk',admin)).json()).toEqual({});
+    expect(await (await call('GET',path+'/catalog?city=lutsk',admin)).json()).toEqual([]);
+    expect((await call('POST',path+'/add',admin,preview)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT id FROM cities WHERE slug='lutsk'").first()).toBeNull();
+    const published=await call('POST',path+'/add',admin,{...preview,activate:true});
+    expect(published.status).toBe(201);
+    expect(await published.json()).toMatchObject({cityId:expect.any(Number)});
+    const collision={...preview,activate:true,city:'ternopil',candidate:{...candidate,lat:49.55,lng:25.6}};
+    expect((await call('POST',path+'/add',admin,collision)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT id FROM cities WHERE slug='ternopil'").first()).toBeNull();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM places WHERE discovery_key='osm:node/954' AND city_id=(SELECT id FROM cities WHERE slug='lutsk')"),
+      env.DB.prepare("DELETE FROM cities WHERE slug='lutsk'"),
+      env.DB.prepare("DELETE FROM discovery_samples WHERE slug='lutsk'"),
+    ]);
+  });
+  it('compares Google IDs within the preview city and returns only counts',async()=>{
+    const spy=vi.spyOn(globalThis,'fetch').mockImplementation(async (input,init)=>{
+      expect(String(input)).toBe('https://places.googleapis.com/v1/places:searchText');
+      expect(new Headers(init?.headers).get('X-Goog-FieldMask')).toBe('places.id,nextPageToken');
+      const query=JSON.parse(String(init?.body));
+      expect(query.locationRestriction.rectangle.low).toEqual({latitude:49.5,longitude:25.52});
+      return Response.json({places:[{id:'private_id'},{id:'private_id'}]});
+    });
+    try{
+      const res=await worker.fetch(new Request(url(path+'/compare'),{method:'POST',headers:{...MUTATE_HEADERS,Cookie:admin},
+        body:JSON.stringify({city:'ternopil'})}),{...env,GOOGLE_PLACES_KEY:'fake'},createExecutionContext());
+      expect(res.status).toBe(200);
+      const stats=await res.json<{total:number;calls:number;queries:{added:number}[]}>();
+      expect(stats).toMatchObject({total:1,calls:8});
+      expect(stats.queries.map(q=>q.added)).toEqual([1,0,0,0,0,0,0,0]);
+      expect(JSON.stringify(stats)).not.toContain('private_id');
+    }finally{spy.mockRestore();}
+  });
+  it('requires an administrator, explicit review and a valid in-city reference',async()=>{
+    expect((await call('GET',path+'/catalog?city=lviv',user)).status).toBe(403);
+    expect((await call('POST',path+'/search',user,{city:'lviv',source:'osm'})).status).toBe(403);
+    expect((await call('POST',path+'/add',user,request)).status).toBe(403);
+    for(const change of [{reviewed:false},{evidence:''},{candidate:{...candidate,lat:0}},{candidate:{...candidate,ref:'fake'}}]){
+      expect((await call('POST',path+'/add',admin,{...request,...change})).status).toBe(400);
+    }
+    expect((await call('POST',path+'/search',admin,{city:'none',source:'osm'})).status).toBe(404);
+  });
+  it('includes existing entries in searches without inserting candidates',async()=>{
+    const spy=vi.spyOn(globalThis,'fetch').mockImplementation(async ()=>Response.json({elements:[
+      {type:'node',id:15,lat:49.8418,lon:24.0318,tags:{name:'Doner біля Ринку'}},
+      {type:'way',id:16,center:{lat:49.81,lon:24.1},tags:{name:'Test',cuisine:'pizza;kebab'}},
+      {type:'node',id:17,lat:0,lon:0,tags:{name:'Far Kebab'}}
+    ]}));
+    try{
+      const res=await worker.fetch(new Request(url(path+'/search'),{method:'POST',headers:{...MUTATE_HEADERS,Cookie:admin},
+        body:JSON.stringify({city:'lviv',source:'osm'})}),env,createExecutionContext());
+      expect(await res.json()).toMatchObject([{ref:'node/15'},{ref:'way/16'}]);
+      expect(await env.DB.prepare('SELECT id FROM places WHERE discovery_key IS NOT NULL').first()).toBeNull();
+    }finally{spy.mockRestore();}
+  });
+  it('uses only recent OSM snapshots on failure and keeps the catalogue private', async () => {
+    const captured = [{ source: 'osm', ref: 'node/1' }];
+    const read = vi.spyOn(caches.default, 'match');
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, {status:400}));
+    try {
+      for (const [hours, state] of [[0, 'HIT'], [2, 'STALE'], [25, null]] as const) {
+        read.mockResolvedValueOnce(Response.json(captured, {
+          headers:{'X-Scanned-At': String(Date.now() - 3600000 * hours)},
+        }));
+        const res = await worker.fetch(new Request(url(path+'/search'), {
+          method:'POST', headers:{...MUTATE_HEADERS, Cookie:admin},
+          body:JSON.stringify({city:'lviv',source:'osm'}),
+        }), env, createExecutionContext());
+        expect(res.headers.get('X-OSM-Cache')).toBe(state);
+        if (state) {
+          expect(res.headers.get('Cache-Control')).toBe('no-store');
+          expect(await res.json()).toEqual(captured);
+        } else expect(res.status).toBe(503);
+      }
+      expect(upstream).toHaveBeenCalledTimes(2);
+    } finally {
+      read.mockRestore();
+      upstream.mockRestore();
+    }
+  });
+  it('persists provenance and blocks replays, renamed source records and duplicates including hidden places',async()=>{
+    const res=await call('POST',path+'/add',admin,request);
+    expect(res.status).toBe(201);
+    const added=await res.json<{id:number}>();
+    const row=await env.DB.prepare('SELECT google_place_id,discovery_key,discovery_review FROM places WHERE id=?').bind(added.id).first<{discovery_review:string}>();
+    expect(row).toMatchObject({google_place_id:null,discovery_key:'osm:node/954'});
+    expect(JSON.parse(row!.discovery_review)).toMatchObject({evidence:'On site',reviewer:expect.any(Number)});
+    await env.DB.prepare("UPDATE places SET status='hidden' WHERE id=?").bind(added.id).run();
+    expect(await (await call('GET',path+'/catalog?city=lviv',admin)).json()).toContainEqual(expect.objectContaining({id:added.id,status:'hidden'}));
+    for(const change of [{},{name:'Different',lat:49.88},{name:'Я ♥ Кебаб',ref:'node/999'}]){
+      expect((await call('POST',path+'/add',admin,{...request,candidate:{...candidate,...change}})).status).toBe(409);
+    }
+  });
+  it('requires acknowledgement of neighbors but allows two brands at one address',async()=>{
+    const other={...candidate,ref:'node/955',name:'Another kebab',lat:49.8418,lng:24.0318,address:'Ринок 14'};
+    expect((await call('POST',path+'/add',admin,{...request,candidate:other})).status).toBe(409);
+    expect((await call('POST',path+'/add',admin,{...request,candidate:other,neighbors:[2]})).status).toBe(201);
+  });
+  it('keeps the AllThePlaces release and optional verification link on reviewed records',async()=>{
+    const hit={...candidate,source:'alltheplaces',ref:'b'.repeat(64),lat:49.89,lng:24.085,
+      version:'2026-12-05-13-32-33',datasets:['brand_ua']};
+    const payload={...request,candidate:hit,reviewUrl:'https://kebab.choiceqr.com/'};
+    expect((await call('POST',path+'/add',admin,{...payload,reviewUrl:'https://invalid.test'})).status).toBe(400);
+    expect((await call('POST',path+'/add',admin,{...payload,candidate:{...hit,ref:'bad'}})).status).toBe(400);
+    expect((await call('POST',path+'/add',admin,payload)).status).toBe(201);
+    const entry=await env.DB.prepare('SELECT discovery_review FROM places WHERE discovery_key=?')
+      .bind('alltheplaces:'+hit.ref).first<string>('discovery_review');
+    expect(JSON.parse(entry!)).toMatchObject({version:hit.version,datasets:hit.datasets,reviewUrl:payload.reviewUrl});
+  });
+  it('validates and records Foursquare provenance for reviewed archive hits',async()=>{
+    const hit={...candidate,source:'foursquare',ref:'abcdef012345678901234567',lat:49.88,lng:24.085};
+    const add=(candidate:unknown)=>call('POST',path+'/add',admin,{...request,candidate});
+    const data={...hit,version:'2025-02-06',refreshed:'2022-04-30'};
+    expect((await add(hit)).status).toBe(400);
+    expect((await add({...data,ref:'invalid'})).status).toBe(400);
+    expect((await add(data)).status).toBe(201);
+    expect((await add(data)).status).toBe(409);
+    const entry=await env.DB.prepare('SELECT discovery_review FROM places WHERE discovery_key=?')
+      .bind('foursquare:'+hit.ref).first<string>('discovery_review');
+    expect(JSON.parse(entry!)).toMatchObject({version:data.version,refreshed:data.refreshed});
+  });
+  it('records the Overture release and contributing datasets with the reviewed entry',async()=>{
+    const hit={...candidate,source:'overture',ref:crypto.randomUUID(),lat:49.89,lng:24.095};
+    expect((await call('POST',path+'/add',admin,{...request,candidate:hit})).status).toBe(400);
+    const metadata={version:'2026-12-16.0',datasets:['meta','Overture']};
+    const res=await call('POST',path+'/add',admin,{...request,candidate:{...hit,...metadata}});
+    expect(res.status).toBe(201);
+    const entry=await env.DB.prepare('SELECT discovery_review FROM places WHERE discovery_key=?')
+      .bind('overture:'+hit.ref).first<string>('discovery_review');
+    expect(JSON.parse(entry!)).toMatchObject(metadata);
+  });
+});
+describe('city setup',()=>{
+  it('bounds Google preview calls and leaves the city catalogue untouched',async()=>{
+    const spy=vi.spyOn(globalThis,'fetch').mockImplementation(async input=>{
+      if(String(input).endsWith('searchText'))return Response.json({places:Array.from({length:20},(_,i)=>({id:'mock'+i}))});
+      return Response.json({displayName:{text:'Test Kebab'},location:{latitude:50.08,longitude:14.42}});
+    });
+    try{
+      const request=async (path:string,params:unknown)=>worker.fetch(new Request(url('/api/admin/cities/'+path),{
+        method:'POST',headers:{...MUTATE_HEADERS,Cookie:admin},body:JSON.stringify(params)
+      }),{...env,GOOGLE_PLACES_KEY:'fake'},createExecutionContext());
+      const city=await request('locate',{country:'CZ',name:'Praha'});
+      expect(city.status).toBe(200);
+      expect(spy).toHaveBeenCalledTimes(2);
+      const preview=await request('preview',{lat:50.08,lng:14.42,km:5,term:'kebab'});
+      expect(await preview.json()).toHaveLength(5);
+      expect(spy).toHaveBeenCalledTimes(8);
+      expect(await env.DB.prepare("SELECT id FROM places WHERE google_place_id='mock0'").first()).toBeNull();
+    }finally{spy.mockRestore();}
+  });
+  it('protects setup and publishes a reviewed set atomically',async()=>{
+    const path='/api/admin/cities';
+    const data={name:'Прага',nameEn:'Prague',country:'CZ',slug:'prague',lat:50.08,lng:14.42,km:8,terms:['kebab'],places:[{id:'test-prague',name:'Kebab',address:'Praha',lat:50.08,lng:14.42}]};
+    for(const suffix of ['','/locate','/preview']) expect((await call('POST',path+suffix,user,data)).status).toBe(403);
+    for(const bad of [{slug:'admin'},{km:100},{places:[]},{lat:43},{terms:[]}])
+      expect((await call('POST',path,admin,{...data,...bad})).status).toBe(400);
+    expect((await call('POST',path,admin,data)).status).toBe(201);
+    expect((await call('POST',path,admin,data)).status).toBe(409);
+    const cities=await (await SELF.fetch(url('/api/cities'))).json();
+    expect(cities).toContainEqual(expect.objectContaining({slug:'prague',country:'CZ',spots:1}));
+    expect((await call('PUT','/api/me/city-request',user,{country:'CZ',city:'Prague'})).status).toBe(200);
+    expect((await call('POST',path,admin,{...data,slug:'brno',name:'Брно',nameEn:'Brno'})).status).toBe(409);
+    expect(await env.DB.prepare("SELECT id FROM cities WHERE slug='brno'").first()).toBeNull();
+  });
+});
 describe('admin guard', () => {
   it('refuses regular users and anonymous visitors', async () => {
     expect((await call('GET', '/api/admin/places?city=lviv', user)).status).toBe(403);
@@ -40,6 +218,16 @@ describe('overview', () => {
     for (const event of ['visit','visit','play']) expect((await count(event)).status).toBe(204);
     const res = await call('GET','/api/admin/overview?city=lviv',admin);
     expect(await res.json()).toMatchObject({launch:{visits:2,plays:1},channels:[{channel:'threads',visits:2,plays:1}]});
+  });
+  it('aggregates bounded actions by channel and rejects unknown or repeated keys', async()=>{
+    await env.DB.prepare('DELETE FROM launch_channels').run();
+    const send=(actions:string)=>SELF.fetch(url('/api/launch/batch'),{method:'POST',headers:{...MUTATE_HEADERS,'X-KB-Source':'telegram','X-KB-Actions':actions}});
+    for(const bad of ['visit,visit','url','create,','']) expect((await send(bad)).status).toBe(400);
+    expect((await send('visit,place,near,create,join,return')).status).toBe(204);
+    expect((await send('play')).status).toBe(204);
+    const res=await call('GET','/api/admin/overview?city=lviv',admin);
+    const totals={visits:1,plays:1,opens:1,nearby:1,creates:1,joins:1,returns_next:1};
+    expect(await res.json()).toMatchObject({launch:totals,channels:[{channel:'telegram',...totals}]});
   });
   it('summarises a city with numbers taken straight from the data', async () => {
     const res = await call('GET', '/api/admin/overview?city=lviv', admin);
@@ -176,6 +364,15 @@ describe('sync & budget', () => {
     const body = (await (await call('GET', '/api/admin/budget', admin)).json()) as { usage: { sku: string; used: number; cap: number }[] };
     expect(body.usage.map((u) => u.sku)).toEqual(['places.text_search_ids', 'places.details_pro', 'places.details_enterprise_atmosphere', 'threads.search']);
     expect(body.usage.find((u) => u.sku === 'places.details_pro')).toMatchObject({ cap: 4800 }); // just under Google's 5 000 free Place Details Pro calls;
+  });
+
+  it('previews a city plan without running Google and rejects unknown rating scopes',async()=>{
+    const url='/api/admin/scan-plan?city=lviv';
+    expect((await call('GET',url,user)).status).toBe(403);
+    const plan=await (await call('GET',url,admin)).json<any>();
+    expect(plan.terms.length*plan.tiles).toBeGreaterThan(400);
+    expect(plan.pending).toBeGreaterThanOrEqual(0);
+    expect((await call('POST','/api/admin/ratings',admin,{city:'atlantis'})).status).toBe(404);
   });
 
   it('scans one chunk of a city on demand and reports progress for the next chunk', async () => {

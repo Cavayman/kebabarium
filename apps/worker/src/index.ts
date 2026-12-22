@@ -18,6 +18,14 @@ import { apiBodyLimit, apiSecurityHeaders } from './security';
 export type { AppEnv } from './env';
 
 export const app = new Hono<AppEnv>();
+// Matching static assets are served before the Worker. A missing module must
+// never fall through to an HTML route, including under /admin and /r.
+app.use('*', async (c,next)=>{
+  if(!c.req.path.startsWith('/api/') && /\.(?:m?js|css|wasm|map)$/i.test(c.req.path)){
+    return c.text('Asset not found',404,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  }
+  await next();
+});
 for (const route of ['/', '/lviv', '/sumy', '/cut', '/lviv/place/*', '/sumy/place/*', '/sitemap.xml', '/.well-known/ard.json',
   '/admin','/admin/*','/me','/groups','/r/*','/not-found']) app.get(route,discovery);
 
@@ -25,15 +33,30 @@ app.use('/api/*', apiSecurityHeaders, apiBodyLimit, csrfGuard);
 // No session lookup or per-user rows. Only count events on the public domain.
 app.post('/api/launch/:event', async (c) => {
   const event = c.req.param('event');
-  if (event !== 'visit' && event !== 'play') return c.body(null, 400);
+  if (event !== 'visit' && event !== 'play' && event !== 'batch') return c.body(null, 400);
   if (c.env.ENVIRONMENT === 'production' && new URL(c.req.url).hostname !== 'kebabarium.com')
     return c.body(null, 403);
   const source = c.req.header('X-KB-Source') ?? 'legacy';
   const channel = ['threads','threads-ads','instagram','telegram','facebook','ads','ai','search','direct','legacy'].includes(source) ? source : 'other';
-  const play = Number(event === 'play');
+  const keys = ['visit','play','place','near','create','join','return'];
+  const actions = event === 'batch' ? (c.req.header('X-KB-Actions') ?? '').split(',') : [event];
+  if (actions.length > keys.length || actions.some(a=>!keys.includes(a)) || new Set(actions).size!==actions.length)
+    return c.body(null,400);
+  const now=Date.now();
+  const today=new Date(now).toISOString().slice(0,10);
+  const yesterday=new Date(now-86400000).toISOString().slice(0,10);
+  const day=event==='batch' && c.req.header('X-KB-Day')===yesterday ? yesterday : today;
   await c.env.DB.prepare(
-    "INSERT INTO launch_channels(day, channel, visits, plays) VALUES(date('now'), ?, ?, ?) ON CONFLICT(day,channel) DO UPDATE SET visits=visits+excluded.visits, plays=plays+excluded.plays"
-  ).bind(channel, 1-play, play).run();
+    `INSERT INTO launch_channels(day,channel,visits,plays,opens,nearby,creates,joins,returns_next)
+     VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(day,channel) DO UPDATE SET
+     visits=visits+excluded.visits,
+     plays=plays+excluded.plays,
+     opens=opens+excluded.opens,
+     nearby=nearby+excluded.nearby,
+     creates=creates+excluded.creates,
+     joins=joins+excluded.joins,
+     returns_next=returns_next+excluded.returns_next`
+  ).bind(day, channel, ...keys.map(k=>Number(actions.includes(k)))).run();
   return c.body(null, 204);
 });
 // Shared cache: no guest nicknames, Google names, IDs or viewer-specific fields.
@@ -66,11 +89,22 @@ app.route('/api', groupRoutes);
 app.route('/api', playerRoutes);
 app.route('/api', adminRoutes);
 
-app.notFound((c) => {
+// Static assets are served first. Resolve newly activated city slugs without a redeploy.
+app.get('/:city',discovery);
+app.get('/:city/place/:id',discovery);
+app.notFound(async (c) => {
+  if(c.req.method==='GET' && /^\/[a-z][a-z0-9-]*(?:\/place\/\d+)?\/$/.test(c.req.path))return discovery(c);
   if (c.req.path.startsWith('/api/')) {
     return c.json({ error: { code: 'not_found', message: 'Not found' } }, 404);
   }
-  return c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.text('Not found', 404);
+  if(c.env.ASSETS && ['GET','HEAD'].includes(c.req.method) && !/\.[^/]+$/.test(c.req.path)){
+    // Angular handles dynamic city slugs and deep links, never missing files.
+    const index=await c.env.ASSETS.fetch(new URL('/',c.req.url));
+    const page=new Response(index.body,index);
+    page.headers.set('Cache-Control','no-cache, no-transform');
+    return page;
+  }
+  return c.text('Not found',404,{'Cache-Control':'no-store'});
 });
 
 app.onError((err, c) => {
@@ -85,12 +119,13 @@ app.onError((err, c) => {
   return c.json({ error: { code: 'internal', message } }, 500);
 });
 
-/** Cron: every 10 min publish due anonymous reviews; hourly run the sync (wrangler.jsonc triggers). */
+/** Cron: every 10 min publish due anonymous reviews; every six hours run the sync (wrangler.jsonc triggers). */
 async function scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
   if (controller.cron === '*/10 * * * *') {
     ctx.waitUntil(publishDue(env.DB));
     return;
   }
+  if (controller.cron !== '0 */6 * * *') return;
   ctx.waitUntil(Promise.all([publishDue(env.DB), runSync(env.DB, env, 'all')]));
 }
 

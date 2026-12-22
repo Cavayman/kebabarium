@@ -67,7 +67,7 @@ const profileSchema = z.object({
   nickname: z.string().regex(NICKNAME_RE, 'nickname must be 3–24 letters, digits, _ . -').optional(),
   showRealName: z.boolean().optional(),
   hideFromLeaderboard: z.boolean().optional(),
-  lang: z.enum(['uk', 'en']).optional(),
+  lang: z.enum(['uk', 'en', 'pl']).optional(),
 });
 
 authRoutes.patch('/me', requireUser, async (c) => {
@@ -89,8 +89,8 @@ authRoutes.put('/me/city-request', requireUser, async c=>{
   const key=city.toLowerCase();
   const db=c.env.DB;
   const user=c.get('user')!.id;
-  if(country==='UA'){
-    const {results}=await db.prepare('SELECT slug,name,name_en FROM cities WHERE active=1')
+  {
+    const {results}=await db.prepare('SELECT slug,name,name_en FROM cities WHERE active=1 AND country=?').bind(country)
       .all<{slug:string;name:string;name_en:string|null}>();
     const match=results.find(row=>[row.name,row.name_en,row.slug].some(n=>n?.toLowerCase()===key));
     if(match) {

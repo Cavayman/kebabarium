@@ -34,7 +34,8 @@ function coloredShadows(src: string): string[] {
 /** Keyframes that animate layout properties (width/height/top/left/margin) re-layout every frame and stutter. */
 function layoutKeyframes(src: string): string[] {
   const hits: string[] = [];
-  for (const m of src.matchAll(/@keyframes\s+([\w-]+)\s*\{([\s\S]*?)\n\}/g)) {
+  // Consume only the frame blocks, including single-line and indented @keyframes.
+  for (const m of src.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
     if (/(^|[\s{;])(width|height|top|left|right|bottom|margin[\w-]*)\s*:/m.test(m[2]!)) hits.push(m[1]!);
   }
   return hits;
@@ -44,6 +45,8 @@ describe('animation performance', () => {
   it('detects layout-animating keyframes (self-check)', () => {
     expect(layoutKeyframes('@keyframes a {\n  0% { width: 0; }\n  100% { width: 10px; }\n}')).toEqual(['a']);
     expect(layoutKeyframes('@keyframes b {\n  to { transform: scale(1); opacity: 0; }\n}')).toEqual([]);
+    expect(layoutKeyframes('@keyframes fade { to { opacity: 0 } }\n.panel {\n width: 100%;\n}')).toEqual([]);
+    expect(layoutKeyframes('  @keyframes slide { from { left: 0 } to { left: 1px } }')).toEqual(['slide']);
   });
 
   it('animates only compositor-friendly properties (transform/opacity)', () => {

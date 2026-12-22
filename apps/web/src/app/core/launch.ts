@@ -17,41 +17,77 @@ export function channelFor(search:string, referrer:string) {
   return source || (domain && !from('kebabarium.com')) ? 'other':'direct';
 }
 
-// One visit and at most one conversion per tab per UTC day. No visitor IDs.
+type Action = 'visit'|'play'|'place'|'near'|'create'|'join'|'return';
+const todayUTC = () => new Date().toISOString().slice(0,10);
+function allowed() {
+  return location.hostname==='kebabarium.com' && !location.pathname.startsWith('/admin') &&
+    navigator.doNotTrack!=='1' && !(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl;
+}
+
+// Each action contributes once per tab and UTC day. Flush on departure too.
 export class LaunchCounts {
-  private channel = 'direct';
-  private day = '';
-  private played = false;
+  private channel='direct';
+  private day='';
+  private seen=new Set<string>();
+  private pending=new Set<Action>();
+  private timer?:ReturnType<typeof setTimeout>;
+  private hidden=()=>{ if(document.hidden) this.flush(); };
 
-  record(play = false) {
-    if (location.hostname !== 'kebabarium.com' || location.pathname.startsWith('/admin') ||
-        navigator.doNotTrack === '1' || (navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl) return;
-    const today = new Date().toISOString().slice(0,10);
-    const key = 'kb.launch';
-    if (this.day !== today) {
-      this.day = today;
-      let saved = '';
-      try { saved = sessionStorage.getItem(key) ?? ''; } catch {}
-      this.channel = channelFor(location.search, document.referrer);
+  record(action:Action='visit') {
+    if (!allowed()) return;
+    const today=todayUTC();
+    if(this.day!==today) {
+      this.flush();
+      this.day=today;
+      this.channel=channelFor(location.search,document.referrer);
+      this.seen.clear();
       try {
-        if (saved === today || saved === today + '.play') this.channel = sessionStorage.getItem('kb.source') ?? 'legacy';
-        else sessionStorage.setItem('kb.source',this.channel);
+        const last=sessionStorage.getItem('kb.launch');
+        if(last===today || last===today+'.play') {
+          this.channel=sessionStorage.getItem('kb.source')??'legacy';
+          this.seen=new Set((sessionStorage.getItem('kb.actions')??'visit').split(','));
+          if(last===today+'.play') this.seen.add('play');
+        } else sessionStorage.setItem('kb.source',this.channel);
       } catch {}
-      this.played = saved === today + '.play';
-      if (!this.played && saved !== today) this.send('visit', key, today);
+      if(!this.seen.has('visit')) {
+        this.queue('visit');
+        try {
+          const previous=localStorage.getItem('kb.lastDay');
+          if(previous===new Date(Date.parse(today)-86400000).toISOString().slice(0,10)) this.queue('return');
+          localStorage.setItem('kb.lastDay',today);
+        } catch {}
+      }
     }
-    if (play && !this.played) {
-      this.played = true;
-      this.send('play', key, today + '.play');
-    }
+    this.queue(action);
   }
 
-  private send(event: string, key: string, value: string) {
-    try { sessionStorage.setItem(key, value); } catch {}
-    void fetch('/api/launch/' + event, {
-      method: 'POST', headers: { 'X-Requested-With': 'kebabarium', 'X-KB-Source': this.channel },
-      keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
-    }).catch(() => {});
+  private queue(action:Action) {
+    if(this.seen.has(action)) return;
+    this.seen.add(action);
+    this.pending.add(action);
+    if(this.timer!==undefined) return;
+    document.addEventListener('visibilitychange',this.hidden);
+    window.addEventListener('pagehide',this.flush);
+    this.timer=setTimeout(this.flush,30000);
   }
+
+  flush=()=>{
+    if(!this.pending.size) return;
+    clearTimeout(this.timer);
+    this.timer=undefined;
+    document.removeEventListener('visibilitychange',this.hidden);
+    window.removeEventListener('pagehide',this.flush);
+    const events=[...this.pending].join(',');
+    this.pending.clear();
+    if(!allowed()) return;
+    try {
+      sessionStorage.setItem('kb.launch',this.day+(this.seen.has('play')?'.play':''));
+      sessionStorage.setItem('kb.actions',[...this.seen].join(','));
+    } catch {}
+    void fetch('/api/launch/batch',{
+      method:'POST',headers:{'X-Requested-With':'kebabarium','X-KB-Source':this.channel,'X-KB-Actions':events,'X-KB-Day':this.day},
+      keepalive:true,credentials:'omit',referrerPolicy:'no-referrer',
+    }).catch(()=>{});
+  };
 }
 export const launch = new LaunchCounts();

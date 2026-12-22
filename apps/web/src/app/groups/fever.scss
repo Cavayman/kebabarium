@@ -15,14 +15,14 @@
   border: 1px solid #ffec99;
   font: 1000 16px/1 system-ui;
   color: #8a400a;
-  text-shadow: 0 1px #fffba6;
+  text-shadow: 0 1px #f6f6f6;
   background: linear-gradient(125deg, #ec8d11, #fff6a4 38%, #ffcc36 53%, #ffa51a 82%, #fff59a);
   box-shadow:
-    inset 0 0 0 2px #d88313,
-    inset 0 0 0 3px #ffe879,
-    1px 1px #b95b07,
-    2px 2px #a14a00,
-    0 0 10px #ffb00066;
+    inset 0 0 0 2px #8d8d8d,
+    inset 0 0 0 3px #e5e5e5,
+    1px 1px #696969,
+    2px 2px #575757,
+    0 0 10px #b4b4b466;
 }
 .wallet i {
   animation: mint 3.6s ease-in-out infinite;
@@ -175,8 +175,8 @@
   font-size: clamp(19px, 10cqh, 31px);
   color: white;
   text-shadow:
-    0 2px 0 #642100,
-    0 0 8px #a42f00;
+    0 2px 0 #2d2d2d,
+    0 0 8px #444444;
   padding: 3px 10px;
   border-radius: 18px;
   background: #321725cc;
@@ -226,7 +226,7 @@
   color: white;
   background: linear-gradient(145deg, #ffadde, #f33593 38%, #7729b7 95%);
   clip-path: polygon(50% 0, 98% 23%, 98% 77%, 50% 100%, 2% 77%, 2% 23%);
-  text-shadow: 0 1px 3px #650941;
+  text-shadow: 0 1px 3px #202020;
   small { color: #fff; font: 800 10px/1.2 system-ui; letter-spacing: 1px; }
 }
 .readings, .identity {
@@ -245,7 +245,7 @@
 }
 .points {
   color: #ffd9f5;
-  i { font-style: normal; margin-right: 4px; color: #ff79d7; text-shadow: 0 0 9px #ff249f; }
+  i { font-style: normal; margin-right: 4px; color: #ff79d7; }
 }
 .identity {
   grid-row: 3;
@@ -264,7 +264,7 @@
     height: 100%;
     transform-origin: left;
     background: linear-gradient(90deg, #bf6aff, #ff47ba 55%, #ffbf76 98%, white);
-    box-shadow: 1px 0 8px #ff86d6;
+    box-shadow: 1px 2px 6px #0005;
   }
   &::after {
     content: '';
@@ -329,7 +329,7 @@
   background:
     radial-gradient(ellipse at 50% 93%, var(--glow), transparent 36%),
     linear-gradient(#100e21 1%, var(--sky) 62%, #170e19);
-  box-shadow: inset 0 0 24px #120814a6;
+  box-shadow: inset 0 0 24px #0b0b0ba6;
   i { position: absolute; display: block; }
 }
 .sun {
@@ -389,7 +389,7 @@
 [data-tier="6"] .sun {
   background: #180d25;
   border: 2px solid #fff4be;
-  box-shadow: inset -3px -2px 6px #ff4400, 0 0 6px #fff, 0 0 22px 8px #ff4221;
+  box-shadow: inset -3px -2px 6px #0006;
 }
 [data-tier="7"] .sun {
   background: repeating-linear-gradient(160deg, #94faff, #b89aff 16%, #ffe6fb 26%);

@@ -15,7 +15,7 @@ import { AuthDialogsComponent } from './auth/auth-dialogs.component';
 })
 export class App {
   constructor() {
-    if(/^\/(lviv|sumy)?$/.test(location.pathname)) void inject(ConfigStore).load().catch(()=>{});
+    if(document.getElementById("city-start") || /^\/(lviv|sumy)?$/.test(location.pathname)) void inject(ConfigStore).load().catch(()=>{});
     inject(AuthStore).load();
     launch.record();
   }

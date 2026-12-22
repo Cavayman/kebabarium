@@ -1,0 +1,14 @@
+{
+  "name": "kebabarium-places-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "scan": "node scan.mjs && node report.mjs",
+    "report": "node report.mjs"
+  },
+  "dependencies": {
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5"
+  }
+}

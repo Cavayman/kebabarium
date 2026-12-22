@@ -20,7 +20,7 @@ export interface PlacesOptions {
 /** What the app needs from a map engine. Google (production) and MapLibre (dev only) implement it. */
 export interface MapProvider {
   readonly firstTiles?: Promise<void>;
-  init(el: HTMLElement, city: City): Promise<void>;
+  init(el: HTMLElement, city: City, columns?: boolean): Promise<void>;
   /** Columns start flat; `growColumns()` animates them up (after the boot screen fades). */
   setPlaces(places: PlaceSummary[], opts?: PlacesOptions): void;
   setPerspective(columns: boolean): void;
@@ -30,6 +30,8 @@ export interface MapProvider {
   onMapClick(cb: (c: LngLat) => void): void;
   /** Fires on every camera change; returns an unsubscribe function. */
   onMove(cb: () => void): () => void;
+  /** Optional ground-plane projection independent of the camera centre. */
+  groupingPlane?(): (c: LngLat) => {x:number;y:number};
   /** Container pixel of a ground point. */
   project(c: LngLat): { x: number; y: number };
   metersToPixels(m: number, at: LngLat): number;

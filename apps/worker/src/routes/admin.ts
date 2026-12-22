@@ -1,3 +1,5 @@
+import { citySetup } from './city-setup';
+import { discover } from './discover';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireAdmin } from '../auth/middleware';
@@ -9,7 +11,8 @@ import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { SYNC_KINDS } from '../sync/config';
 import { scanOsm, scanReviews } from '../sync/candidates';
-import { runDiscovery } from '../sync/discovery';
+import { SKU_SEARCH,SKU_BASICS,SKU_DETAILS } from '../sync/google';
+import { tilesFor,runDiscovery } from '../sync/discovery';
 import { runRefresh } from '../sync/refresh';
 import { BOUNDS, CAP_MAX, DEFAULT_SETTINGS, loadSettings, saveSettings, validateSettings, type SearchSettings } from '../sync/settings';
 import { CHAT_AUTHOR_SQL } from './chat';
@@ -19,6 +22,8 @@ import { body } from '../validate';
 
 export const adminRoutes = new Hono<AppEnv>();
 adminRoutes.use('/admin/*', requireAdmin);
+adminRoutes.route('/admin/cities',citySetup);
+adminRoutes.route('/admin/discover',discover);
 
 const PAGE = 50;
 const intParam = (v: string | undefined, name: string) => {
@@ -40,9 +45,9 @@ adminRoutes.get('/admin/overview', async (c) => {
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
   const db = c.env.DB;
   const [launch, places, ours, ext, runs, requests] = await db.batch([
-    db.prepare(`SELECT channel, SUM(visits) AS visits, SUM(plays) AS plays FROM (
-      SELECT channel, visits, plays FROM launch_channels WHERE day >= date('now','-6 days')
-      UNION ALL SELECT 'legacy', visits, plays FROM launch_counts WHERE day >= date('now','-6 days')
+    db.prepare(`SELECT channel, SUM(visits) AS visits, SUM(plays) AS plays, SUM(opens) AS opens, SUM(nearby) AS nearby, SUM(creates) AS creates, SUM(joins) AS joins, SUM(returns_next) AS returns_next FROM (
+      SELECT channel, visits,plays,opens,nearby,creates,joins,returns_next FROM launch_channels WHERE day >= date('now','-6 days')
+      UNION ALL SELECT 'legacy', visits, plays, 0,0,0,0,0 FROM launch_counts WHERE day >= date('now','-6 days')
     ) GROUP BY channel ORDER BY visits DESC`),
     db
       .prepare(
@@ -68,14 +73,14 @@ adminRoutes.get('/admin/overview', async (c) => {
       GROUP BY r.country,r.city_key ORDER BY d.approved IS NULL DESC,votes DESC,r.country,r.city_key LIMIT 100`),
   ]);
   const first = <T>(r: D1Result | undefined) => (r!.results[0] ?? {}) as T;
-  const channels = launch!.results as {channel:string; visits:number; plays:number}[];
+  const metrics=['visits','plays','opens','nearby','creates','joins','returns_next'] as const;
+  const channels=launch!.results as ({channel:string}&Record<typeof metrics[number],number>)[];
+  const totals=Object.fromEntries(metrics.map(key=>[key,channels.reduce((sum,r)=>sum+r[key],0)]));
   return c.json({
     city: { slug: city.slug, name: city.name },
     cityRequests: requests!.results,
     channels,
-    launch: channels.reduce<{visits:number; plays:number}>((total,row)=>({
-      visits: total.visits+Number(row.visits), plays: total.plays+Number(row.plays)
-    }),{visits:0,plays:0}),
+    launch: totals,
     places: first<Record<string, number>>(places),
     reviews: { ...first<Record<string, number>>(ours), ...first<Record<string, number>>(ext) },
     ...first<{ lastSyncAt: string | null; lastScanAt: string | null }>(runs),
@@ -344,14 +349,32 @@ adminRoutes.post('/admin/sync', async (c) => {
  * One chunk of a full city scan, run while the request is open (the admin page calls it in a loop until
  * `done` adds up to `total`). Chunks stay under the Workers Free limit of 50 outgoing fetches per request.
  */
+adminRoutes.get('/admin/scan-plan',async c=>{
+  const db=c.env.DB;
+  const city=await getCityBySlug(db,c.req.query('city')??'');
+  if(!city)throw new ApiError(404,'city_not_found','City not found');
+  const month=new Date().toISOString().slice(0,7);
+  const [cfg,used,counts]=await Promise.all([
+    loadSettings(db),getBudgetUsage(db,month),
+    db.prepare(`SELECT count(*) AS total,count(*) FILTER(WHERE status='hidden') AS hidden,
+      count(*) FILTER(WHERE google_place_id IS NOT NULL AND status!='hidden' AND google_last_synced_at IS NULL) AS pending
+      FROM places WHERE city_id=?`).bind(city.id).first()
+  ]);
+  const terms=city.searchTerms?JSON.parse(city.searchTerms):cfg.queries;
+  const tiles=tilesFor(city,cfg.tileKm).length;
+  const left=(sku:string)=>Math.max(0,(cfg.caps[sku]??0)-(used[sku]??0));
+  return c.json({...counts,terms,tiles,month,chunk:cfg.scanCallsPerRequest,
+    search:left(SKU_SEARCH),details:left(SKU_BASICS),ratings:left(SKU_DETAILS)});
+});
+
 adminRoutes.post('/admin/scan', async (c) => {
-  const { city: slug } = await body(c, z.object({ city: z.string().min(1).max(64) }));
+  const { city: slug,remaining } = await body(c, z.object({ city: z.string().min(1).max(64), remaining:z.number().int().positive().optional() }));
   const city = await getCityBySlug(c.env.DB, slug);
   if (!city) throw new ApiError(404, 'city_not_found', 'City not found');
   const runId = await startSyncRun(c.env.DB, 'scan');
   const stats = newStats();
   const cfg = await loadSettings(c.env.DB);
-  const progress = await runDiscovery(c.env.DB, c.env, city, stats, fetch, cfg.scanCallsPerRequest, cfg);
+  const progress = await runDiscovery(c.env.DB, c.env, city, stats, fetch, cfg.scanCallsPerRequest, cfg,remaining);
   const run = await finishSyncRun(c.env.DB, runId, 'scan', stats);
   return c.json({ runId, ...progress, placesAdded: stats.placesAdded, callsUsed: stats.callsUsed, error: run.error, notes: [...new Set(stats.notes)] });
 });
@@ -361,14 +384,17 @@ adminRoutes.post('/admin/scan', async (c) => {
  * the admin page repeats it until `remaining` reaches 0. Same 40-call chunk size as the scan.
  */
 adminRoutes.post('/admin/ratings', async (c) => {
+  const {city:slug}=await body(c,z.object({city:z.string().min(1).max(64).optional()}));
+  const city=slug?await getCityBySlug(c.env.DB,slug):null;
+  if(slug&&!city) throw new ApiError(404,'city_not_found','City not found');
   const runId = await startSyncRun(c.env.DB, 'ratings');
   const stats = newStats();
   const cfg = await loadSettings(c.env.DB);
-  await runRefresh(c.env.DB, c.env, stats, fetch, cfg.scanCallsPerRequest, cfg);
+  await runRefresh(c.env.DB, c.env, stats, fetch, cfg.scanCallsPerRequest, cfg,city?.id);
   const run = await finishSyncRun(c.env.DB, runId, 'ratings', stats);
   const left = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM places WHERE google_place_id IS NOT NULL AND status != 'hidden' AND google_last_synced_at IS NULL`,
-  ).first<{ n: number }>();
+    `SELECT COUNT(*) AS n FROM places WHERE google_place_id IS NOT NULL AND status != 'hidden' AND google_last_synced_at IS NULL AND (?1 IS NULL OR city_id=?1)`,
+  ).bind(city?.id??null).first<{ n: number }>();
   return c.json({
     runId,
     done: stats.callsUsed,

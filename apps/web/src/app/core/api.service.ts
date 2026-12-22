@@ -23,7 +23,7 @@ import { tap, type Observable } from 'rxjs';
 
 export interface MyRatings {
   history: Array<ReviewItem & { status: string }>;
-  top: Array<PlaceSummary & { myStars: number }>;
+  top: Array<PlaceSummary & { myStars: number; citySlug: string }>;
   count: number;
 }
 
@@ -31,7 +31,7 @@ export interface MePatch {
   nickname?: string;
   showRealName?: boolean;
   hideFromLeaderboard?: boolean;
-  lang?: 'uk' | 'en';
+  lang?: 'uk' | 'en' | 'pl';
 }
 
 const params = (o: Record<string, string | number | undefined | null>) =>
@@ -140,9 +140,9 @@ export class ApiService {
     syncRuns: () => this.http.get<AdminSyncRun[]>('/api/admin/sync-runs'),
     chat: (city: string) => this.http.get<AdminChatMessage[]>('/api/admin/chat', { params: params({ city }) }),
     hideChat: (id: number) => this.http.delete<void>(`/api/admin/chat/${id}`),
-    scan: (city: string) => this.http.post<AdminScanChunk>('/api/admin/scan', { city }),
-    ratings: () =>
-      this.http.post<{ runId: number; done: number; remaining: number; externalAdded: number; error: string | null; notes: string[] }>('/api/admin/ratings', {}),
+    scan: (city: string,remaining?:number) => this.http.post<AdminScanChunk>('/api/admin/scan', remaining?{city,remaining}:{city}),
+    ratings: (city:string) =>
+      this.http.post<{ runId: number; done: number; remaining: number; externalAdded: number; error: string | null; notes: string[] }>('/api/admin/ratings', {city}),
     budget: () => this.http.get<{ month: string; usage: { sku: string; used: number; cap: number }[] }>('/api/admin/budget'),
     settings: () => this.http.get<AdminSettingsResponse>('/api/admin/settings'),
     saveSettings: (patch: Partial<SearchSettings>) => this.http.put<AdminSettingsResponse>('/api/admin/settings', patch),
@@ -181,10 +181,11 @@ export interface AdminChatMessage {
 }
 
 /** Per-city numbers for the admin overview (all counted server-side from the data). */
+export type LaunchTotals = Record<'visits'|'plays'|'opens'|'nearby'|'creates'|'joins'|'returns_next', number>;
 export interface AdminOverview {
   cityRequests?: {country:string;cityKey:string;city:string;votes:number;approved:0|1|null}[];
-  channels?: { channel:string; visits:number; plays:number }[];
-  launch?: { visits: number; plays: number };
+  channels?: (LaunchTotals & { channel:string })[];
+  launch?: LaunchTotals;
   city: { slug: string; name: string };
   places: { total: number; open: number; closedTemp: number; dead: number; hidden: number; unrated: number; deadCandidates: number };
   reviews: { published: number; pending: number; held: number; google: number; threads: number };
@@ -227,6 +228,7 @@ export interface AdminBan {
 
 /** One chunk of a full city scan: `done` of `total` search pairs were finished by this request. */
 export interface AdminScanChunk {
+  detailsFetched?: number;
   runId: number;
   done: number;
   total: number;

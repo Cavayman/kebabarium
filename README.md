@@ -4,7 +4,7 @@ Fan site for rating shawarma/kebab spots. The default 3D map uses taller wraps f
 
 The 3D overlay renders one instanced WebGL2 mesh and falls back to native columns if unavailable. The active feed polls every eight seconds while the tab is visible. Incoming published ratings trigger a map refresh, and the full list also refreshes every two minutes.
 
-- `apps/worker` — Cloudflare Worker (Hono API, D1, hourly cron sync with Google Places + Threads), also serves the web app.
+- `apps/worker` — Cloudflare Worker (Hono API, D1, six-hour sync, ten-minute review processing), also serves the web app.
 - `apps/web` — Angular app.
 - `packages/shared` — types, scoring and the rating colour/height scale shared by both.
 - `docs/` — design spec, plan, mockup, deploy runbook.
@@ -21,4 +21,4 @@ npm run dev                                # wrangler dev (API + built web)
 
 ## Deploy
 
-See `docs/DEPLOY.md`.
+See the [production runbook](docs/DEPLOY.md), [current project plan](docs/ROADMAP.md) and [admin discovery guide](docs/places-pilot.md).

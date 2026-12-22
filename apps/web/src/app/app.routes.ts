@@ -16,6 +16,6 @@ export const routes: Routes = [
   { path: 'admin', canMatch: [adminGuard], loadComponent: () => import('./admin/admin.page').then((m) => m.AdminPage), title: 'Кебабаріум · Admin' },
   { path: ':city/place/:id', component: PlacePage },
   { path: ':city', loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
-    title: route => 'Шаурма та кебаб · ' + (route.params['city']==='sumy'?'Суми':'Львів') + ' | Кебабаріум' },
+    title: 'Кебабаріум' },
   { path: '**', component: NotFoundPage },
 ];

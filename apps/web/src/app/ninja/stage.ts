@@ -5,7 +5,7 @@ import { costume, maturity } from './ninja';
 import type { Actor } from './stage.component';
 import { pixelRatio, profiles, type Graphics, type Quality } from './graphics';
 
-export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics['frames']) {
+export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics['frames'], firstPaint?:()=>void) {
   const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:close || !matchMedia('(pointer:coarse)').matches, powerPreference:'low-power'});
   let quality:Quality='normal', strength=.8, proximity=0, armed=true;
   const scene = new T.Scene();
@@ -59,7 +59,11 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
     }
     city?.draw(distant,h,t,dimmed);
     renderer.render(scene,camera);
-    if(actors.length || distant.length) frames[close?'portrait':'ninjas']++;
+    if(actors.length || distant.length) {
+      frames[close?'portrait':'ninjas']++;
+      firstPaint?.();
+      firstPaint=undefined;
+    }
   }
   frame=requestAnimationFrame(draw);
   return {
@@ -86,8 +90,20 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
       // Crossing the viewport budget should not swap a whole crowd between models.
       const limit=close ? next.length : Math.min(next.length, 2+Math.round(near*(budget-2)));
       // Prefer the active search results when only part of a crowded map can be fully animated.
-      const ordered=muted.size && next.length>limit ?
-        [...next.filter(a=>!muted.has(a.place.id)),...next.filter(a=>muted.has(a.place.id))] : next;
+      // A new high-ranking marker entering the overscan margin must not
+      // demote a model already in view. Keep the animation budget unchanged.
+      let ordered=next;
+      if(next.length>limit){
+        const retained=new Set(actors.map(a=>a.place.id));
+        const width=canvas.clientWidth, height=canvas.clientHeight;
+        const buckets:Actor[][]=Array.from({length:8},()=>[]);
+        for(const a of next){
+          const outside=a.x<0 || a.x>width || a.y<0 || a.y>height+a.size*.7;
+          const priority=(outside?4:0)+(muted.has(a.place.id)?2:0)+(retained.has(a.place.id)?0:1);
+          buckets[priority]!.push(a);
+        }
+        ordered=buckets.flat();
+      }
       actors=ordered.slice(0,limit);
       distant=ordered.slice(limit);
       if(distant.length && !city) {

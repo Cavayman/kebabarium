@@ -1,0 +1,19 @@
+.sidekick{position:absolute;left:6%;top:39%;width:clamp(48px,21%,94px);pointer-events:none;z-index:3}
+.passport{
+  text-align:left;
+  h2{margin:14px 0 10px;overflow-wrap:anywhere}
+  p,span,small{font-size:13px;line-height:1.4;color:#d1cdd5}
+  .destination{padding:12px;background:#ff9c1910;border-radius:16px;border:1px solid #ff9c193f}
+  .destination h2{margin-top:0}
+  .destination a,[role=status]{color:#ffc46a;font-size:14px;font-weight:700;display:block;margin-top:8px}
+  .choices,.buddies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .choices .chip{padding:4px;font-size:13px}
+  .buddies button{display:flex;align-items:center;flex-direction:column;background:radial-gradient(ellipse at 50% 12%,#79412652,transparent 65%),#ffffff08;color:white;padding:6px 5px 10px;border:1px solid #ffffff22;border-radius:16px;text-align:center;gap:4px;opacity:1}
+  .buddies .chosen{border-color:#ffa12c;background-color:#ffa12c16}
+  .buddies kb-buddy{width:68px}
+  .buddies :disabled kb-buddy{filter:saturate(.36);opacity:.75}
+  .buddies b{margin-top:auto;padding:5px 9px;border-radius:16px;background:#ffae2720;color:#ffbf66;font-size:13px}
+  .buddies :disabled b{background:#ffffff10;color:#ccc}
+  .solo{display:block;margin:auto;padding:12px;color:#ddd;font-size:13px}
+  .stamp{display:flex;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+}

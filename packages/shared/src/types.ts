@@ -1,11 +1,12 @@
 // API contract shared by the Worker and the Angular app.
 
-export type Lang = 'uk' | 'en';
+export type Lang = 'uk' | 'en' | 'pl';
 export type PlaceStatus = 'open' | 'closed_temp' | 'dead' | 'hidden';
 export type ReviewSource = 'ours' | 'google' | 'threads';
 export type LeaderboardKind = 'spots' | 'chains' | 'districts' | 'tasters';
 
 export interface City {
+  country?: string;
   id: number;
   slug: string;
   name: string;

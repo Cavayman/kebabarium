@@ -3,7 +3,7 @@
  * today → "14:32", yesterday → "учора, 14:32", this year → "6 лист., 14:32", older → "6 лист. 2024 р.".
  * `full` is the long form for a tooltip ("6 листопада 2026 р. о 14:32").
  */
-export function reviewTime(iso: string, lang: 'uk' | 'en', now = new Date()): { short: string; full: string } {
+export function reviewTime(iso: string, lang: 'uk' | 'en' | 'pl', now = new Date()): { short: string; full: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return { short: '', full: '' };
   const clock = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
@@ -20,4 +20,4 @@ export function reviewTime(iso: string, lang: 'uk' | 'en', now = new Date()): { 
 }
 
 /** The app's active language (Transloco) as a time-format language. */
-export const asTimeLang = (lang: string): 'uk' | 'en' => (lang === 'en' ? 'en' : 'uk');
+export const asTimeLang = (lang: string): 'uk' | 'en' | 'pl' => (lang === 'en' || lang==='pl' ? lang : 'uk');

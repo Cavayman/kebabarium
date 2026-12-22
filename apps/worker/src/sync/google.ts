@@ -60,11 +60,11 @@ export function googlePlaces(key: string, fetcher: typeof fetch = fetch) {
   };
   return {
     /** One page of place ids; pass the returned token to get the next page (Google stops at 60 results). */
-    async searchIds(query: string, rect: Rect, pageToken?: string): Promise<{ ids: string[]; nextPageToken?: string }> {
+    async searchIds(query: string, rect?: Rect, pageToken?: string): Promise<{ ids: string[]; nextPageToken?: string }> {
       const res = await fetcher(`${BASE}/places:searchText`, {
         method: 'POST',
         headers: headers(SEARCH_MASK),
-        body: JSON.stringify({ textQuery: query, locationRestriction: { rectangle: rect }, languageCode: 'uk', pageSize: 20, ...(pageToken ? { pageToken } : {}) }),
+        body: JSON.stringify({ textQuery: query, ...(rect ? {locationRestriction: { rectangle: rect }} : {}), languageCode: 'uk', pageSize: 20, ...(pageToken ? { pageToken } : {}) }),
       });
       const data = await parse<{ places?: { id: string }[]; nextPageToken?: string }>(res);
       return { ids: (data.places ?? []).map((p) => p.id), nextPageToken: data.nextPageToken || undefined };

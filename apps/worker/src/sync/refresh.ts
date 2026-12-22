@@ -37,6 +37,7 @@ export async function runRefresh(
   fetcher: typeof fetch = fetch,
   limit?: number,
   cfg: SearchSettings = DEFAULT_SETTINGS,
+  pendingCity?: number,
 ): Promise<void> {
   if (!env.GOOGLE_PLACES_KEY) {
     stats.notes.push('google_not_configured');
@@ -46,9 +47,10 @@ export async function runRefresh(
       .prepare(
         `SELECT id, city_id AS cityId, google_place_id AS googlePlaceId, status, dead_reason AS deadReason FROM places
          WHERE google_place_id IS NOT NULL AND status != 'hidden'
+         ${pendingCity===undefined?'':'AND city_id=? AND google_last_synced_at IS NULL'}
          ORDER BY google_last_synced_at IS NOT NULL, google_last_synced_at, id LIMIT ?`,
       )
-      .bind(limit ?? cfg.refreshPerRun)
+      .bind(...(pendingCity===undefined?[]:[pendingCity]),limit ?? cfg.refreshPerRun)
       .all<Target>();
     for (const t of results) {
       if (!(await takeBudget(db, SKU_DETAILS, cfg.caps[SKU_DETAILS] ?? 0))) {
@@ -103,7 +105,7 @@ export async function runRefresh(
       }
     }
   }
-  await flagDeadCandidates(db, new Date(), cfg);
+  if(pendingCity===undefined) await flagDeadCandidates(db, new Date(), cfg);
 }
 
 /** Not seen by discovery for 30 days and no rating activity for 180 days → admin review queue (never auto-hidden). */

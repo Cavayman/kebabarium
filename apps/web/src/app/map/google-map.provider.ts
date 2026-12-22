@@ -27,7 +27,7 @@ export class GoogleMapProvider implements MapProvider {
 
   constructor(private readonly config: RuntimeConfig | null) {}
 
-  async init(el: HTMLElement, city: City): Promise<void> {
+  async init(el: HTMLElement, city: City, columns = false): Promise<void> {
     if (!this.config?.mapsBrowserKey) throw new Error('Google Maps key is not configured');
     const { Map, OverlayView, RenderingType } = await loadGoogleMap(this.config.mapsBrowserKey);
     this.map = new Map(el, {
@@ -35,6 +35,7 @@ export class GoogleMapProvider implements MapProvider {
       center: city.center,
       zoom: city.zoom + 1,
       renderingType: fastWebGL2() ? RenderingType.VECTOR : RenderingType.RASTER,
+      ...(columns && fastWebGL2() ? { heading: -18, tilt: 58 } : {}),
       tiltInteractionEnabled: true,
       headingInteractionEnabled: true,
       colorScheme: google.maps.ColorScheme.DARK,
@@ -126,6 +127,19 @@ export class GoogleMapProvider implements MapProvider {
   onMove(cb: () => void): () => void {
     this.moveCbs.add(cb);
     return () => this.moveCbs.delete(cb);
+  }
+
+  groupingPlane() {
+    // Perspective foreshortening changes with the screen row during a pan.
+    // Cluster on the tangent plane at the camera centre, draw at the real projection.
+    const unit=256*2**this.zoom()/360;
+    const angle=this.bearing()*Math.PI/180;
+    const cos=Math.cos(angle),sin=Math.sin(angle),tilt=Math.cos(this.pitch()*Math.PI/180);
+    return (c:LngLat)=>{
+      const east=c.lng*unit;
+      const south=-Math.asinh(Math.tan(c.lat*Math.PI/180))*180/Math.PI*unit;
+      return {x:east*cos+south*sin,y:(south*cos-east*sin)*tilt};
+    };
   }
 
   project(c: LngLat) {

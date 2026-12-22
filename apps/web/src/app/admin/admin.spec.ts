@@ -202,7 +202,7 @@ describe('admin', () => {
       for (const c of [chunk({ done: 30, placesAdded: 12 }), chunk({ done: 30, placesAdded: 5 })]) {
         await tick();
         const req = http.expectOne('/api/admin/scan');
-        expect(req.request.body).toEqual({ city: 'sumy' });
+        expect(req.request.body).toEqual(c.placesAdded===12?{city:'sumy'}:{city:'sumy',remaining:30});
         req.flush(c);
       }
       await run;
@@ -210,6 +210,23 @@ describe('admin', () => {
       f.detectChanges();
       expect(f.nativeElement.textContent).toContain('60 / 60');
       expect(f.nativeElement.textContent).toContain('+17');
+    });
+
+    it('pauses after a dense chunk and resumes only the remaining pairs',async()=>{
+      const jobs=open().componentInstance.jobs;
+      const first=jobs.scanAll(sumy.slug);
+      http.expectOne('/api/admin/scan').flush(chunk({done:0,placesAdded:21}));
+      await tick();
+      jobs.stopping.set(true);
+      http.expectOne('/api/admin/scan').flush(chunk({done:53,placesAdded:1}));
+      await first;
+      expect(jobs.paused()).toBe(true);
+      const second=jobs.scanAll(sumy.slug,true);
+      const last=http.expectOne('/api/admin/scan');
+      expect(last.request.body.remaining).toBe(7);
+      last.flush(chunk({done:7,placesAdded:0}));
+      await second;
+      expect(jobs.scanAdded()).toBe(22);
     });
 
     it('stops and says why when a chunk makes no progress', async () => {
@@ -225,10 +242,12 @@ describe('admin', () => {
 
     it('pulls Google ratings chunk by chunk until no place is left unrated', async () => {
       const f = open();
-      const run = f.componentInstance.jobs.pullRatings();
+      const run = f.componentInstance.jobs.pullRatings(sumy.slug);
       for (const c of [{ done: 40, remaining: 10 }, { done: 10, remaining: 0 }]) {
         await tick();
-        http.expectOne('/api/admin/ratings').flush({ runId: 2, externalAdded: 0, error: null, notes: [], ...c });
+        const req=http.expectOne('/api/admin/ratings');
+        expect(req.request.body).toEqual({city:'sumy'});
+        req.flush({ runId: 2, externalAdded: 0, error: null, notes: [], ...c });
       }
       await run;
       http.expectNone('/api/admin/ratings');

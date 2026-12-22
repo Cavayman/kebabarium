@@ -14,7 +14,7 @@ dialog {
   .turn { position:absolute; bottom:7%; right:4%; width:42px; height:42px; text-align:center; padding:0; font-size:23px; border-radius:50% }
   position:relative; width:min(100%,68dvh); margin:auto;
 }
-kb-ninja { position:relative; filter:drop-shadow(0 15px 15px #08051dae) }
+kb-ninja { position:relative; filter:drop-shadow(0 15px 15px #070707ae) }
 section {
   pointer-events:auto; padding:clamp(20px,3vw,42px); background:linear-gradient(145deg,#292736de,#0b0b15df);
   border:1px solid #ffffff38; border-top:2px solid var(--accent); border-radius:22px;
@@ -40,6 +40,22 @@ button {
 }
 @keyframes fade-away { to { opacity:0 } }
 @keyframes enter { from { transform:translateY(24px); opacity:0 } }
+.stage.reading {
+  grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+  padding-block: min(8dvh,64px) 12px;
+  .art { width:min(100%,62dvh) }
+}
+.panel {
+  min-width:0;
+  padding:0;
+  overflow:hidden;
+  .return {
+    margin:0; border:0; border-bottom:1px solid #ffffff20; border-radius:0;
+    color:var(--glow); overflow-wrap:anywhere; min-height:44px;
+    &:focus-visible { outline:2px solid var(--glow); outline-offset:-4px }
+  }
+  kb-place-card { max-height: min(72dvh,680px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
+}
 @media(max-width:730px) and (orientation:portrait) {
   .stage { grid-template-columns:1fr; align-content:center; padding:18px 6px }
   .art { width:min(80vw,36dvh); margin-bottom:0 }
@@ -47,6 +63,14 @@ button {
   p { min-height:0; margin:10px 0 14px }
   h2 { margin:8px 0 }
   button { padding:11px 14px }
+  .stage.reading { grid-template-columns:minmax(0,1fr); padding:6px 10px 12px }
+  .stage.reading .art { width:min(44vw,19dvh) }
+  .panel kb-place-card { max-height:60dvh }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .stage.reading { grid-template-columns:minmax(0,2fr) minmax(0,3fr); padding:4px 8px }
+  .panel .return { padding-right:62px }
+  .panel kb-place-card { max-height:calc(100dvh - 82px) }
 }
 @media(max-height:700px) and (orientation:portrait) {
   .stage { padding:8px 4px }

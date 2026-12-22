@@ -18,7 +18,7 @@ export class ToastService {
   template: `@if (toast.message(); as m) {<div class="toast glass" role="status">{{ m }}</div>}`,
   styles: `
     :host { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 60; pointer-events: none; }
-    .toast { padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; animation: kb-pop .25s; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+    .toast { padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; animation: kb-pop .25s; width:max-content;max-width:90vw;overflow-wrap:anywhere;text-align:center; }
   `,
 })
 export class ToastComponent {

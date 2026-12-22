@@ -158,6 +158,7 @@ export class PlacesTab {
   readonly page = signal(1);
   readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE)));
   readonly q = signal('');
+  readonly initialHidden=input(false);
   readonly status = signal('');
   readonly sort = signal<AdminPlaceSort>('name');
   readonly candidates = signal(false);
@@ -201,6 +202,7 @@ export class PlacesTab {
     effect(() => {
       const slug = this.city().slug;
       untracked(() => {
+        this.status.set(this.initialHidden()?'hidden':'');
         this.scanId++;
         this.busy.set(false);
         this.failed.set(false);

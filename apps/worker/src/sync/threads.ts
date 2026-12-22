@@ -52,7 +52,7 @@ export async function refreshThreadsToken(db: D1Database, env: Env, fetcher: typ
       .bind(TOKEN_KEY, JSON.stringify(value))
       .run();
   } catch {
-    // keep the old token; the next hourly run retries
+    // keep the old token; the next scheduled run retries
   }
 }
 
@@ -73,7 +73,7 @@ function linker(names: Array<{ id: number; norm: string }>) {
   };
 }
 
-/** Runs up to `calls` keyword searches for one city (the hourly allowance is split between cities by the caller). */
+/** Runs up to `calls` keyword searches for one city (the scheduled allowance is split between cities by the caller). */
 export async function runThreads(
   db: D1Database,
   env: Env,

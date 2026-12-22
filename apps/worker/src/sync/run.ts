@@ -43,12 +43,12 @@ async function step(stats: SyncStats, name: string, fn: () => Promise<unknown>):
 }
 
 /**
- * Splits `total` calls between `n` cities as evenly as possible; the remainder goes to a different city each hour,
+ * Splits `total` calls between `n` cities as evenly as possible; the remainder goes to a different city each six-hour slot,
  * so with fewer calls than cities every city still gets its turn.
  */
-export function share(total: number, n: number, hour = new Date().getUTCHours()): number[] {
+export function share(total: number, n: number, slot = Math.floor(Date.now()/21_600_000)): number[] {
   const out = Array.from({ length: n }, () => Math.floor(total / Math.max(1, n)));
-  for (let k = 0; k < total % Math.max(1, n); k++) out[(hour + k) % n]!++;
+  for (let k = 0; k < total % Math.max(1, n); k++) out[(slot + k) % n]!++;
   return out;
 }
 
@@ -60,7 +60,7 @@ export async function runSync(db: D1Database, env: Env, kind: SyncKind, runId?: 
   const cfg = await loadSettings(db);
 
   if (kind === 'all' || kind === 'discovery') {
-    // one hourly allowance shared by all cities, so adding a city never exceeds the per-invocation fetch limit
+    // one allowance per run shared by all cities, so adding a city never exceeds the per-invocation fetch limit
     const perCity = share(cfg.discoveryCallsPerRun, cities.length);
     for (const [i, city] of cities.entries()) {
       if (perCity[i]) await step(stats, `discovery:${city.slug}`, () => runDiscovery(db, env, city, stats, fetcher, perCity[i], cfg));
@@ -69,7 +69,7 @@ export async function runSync(db: D1Database, env: Env, kind: SyncKind, runId?: 
   if (kind === 'all' || kind === 'refresh') await step(stats, 'refresh', () => runRefresh(db, env, stats, fetcher, undefined, cfg));
   if (kind === 'all' || kind === 'threads') {
     await step(stats, 'threads-token', () => refreshThreadsToken(db, env, fetcher));
-    // one hourly allowance shared by all cities, like discovery
+    // one allowance per run shared by all cities, like discovery
     const perCity = share(cfg.threadsPerRun, cities.length);
     for (const [i, city] of cities.entries()) {
       if (perCity[i]) await step(stats, `threads:${city.slug}`, () => runThreads(db, env, city, stats, fetcher, perCity[i], cfg));

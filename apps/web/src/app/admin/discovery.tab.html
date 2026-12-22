@@ -1,0 +1,452 @@
+<ng-container *transloco="let t">
+  <header>
+    <div>
+      <h2>{{ city().name }} · {{ t('admin.discover') }}</h2>
+      <p>{{ t('finder.hint') }}</p>
+    </div>
+    @if (busy()) {
+      <button class="chip" (click)="cancel()">{{ t('common.cancel') }}</button>
+    } @else {
+      <button class="chip acc" data-run [disabled]="!canRun() || !!draft()" (click)="run()">
+        {{ t('finder.run') }}
+      </button>
+    }
+  </header>
+  <div class="line controls">
+    @if (pilot()) {
+      <button class="chip" data-sample [disabled]="busy() || saving() || !!draft()" (click)="sample()">
+        {{ t('finder.sample') }}
+      </button>
+    }
+    <label class="line"
+      ><input
+        type="checkbox"
+        data-expanded
+        [disabled]="busy() || saving() || !!draft()"
+        [ngModel]="expanded()"
+        (ngModelChange)="expanded.set($event)"
+      />
+      {{ t('finder.expanded') }}</label
+    >
+    @if (expanded()) {
+      <label class="brands"
+        >{{ t('finder.brands') }}
+        <input
+          type="text"
+          class="field"
+          maxlength="420"
+          [disabled]="busy() || saving() || !!draft()"
+          [ngModel]="brands()"
+          (ngModelChange)="brands.set($event)"
+        />
+      </label>
+    }
+    @if (badWords()) {
+      <small class="warn">{{ t('finder.wordLimit') }}</small>
+    }
+  </div>
+  @if (scanned()) {
+    <p class="success">{{ t('finder.snapshot') }} · {{ scanned() }}</p>
+    @if (states().foursquare === undefined) {
+      <button
+        class="chip"
+        data-archive
+        [disabled]="busy() || saving() || !!draft()"
+        (click)="compareArchive()"
+      >
+        {{ t('finder.compareArchive') }}
+      </button>
+    }
+    @if (states().alltheplaces === undefined) {
+      <button
+        class="chip"
+        data-atp
+        [disabled]="busy() || saving() || !!draft()"
+        (click)="compareArchive('alltheplaces')"
+      >
+        + AllThePlaces
+      </button>
+    }
+  }
+  <div class="feeds">
+    @for (s of sources; track s) {
+      <label [class.active]="enabled()[s]">
+        <input
+          type="checkbox"
+          [attr.data-source]="s"
+          [checked]="enabled()[s]"
+          [disabled]="busy() || saving() || !!draft()"
+          (change)="toggle(s)"
+        />
+        {{ labels[s] }}
+        <small aria-live="polite">
+          @switch (states()[s]) {
+            @case ('loading') {
+              {{ t('common.loading') }}
+            }
+            @case ('failed') {
+              <span class="warn">{{ t('finder.failed') }}</span>
+            }
+            @case (undefined) {}
+            @default {
+              {{ states()[s] }}
+            }
+          }
+        </small>
+      </label>
+      @if (states()[s] === 'failed') {
+        <button class="chip" [disabled]="busy() || saving() || !!draft()" (click)="retry(s)" data-retry>
+          {{ t('common.retry') }} · {{ labels[s] }}
+        </button>
+      }
+    }
+  </div>
+  @if (enabled().foursquare || states().foursquare !== undefined) {
+    <p class="warn">{{ t('finder.archive') }}</p>
+    @if (isolated(); as points) {
+      <p>
+        {{ t('finder.isolated') }} · <strong>{{ points.size }}</strong>
+      </p>
+    }
+  }
+  @if (osmStale()) {
+    <p class="warn" role="status">{{ t('finder.osmStale') }}</p>
+  }
+  <p class="credits">
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+      >© OpenStreetMap contributors · ODbL</a
+    >
+    @if (osmDate()) {
+      · {{ osmDate() }}
+    }
+    ·
+    <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener noreferrer"
+      >Overture Maps</a
+    >
+    ·
+    <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener noreferrer"
+      >Wikidata · CC0</a
+    >
+    ·
+    <a href="https://source.coop/fused/fsq-os-places" target="_blank" rel="noopener noreferrer"
+      >© Foursquare Labs, Inc. / Fused</a
+    >
+    · <a href="/foursquare-license.txt" target="_blank" rel="noopener noreferrer">Apache 2.0</a> ·
+    <a href="https://github.com/alltheplaces/alltheplaces#license" target="_blank" rel="noopener noreferrer"
+      >AllThePlaces · CC0</a
+    >
+  </p>
+  @if (hits().length && branchNames().length) {
+    <section class="benchmark">
+      <div class="line">
+        <button class="chip" data-branches [disabled]="!canRun() || !!draft()" (click)="findBranches()">
+          {{ t('finder.branches') }} · {{ branchNames().length }}
+        </button>
+        @if (branchResults(); as b) {
+          @if (!busy()) {
+            @for (mode of ['branches', 'distant']; track mode) {
+              <button
+                class="chip"
+                [attr.data-branch-filter]="mode"
+                [class.acc]="filter() === mode"
+                [attr.aria-pressed]="filter() === mode"
+                [disabled]="!!draft() || !catalog()"
+                (click)="filter.set(filter() === mode ? 'all' : mode === 'branches' ? 'branches' : 'distant')"
+              >
+                @if (mode === 'branches') {
+                  {{ t('finder.branchAdded') }} · {{ b.keys.size }}
+                } @else {
+                  &gt;125 {{ t('finder.m') }} · {{ b.distant }}
+                }
+              </button>
+            }
+            @if (!b.complete) {
+              <span class="warn">{{ t('finder.partial') }}</span>
+            }
+          }
+        }
+      </div>
+      <p>{{ branchNames().join(' · ') }}</p>
+    </section>
+  }
+  <kb-aggregator-check #checks [city]="city()" [names]="branchNames()" />
+  <section class="benchmark">
+    <div class="line">
+      <button class="chip" data-compare [disabled]="busy() || saving() || !!draft()" (click)="compare()">
+        {{ t('finder.compare') }}
+      </button>
+      @if (google(); as stats) {
+        <strong>Google Maps · {{ stats.total }} {{ t('finder.ids') }}</strong>
+      }
+      @if (catalog()) {
+        <span>{{ t('finder.unique') }} · {{ uniqueMatches() }}</span>
+      }
+    </div>
+    <p>{{ t('finder.benchmark') }}</p>
+    @if (google(); as stats) {
+      <details>
+        <summary>{{ t('finder.breakdown') }} · {{ stats.calls }} {{ t('finder.calls') }}</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t('finder.term') }}</th>
+              <th>ID</th>
+              <th>{{ t('finder.increment') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (q of stats.queries; track q.term) {
+              <tr>
+                <td>{{ q.term }}</td>
+                <td>{{ q.count }}</td>
+                <td>+{{ q.added }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    }
+    @if (leads().length) {
+      <details>
+        <summary>{{ t('finder.leads') }} · {{ leads().length }}</summary>
+        @for (lead of leads(); track lead.url) {
+          <p>
+            <a [href]="lead.url" target="_blank" rel="noopener noreferrer">{{ lead.name }} ↗</a> ·
+            {{ lead.address }}
+          </p>
+        }
+      </details>
+    }
+  </section>
+  @if (catalogError()) {
+    <p class="warn" role="alert">
+      {{ t('finder.catalogError') }}
+      <button class="chip" (click)="refreshCatalog()">{{ t('common.retry') }}</button>
+    </p>
+  }
+  @if (added()) {
+    <p class="success" role="status">✓ {{ t('finder.added') }} · {{ added() }}</p>
+  }
+  @if (message() && !draft()) {
+    <p class="warn" role="alert">{{ t('finder.' + message()) }}</p>
+  }
+  @if (catalog() && (hits().length || !busy())) {
+    <div class="toolbar">
+      <div class="line">
+        @for (f of filters; track f) {
+          <button
+            class="chip"
+            [class.acc]="filter() === f"
+            [attr.aria-pressed]="filter() === f"
+            [disabled]="!!draft()"
+            (click)="filter.set(f)"
+          >
+            {{ t(f === 'all' ? 'admin.all' : 'finder.' + f) }} · {{ counts()[f] }}
+          </button>
+        }
+      </div>
+      <input
+        type="search"
+        class="field"
+        [placeholder]="t('admin.search')"
+        [attr.aria-label]="t('admin.search')"
+        [disabled]="!!draft()"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+      />
+    </div>
+    @for (r of visible(); track r.key) {
+      <article [class.editing]="draft() && r.key === draft()!.source + ':' + draft()!.ref">
+        <div class="record">
+          <div>
+            <div class="line">
+              <span class="badge" [class]="r.status">{{ t('finder.' + r.status) }}</span>
+              <b>{{ r.hit.name || t('finder.unnamed') }}</b>
+              @if (branchResults()?.keys?.has(r.key)) {
+                <span class="badge check">{{ t('finder.branchHit') }}</span>
+              }
+              @if (isolated()?.has(r.key)) {
+                <small> &gt; 125 {{ t('finder.m') }}</small>
+              }
+              @if (r.hit.extra) {
+                <small class="warn">{{
+                  t(r.hit.extra === 'brand' ? 'finder.moreBrand' : 'finder.moreMenu')
+                }}</small>
+              }
+            </div>
+            <p>{{ r.hit.address || '—' }} · {{ r.hit.lat.toFixed(5) }}, {{ r.hit.lng.toFixed(5) }}</p>
+            <small>
+              @switch (r.hit.source) {
+                @case ('osm') {
+                  <a
+                    [href]="'https://www.openstreetmap.org/' + r.hit.ref"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >OpenStreetMap ↗</a
+                  >
+                }
+                @case ('wikidata') {
+                  <a
+                    [href]="'https://www.wikidata.org/wiki/' + r.hit.ref"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >Wikidata ↗</a
+                  >
+                }
+                @case ('overture') {
+                  Overture · {{ r.hit.datasets?.join(', ') }}
+                }
+                @case ('alltheplaces') {
+                  AllThePlaces · {{ r.hit.datasets?.join(', ') }}
+                }
+                @case ('foursquare') {
+                  Foursquare
+                  @if (r.hit.refreshed) {
+                    · {{ t('finder.refreshed') }} {{ r.hit.refreshed }}
+                  }
+                }
+              }
+              · {{ r.hit.ref }} {{ r.hit.version }} {{ r.hit.category }}
+            </small>
+            @if (r.hit.name) {
+              <button class="chip" data-verify (click)="checks.open(r.hit.name, r.hit.address)">
+                {{ t('finder.verify') }}
+              </button>
+            }
+          </div>
+          <div class="matches">
+            @for (m of r.matches; track m.place.id) {
+              <p>
+                <strong>{{ t('finder.' + m.kind) }} · {{ m.distance }} {{ t('finder.m') }}</strong
+                ><br />
+                #{{ m.place.id }} · {{ m.place.name }} · {{ t('finder.' + m.place.status) }}<br />{{
+                  m.place.address
+                }}
+              </p>
+            } @empty {
+              <small>{{ t('finder.noMatch') }}</small>
+            }
+            @for (m of r.related; track m.other.source + ':' + m.other.ref) {
+              <p class="other">
+                {{ labels[m.other.source] }} · {{ t('finder.' + m.kind) }} · {{ m.distance }}
+                {{ t('finder.m') }}<br />{{ m.other.name || '—' }} · {{ m.other.address }}
+              </p>
+            }
+          </div>
+          @if (r.status !== 'known' && !draft()) {
+            <button class="chip" data-review [disabled]="busy()" (click)="edit(r.hit)">
+              {{ t('finder.review') }}
+            </button>
+          }
+        </div>
+        @if (draft(); as d) {
+          @if (d.source === r.hit.source && d.ref === r.hit.ref) {
+            <fieldset [disabled]="saving()">
+              <div class="fields">
+                <label
+                  >{{ t('finder.name')
+                  }}<input
+                    class="field"
+                    maxlength="120"
+                    [ngModel]="d.name"
+                    (ngModelChange)="change({ name: $event })"
+                /></label>
+                <label
+                  >{{ t('finder.address')
+                  }}<input
+                    class="field"
+                    maxlength="500"
+                    [ngModel]="d.address"
+                    (ngModelChange)="change({ address: $event })"
+                /></label>
+                <label
+                  >{{ t('setup.lat')
+                  }}<input
+                    class="field"
+                    type="number"
+                    step="any"
+                    [ngModel]="d.lat"
+                    (ngModelChange)="change({ lat: $event })"
+                /></label>
+                <label
+                  >{{ t('setup.lng')
+                  }}<input
+                    class="field"
+                    type="number"
+                    step="any"
+                    [ngModel]="d.lng"
+                    (ngModelChange)="change({ lng: $event })"
+                /></label>
+              </div>
+              @if (!inBounds()) {
+                <p class="warn" role="alert">{{ t('finder.bounds') }}</p>
+              }
+              @for (n of neighbors(); track n.place.id) {
+                <p class="warn">
+                  {{ t('finder.' + n.kind) }} · #{{ n.place.id }} {{ n.place.name }} · {{ n.place.address }} ·
+                  {{ n.distance }} {{ t('finder.m') }}
+                </p>
+              }
+              <label
+                >{{ t('finder.evidence')
+                }}<input
+                  class="field"
+                  data-proof
+                  maxlength="300"
+                  [ngModel]="evidence()"
+                  (ngModelChange)="evidence.set($event); reviewed.set(false)"
+              /></label>
+              <label
+                >{{ t('finder.reviewUrl') }}
+                <input
+                  class="field"
+                  type="url"
+                  maxlength="500"
+                  placeholder="https://"
+                  data-review-url
+                  [attr.aria-invalid]="!urlOK()"
+                  [ngModel]="reviewUrl()"
+                  (ngModelChange)="reviewUrl.set($event); reviewed.set(false)"
+                />
+              </label>
+              @if (!urlOK()) {
+                <small class="warn">{{ t('finder.verify') }} · https://</small>
+              }
+              <label class="confirm"
+                ><input
+                  type="checkbox"
+                  data-confirm
+                  [checked]="reviewed()"
+                  (change)="reviewed.set(!reviewed())"
+                />
+                {{ t('finder.confirm') }}</label
+              >
+              @if (city().id < 0) {
+                <label class="confirm warn">
+                  <input
+                    type="checkbox"
+                    data-activate
+                    [checked]="activate()"
+                    (change)="activate.set(!activate())"
+                  />
+                  {{ t('finder.activate') }} · {{ city().name }}
+                </label>
+              }
+              @if (message()) {
+                <p class="warn" role="alert">{{ t('finder.' + message()) }}</p>
+              }
+              <div class="line">
+                <button class="chip acc" data-add [disabled]="!valid()" (click)="publish()">
+                  {{ t(saving() ? 'common.loading' : 'finder.publish') }} · {{ city().name }}
+                </button>
+                <button class="chip" (click)="edit(null)">{{ t('common.cancel') }}</button>
+              </div>
+            </fieldset>
+          }
+        }
+      </article>
+    } @empty {
+      <p>{{ t('finder.empty') }}</p>
+    }
+  }
+</ng-container>

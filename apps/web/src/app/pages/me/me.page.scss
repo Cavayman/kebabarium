@@ -11,10 +11,14 @@
   flex-direction: column;
   gap: 12px;
 }
-.back {
-  align-self: flex-start;
-  border: 1px solid var(--edge);
-}
+.head h1,.rv .h {overflow-wrap:anywhere}
+.head .chip {margin-top:8px}
+.ava {flex:none}
+.rv .h,.act {flex-wrap:wrap}
+.box .chip {min-height:42px}
+.empty {text-align:center;padding:26px 16px}
+.empty .muted {margin:8px 0 18px}
+.empty a.acc {color:#201002}
 .head {
   display: flex;
   gap: 14px;

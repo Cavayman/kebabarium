@@ -1,0 +1,2 @@
+ALTER TABLE cities ADD COLUMN country TEXT NOT NULL DEFAULT 'UA';
+ALTER TABLE cities ADD COLUMN search_terms TEXT;

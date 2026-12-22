@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { ViewStore } from '../state/view.store';
 import { LayoutStore, type PanelId } from '../state/layout.store';
 import { IconComponent } from '../ui/icon.component';
 
@@ -32,8 +33,8 @@ import { IconComponent } from '../ui/icon.component';
       <button type="button" class="fab" (click)="near.emit($event.shiftKey)" [title]="t('near.manual')">
         <kb-icon name="nav" [size]="18" />{{ t('nav.near') }}
       </button>
-      @if (showGame() && !layout.isOpen('cut') && !layout.sheetOpen()) {
-        <button type="button" class="arcade" (click)="layout.open('cut')" aria-label="Cut Kebab">
+      @if (showGame() && (view.view()==='dash' || !layout.isOpen('cut'))) {
+        <button type="button" class="arcade" (click)="startGame()" aria-label="Cut Kebab">
           <svg class="spit" viewBox="0 0 32 36" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="#301131" d="M13 0h6v4h8v3h2v8h-2v6h-3v5h-4v3h5v3h2v4H5v-4h2v-3h5v-3H8v-5H5v-6H3V7h2V4h8Z"/>
             <path fill="#ffad29" d="M15 1h2v5h-2zM5 8h22v6h-2v6h-3v5H10v-5H7v-6H5Z"/>
@@ -60,7 +61,7 @@ import { IconComponent } from '../ui/icon.component';
       cursor: pointer; white-space: nowrap; border: 2px solid #ff95d2;
       color: #fff6df; font: 900 15px/1 var(--font-display, system-ui);
       background: linear-gradient(160deg, #9e225d, #51164d 50%, #36134e);
-      box-shadow: inset 0 -4px #0004, 0 4px 0 #211128, 0 8px 18px #0007;
+      box-shadow: inset 0 -4px #0004, 0 4px 0 #161616, 0 8px 18px #0007;
       transition: transform .16s;
     }
     .spit { width: 33px; height: 38px; }
@@ -99,6 +100,11 @@ import { IconComponent } from '../ui/icon.component';
     }
     @media (max-width: 800px) {
       .arcade { position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; height: 46px; font-size: 14px; }
+      :host(:not(:has(.pills)):has(.arcade)) { flex-direction:row;gap:6px }
+      .actions:only-child:has(.arcade) .dice {position:static;order:2}
+      .actions:only-child .arcade {position:static;translate:none;order:-1;font-size:12px;padding:0 8px;gap:3px}
+      .actions:only-child .arcade .spit {width:23px}
+      .actions:only-child:has(.arcade) .fab {width:clamp(96px,29vw,132px);padding:0;font-size:14px}
       :host(:has(.pills)) {
         flex-direction: row;
         padding: 5px;
@@ -131,6 +137,11 @@ export class DockComponent {
   readonly only = input<PanelId[] | null>(null);
   readonly near = output<boolean>();
   readonly showGame = input(false);
+  readonly view=inject(ViewStore);
+  startGame(){
+    if(this.view.view()==='dash')this.view.set('3d');
+    this.layout.open('cut');
+  }
   readonly showSlots = input(false);
   readonly slots = output<void>();
   readonly pills = computed(() => {

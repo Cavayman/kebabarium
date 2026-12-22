@@ -86,7 +86,7 @@ describe('navbar view switch', () => {
     expect(review).toHaveBeenCalledOnce();
   });
 
-  it('launches Cut Kebab from the dock and clears the launcher while a phone sheet is open', () => {
+  it('launches Cut Kebab from the dock and keeps it accessible from other phone sheets', () => {
     window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {} })) as never;
     TestBed.configureTestingModule({ providers: [provideTestI18n()] });
     const layout = TestBed.inject(LayoutStore);
@@ -100,8 +100,11 @@ describe('navbar view switch', () => {
     expect(launch()).toBeNull();
     layout.open('lb');
     f.detectChanges();
-    expect(launch()).toBeNull();
-    layout.collapse('lb');
+    expect(launch()?.textContent).toContain('Cut Kebab');
+    launch()!.click();
+    expect(layout.isOpen('lb')).toBe(false);
+    expect(layout.isOpen('cut')).toBe(true);
+    layout.collapse('cut');
     f.detectChanges();
     expect(launch()?.textContent).toContain('Cut Kebab');
   });

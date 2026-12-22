@@ -2,14 +2,14 @@
   <div #mapEl class="kb-map-canvas"></div>
   <div class="kb-markers">
     @if (hasNinjas()) {
-      <kb-stage [actors]="figures()" [proximity]="proximity()" [dimmed]="dimmed()" (active)="figuresReady.set($event)" (failed)="pinsOnly.set(true)" />
+      <kb-stage [actors]="rendered()" [proximity]="proximity()" [dimmed]="dimmed()" (failed)="pinsOnly.set(true)" />
     }
     @for (n of ninjas(); track n.place.id) {
       <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + (n.place.score ?? '—')"
         [style.width.px]="n.size" [style.opacity]="dimmed().has(n.place.id) ? .35 : 1"
         [style.transform]="'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%, -94%)'"
         (click)="activateNinja(n)">
-        @if (!figuresReady()) {
+        @if (lightweight()) {
           @for (member of n.preview; track member.place.id) {
             <kb-ninja class="member" [place]="member.place" [style.width.px]="member.size"
               [style.height.px]="member.size * 1.25" [style.left.px]="member.x - n.x + (n.size-member.size)/2"

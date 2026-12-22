@@ -1,6 +1,6 @@
 # Deploying Кебабаріум to Cloudflare
 
-Everything runs as one Cloudflare Worker (`apps/worker`): the API, the hourly sync cron and the Angular app (static assets).
+The Cloudflare Worker in `apps/worker` serves the API and Angular app on [kebabarium.com](https://kebabarium.com). Scheduled sync runs every six hours. Due reviews are processed every ten minutes.
 You can deploy first and add the third-party keys later — each feature switches on as soon as its secret exists.
 
 | Without… | You get |
@@ -11,6 +11,14 @@ You can deploy first and add the third-party keys later — each feature switche
 | `GOOGLE_OAUTH_CLIENT_ID` | New users cannot sign in to post production reviews or use private groups |
 | `TURNSTILE_*` | Production reviews still require sign-in. Guest posting is limited to development. |
 | `THREADS_TOKEN` | Threads tab shows "Threads тимчасово недоступний" |
+
+## Updating production
+
+1. Check the [release plan](ROADMAP.md) and compare the release branch with `origin/master`. From the root run `npm test`, `npm --prefix tools/places test`, `npm -w apps/worker run typecheck` and `npm run build`.
+2. In `apps/worker` run `npx wrangler deployments status`, `npx wrangler d1 migrations list kebabarium --remote` and `npx wrangler deploy --dry-run`. Record the current version for rollback. Inspect any pending SQL before applying it. The discovery features require schema through `0025_discovery_samples.sql`. The sample rows are optional and private.
+3. From the root run `npm run check-secrets` and `npm run deploy` after merging. The release script keeps the preceding build's hashed bundles, including web workers, for tabs that are still open. Keep the local `apps/web/dist/last-release.json` and `apps/web/dist/release-assets` together between deploys.
+4. Check `/api/health`, `/api/cities`, active city pages, localized strings and the new bundle. An anonymous request for `/api/admin/discover/sample?city=lutsk` must be denied. Opening the admin page must not activate a city. Leave venue publication and paid sync out of release checks.
+5. If rollback is needed, use `npx wrangler rollback <previous-version-id>` in `apps/worker`, then repeat the checks. Worker rollback does not restore D1. Keep compatible additive migrations in place.
 
 ## Private boards release check
 
@@ -81,7 +89,7 @@ Cloudflare dashboard → Turnstile → Add widget → hostname `kebabarium.<your
 3. Generate a **long-lived** user token for your Threads account → `npx wrangler secret put THREADS_TOKEN` (the cron refreshes it automatically before expiry).
 4. Submit **App Review** for `threads_keyword_search` (needs the live URL, the privacy page `https://…/privacy` and a short screencast). Until it is approved, search only returns your own posts.
 
-## 7. Own domain (later)
+## 7. Changing the production domain
 
 Workers → kebabarium → Settings → Domains & Routes → **Custom domain**. Then add the domain to: the Google browser key referrers, the OAuth origins, the Turnstile hostnames, and replace the contact email on `/privacy` (`apps/web/src/app/pages/privacy/privacy.page.html`).
 

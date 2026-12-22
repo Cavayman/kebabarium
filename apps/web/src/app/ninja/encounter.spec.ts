@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { provideTestI18n } from '../core/testing';
 import { Encounter } from './encounter';
 import { costume } from './ninja';
@@ -51,6 +54,35 @@ describe('Ninja encounters', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('keeps the mascot beside reviews, loads on demand and returns to the same conversation',()=>{
+    TestBed.configureTestingModule({providers:[provideTestI18n(),provideRouter([]),provideHttpClient(),provideHttpClientTesting()]});
+    const f=TestBed.createComponent(Encounter);
+    const http=TestBed.inject(HttpTestingController);
+    const place={id:7,name:'Doner',score:4,status:'open'};
+    f.componentRef.setInput('place',place);
+    f.componentRef.setInput('city','lutsk');
+    f.detectChanges();
+    const el=f.nativeElement;
+    const art=el.querySelector('.art');
+    const line=el.querySelector('p').textContent;
+    http.expectNone('/api/places/7');
+    el.querySelector('.main').click();
+    f.detectChanges();
+    http.expectOne('/api/places/7').flush({...place,movedFrom:[],reviews:[
+      {id:'r1',source:'ours',author:'Kat',text:'Смачно!',stars:5,createdAt:'2026-12-01T00:00:00Z'}
+    ]});
+    f.detectChanges();
+    expect(el.querySelector('.art')).toBe(art);
+    expect(el.querySelector('.rv').textContent).toContain('Смачно!');
+    expect(el.querySelector('.more').getAttribute('href')).toBe('/lutsk/place/7');
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+    el.querySelector('dialog').dispatchEvent(new Event('cancel',{cancelable:true}));
+    f.detectChanges();
+    expect(el.querySelector('.art')).toBe(art);
+    expect(el.querySelector('p').textContent).toBe(line);
+    expect(f.componentInstance.leaving()).toBe(false);
+    http.verify();
+  });
   it('keeps the dialogue for closed locations without offering a review',()=>{
     TestBed.configureTestingModule({providers:[provideTestI18n()]});
     const f=TestBed.createComponent(Encounter);

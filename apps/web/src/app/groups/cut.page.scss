@@ -2,7 +2,7 @@
   display: block;
   height: 100%;
   overflow: auto;
-  background: radial-gradient(ellipse at top, #412433, transparent 55%), #101015;
+  background: var(--page-bg);
   color: var(--fg);
 }
 main {
@@ -109,7 +109,7 @@ canvas {
   top: 22%;
   color: #fff4bd;
   font: 900 28px var(--font-display);
-  text-shadow: 0 3px 8px #381600;
+  text-shadow: 0 3px 8px #1c1c1c;
 }
 .slash {
   position: absolute;
@@ -231,11 +231,7 @@ h1 {
 .intro p {
   margin: 0;
 }
-.field {
-  font-size: 16px;
-  min-width: 0;
-  width: 100%;
-}
+
 kb-ninja {
   width: 134px;
 }
@@ -257,9 +253,7 @@ kb-ninja {
   border-radius: 16px;
   margin-top: 10px;
 }
-[role='alert'] {
-  color: #ffbdad;
-}
+
 @media (max-width: 390px) {
   .chip {
     padding: 0 9px;
@@ -276,9 +270,6 @@ kb-ninja {
   aspect-ratio: 1;
   border: 2px dashed #ffb74764;
   border-radius: 50%;
-  box-shadow:
-    0 0 28px #ff842328,
-    inset 0 0 25px #ff842328;
   animation: spin-grill 18s linear infinite;
 }
 @keyframes spin-grill {
@@ -691,7 +682,7 @@ main:has(.play) { max-width: 980px; }
   .next {border-bottom:2px solid #ffbd49}
   .done,.stamps span { opacity:.28; filter:grayscale(1) }
   .stamps .earned-stamp {opacity:1;filter:none}
-  .ingredients button {flex:1; background:#ffffff12; border-radius:10px; font-size:22px; min-height:42px; box-shadow:0 2px #120c18}
+  .ingredients button {flex:1; background:#ffffff12; border-radius:10px; font-size:22px; min-height:42px; box-shadow:0 2px #0e0e0e}
   .ingredients button:active {transform:translateY(2px)}
   strong {display:block;color:#ffcf51; padding:5px 0;}
 }

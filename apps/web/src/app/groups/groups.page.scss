@@ -11,7 +11,7 @@
   background: linear-gradient(145deg, #ffae45, #c5407c);
   font-size: 30px;
   overflow: hidden;
-  box-shadow: 0 0 0 3px #ffa35942;
+  box-shadow: 0 0 0 3px #b1b1b142;
 }
 .avatar img {
   width: 100%;
@@ -63,9 +63,7 @@
   display: block;
   height: 100%;
   overflow: auto;
-  background:
-    radial-gradient(ellipse at 20% 0%, #49261966, transparent 54%),
-    radial-gradient(ellipse at 90% 70%, #25244877, transparent 58%), #111115;
+  background:var(--page-bg);
 }
 main {
   max-width: 990px;
@@ -327,9 +325,7 @@ kb-ninja {
 [role='alert'] {
   padding: 8px 0;
 }
-[role='alert'] {
-  color: #ffa99f;
-}
+
 [role='status'] {
   color: var(--acc2);
 }

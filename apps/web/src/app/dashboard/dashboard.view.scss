@@ -13,7 +13,7 @@
 .dash {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 76px 14px 110px;
+  padding: 76px 14px 20px;
 }
 
 .hd {
@@ -29,7 +29,7 @@
     font-weight: 700;
   }
   .upd {
-    color: var(--muted);
+    color: var(--dim);
     font-size: 12px;
   }
 }
@@ -405,6 +405,6 @@
     grid-row: auto;
   }
   .dash {
-    padding: 70px 10px 110px;
+    padding: 70px 10px 20px;
   }
 }

@@ -77,6 +77,7 @@ async function addFound(db: D1Database, city: CityRow, p: FoundPlace, stats: Syn
 export interface DiscoveryProgress {
   /** (tile, query) pairs fully processed in this run. */
   done: number;
+  detailsFetched?:number;
   /** Pairs in one full pass over the city. */
   total: number;
   /** Where the next run starts. */
@@ -97,9 +98,10 @@ export async function runDiscovery(
   fetcher: typeof fetch = fetch,
   maxCalls?: number,
   cfg: SearchSettings = DEFAULT_SETTINGS,
+  remaining = Infinity,
 ): Promise<DiscoveryProgress> {
   const max = maxCalls ?? cfg.discoveryCallsPerRun;
-  const { queries } = cfg;
+  const queries:string[] = city.searchTerms ? JSON.parse(city.searchTerms) : cfg.queries;
   const tiles = tilesFor(city, cfg.tileKm);
   const total = tiles.length * queries.length;
   const key = `discovery:centre:${city.slug}`; // "centre": centre-first tile order (old row-major cursors are ignored)
@@ -110,6 +112,7 @@ export async function runDiscovery(
     return { done: 0, total, cursor };
   }
   const google = googlePlaces(env.GOOGLE_PLACES_KEY, fetcher);
+  let detailsFetched=0;
   let calls = 0;
   const spend = async (sku: string) => {
     if (!(await takeBudget(db, sku, cfg.caps[sku] ?? 0))) {
@@ -145,6 +148,7 @@ export async function runDiscovery(
       if (calls >= max) return false;
       await spend(SKU_BASICS);
       await addFound(db, city, { ...(await google.basics(id)), id }, stats);
+      detailsFetched++;
     }
     return true;
   };
@@ -164,7 +168,7 @@ export async function runDiscovery(
 
   let done = 0;
   try {
-    while (done < total) {
+    while (done < Math.min(total,remaining)) {
       const tile = tiles[Math.floor(cursor / queries.length)]!;
       const query = queries[cursor % queries.length]!;
       if (!(await scanPair(tile, query))) break;
@@ -178,5 +182,5 @@ export async function runDiscovery(
     .prepare(`INSERT INTO sync_cursor (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
     .bind(key, String(cursor))
     .run();
-  return { done, total, cursor };
+  return { done, total, cursor,detailsFetched };
 }

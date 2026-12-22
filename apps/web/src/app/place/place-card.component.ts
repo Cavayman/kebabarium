@@ -1,5 +1,8 @@
+import { launch } from '../core/launch';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import {localAddress} from '../core/config.store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { PlaceDetail } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
@@ -10,7 +13,7 @@ import { LogoTileComponent } from './logo-tile.component';
 /** Detail card for a column: stays open until closed (no hover flicker). Also the body of the place page. */
 @Component({
   selector: 'kb-place-card',
-  imports: [LogoTileComponent, IconComponent, TranslocoDirective, RouterLink],
+  imports: [NgTemplateOutlet, LogoTileComponent, IconComponent, TranslocoDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './place-card.component.html',
   styleUrl: './place-card.component.scss',
@@ -21,6 +24,7 @@ export class PlaceCardComponent {
   readonly city = input('lviv');
   /** Full page mode: more reviews, no close button. */
   readonly full = input(false);
+  readonly embedded = input(false);
   readonly closed = output<void>();
   readonly rate = output<number>();
   readonly loaded = output<PlaceDetail>();
@@ -53,6 +57,7 @@ export class PlaceCardComponent {
     });
   }
   private readonly api = inject(ApiService);
+  address(s:string|null|undefined){return localAddress(s,this.transloco.getActiveLang())}
   private readonly transloco = inject(TranslocoService);
 
   constructor() {
@@ -66,6 +71,7 @@ export class PlaceCardComponent {
       const sub = this.api.place(id, this.full() ? 50 : undefined).subscribe({
         next: (d) => {
           this.detail.set(d);
+          launch.record('place');
           this.loaded.emit(d);
         },
         error: () => this.error.set(true),

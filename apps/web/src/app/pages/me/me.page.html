@@ -1,29 +1,41 @@
 <main class="wrap" *transloco="let t">
-  <a class="chip glass back" routerLink="/">← {{ t('notFound.back') }}</a>
+  <kb-page-header [city]="city"/>
   <section class="glass head">
     <div class="ava">{{ (auth.me()?.displayName ?? '?')[0]?.toUpperCase() }}</div>
     <div>
       <h1>{{ auth.me()?.displayName }}</h1>
-      <p>{{ t('me.count', { n: data()?.count ?? 0 }) }}</p>
+      @if(data();as ratings){<p>{{ t('me.count', { n: ratings.count }) }}</p>}
+      @if(!auth.me()?.nickname){
+        <button class="chip" type="button" (click)="ui.nicknameOpen.set(true)">{{t('me.nickname')}}</button>
+      }
     </div>
   </section>
 
   <section class="glass box">
-    <h2><a routerLink="/groups">{{ t('groups.mine') }} ↗</a></h2>
+    <h2><a routerLink="/groups" [queryParams]="{city}">{{ t('groups.mine') }} ↗</a></h2>
     <div class="room-links">
       @for (room of rooms(); track room.id) {
-        <a class="chip" routerLink="/groups" [queryParams]="{room:room.id}">
+        <a class="chip" routerLink="/groups" [queryParams]="{city,room:room.id}">
           {{ room.locked ? '🔒' : '🌯' }} {{ room.name }}
         </a>
       }
-      @if (rooms() === null) {<a class="chip" routerLink="/groups">{{ t('groups.refresh') }}</a>}
-      @if (rooms()?.length === 0) {<a class="chip acc" routerLink="/groups">＋ {{ t('groups.create') }}</a>}
-      <a class="chip" routerLink="/cut">✦ Cut Kebab</a>
+      @if (rooms() === null) {<a class="chip" routerLink="/groups" [queryParams]="{city}">{{ t('groups.mine') }}</a>}
+      @if (rooms()?.length === 0) {<a class="chip acc" routerLink="/groups" [queryParams]="{city}">＋ {{ t('groups.create') }}</a>}
+      <a class="chip" routerLink="/cut" [queryParams]="{city}">✦ Cut Kebab</a>
     </div>
   </section>
-  @if (data(); as d) {
+  @if(failed()){
+    <section class="glass box" role="alert">
+      <p>{{t('review.errNetwork')}}</p>
+      <button class="chip" type="button" (click)="reload()">{{t('common.retry')}}</button>
+    </section>
+  } @else if (data(); as d) {
     @if (d.count === 0) {
-      <section class="glass box"><p class="muted">{{ t('me.empty') }}</p></section>
+      <section class="glass box empty">
+        <h2>{{t('me.history')}}</h2>
+        <p class="muted">{{ t('me.empty') }}</p>
+        <a class="chip acc" [routerLink]="['/',city]">{{t('me.find')}}</a>
+      </section>
     } @else {
       <section class="glass box">
         <h2>{{ t('me.top') }}</h2>
@@ -31,7 +43,7 @@
           @for (p of d.top; track p.id; let i = $index) {
             <li>
               <span class="rk">{{ i + 1 }}</span>
-              <a class="nm" [routerLink]="['/lviv', 'place', p.id]">{{ p.name }}</a>
+              <a class="nm" [routerLink]="['/', p.citySlug, 'place', p.id]">{{ p.name }}</a>
               <span class="mine">{{ '★'.repeat(p.myStars) }}</span>
               <span class="sc" [style.color]="color(p.score)">{{ p.score?.toFixed(1) ?? '—' }}</span>
             </li>

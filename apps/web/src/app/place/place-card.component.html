@@ -1,5 +1,5 @@
-<article class="card glass" [class.full]="full()" *transloco="let t" role="dialog" [attr.aria-label]="detail()?.name">
-  @if (!full()) {
+<article class="card" [class.glass]="!embedded()" [class.embedded]="embedded()" [class.full]="full()" *transloco="let t" [attr.role]="full() || embedded() ? null : 'dialog'" [attr.aria-label]="detail()?.name">
+  @if (!full() && !embedded()) {
     <button type="button" class="mini close" (click)="closed.emit()" [attr.aria-label]="t('layout.close')"><kb-icon name="close" [size]="13" /></button>
   }
   @if (detail(); as d) {
@@ -10,7 +10,7 @@
           <div class="royal"><img src="/crown.svg" width="20" alt="">{{ t('lb.champion') }}</div>
         }
         <h3>{{ d.name }}</h3>
-        @if (d.address) { <div class="address">{{ d.address }}</div> }
+        @if (d.address) { <div class="address">{{ address(d.address) }}</div> }
         <div class="sub">
           @if (d.chainName) {
             {{ t('card.chain', { chain: d.chainName, score: d.chainScore?.toFixed(1) ?? '—', n: d.chainSpots }) }}
@@ -29,6 +29,7 @@
     </div>
 
     @if (full()) {
+      <ng-container [ngTemplateOutlet]="actions"/>
       <div class="review-heading">
         <strong>{{ t('card.available') }} · {{ d.reviews.length }}{{ d.hasMoreReviews ? '+' : '' }}</strong>
         @if (d.googleMapsUrl && d.googleAttribution) {
@@ -65,7 +66,7 @@
       }
     </div>
 
-    @if (full() && d.hasMoreReviews) {
+    @if ((full() || embedded()) && d.hasMoreReviews) {
       <button class="chip" type="button" [disabled]="loadingNext()" (click)="loadNext(d)">
         {{ t(loadingNext() ? 'common.loading' : nextFailed() ? 'common.retry' : 'card.nextReviews') }}
       </button>
@@ -75,6 +76,7 @@
       <p class="moved">{{ t('card.movedFrom', { name: m.address ?? m.name }) }}</p>
     }
 
+    <ng-template #actions>
     <div class="status" [class.ok]="d.status === 'open'" [class.bad]="d.status === 'dead'">
       ●
       @switch (d.status) {
@@ -97,8 +99,11 @@
         <a class="chip more" [routerLink]="['/', city(), 'place', d.id]">{{ t('card.more') }}</a>
       }
     </div>
+    </ng-template>
+    @if(!full()){<ng-container [ngTemplateOutlet]="actions"/>}
   } @else if (error()) {
-    <p class="none">{{ t('review.errNetwork') }}</p>
+    <p class="none" role="alert">{{ t('review.errNetwork') }}</p>
+    <button class="chip" type="button" (click)="refresh()">{{t('common.retry')}}</button>
   } @else {
     <p class="none">{{ t('common.loading') }}</p>
   }

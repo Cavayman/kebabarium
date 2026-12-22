@@ -210,7 +210,7 @@ describe('logged-in reviews', () => {
       top: { id: number; myStars: number }[];
     };
     expect(mine.history[0]).toMatchObject({ stars: 4, text: 'передумав' });
-    expect(mine.top[0]).toMatchObject({ id: 9, myStars: 4 });
+    expect(mine.top[0]).toMatchObject({ id: 9, myStars: 4, citySlug: 'lviv' });
 
     const del = await SELF.fetch(url('/api/places/9/rating'), { method: 'DELETE', headers: { ...MUTATE_HEADERS, Cookie: session! } });
     expect(del.status).toBe(204);

@@ -6,17 +6,17 @@
 export const SYNC = {
   queries: ['шаурма', 'кебаб', 'doner', 'шаверма'],
   tileKm: 1.5,
-  /** Google calls (ID searches + details of new places) per hourly run, shared by all cities: 20 × 744 ≈ 15 000 free ID searches/month. */
+  /** Google calls (ID searches + details of new places) per scheduled run, shared by all cities: 20 × 124 = 2480 calls in a 31-day month. */
   discoveryCallsPerRun: 20,
   /** Google calls per admin "scan now" request: Workers Free allows 50 outgoing fetches per invocation, keep a margin. */
   scanCallsPerRequest: 40,
   /** Google returns at most 3 pages (60 results) per search. */
   maxPagesPerSearch: 3,
-  /** 1 details call/hour ≈ 744/month. */
+  /** 1 details call per run, up to 124/month. */
   refreshPerRun: 1,
   deadNotSeenDays: 30,
   deadNoActivityDays: 180,
-  /** Threads allows ~500 keyword searches per rolling 7 days: 2/hour = 336/week. */
+  /** Threads allows ~500 keyword searches per rolling 7 days: 2 per run = 56/week. */
   threadsPerRun: 2,
 } as const;
 

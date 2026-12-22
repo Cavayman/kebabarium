@@ -5,7 +5,7 @@
   [class.compact]="current() && !admin"
 >
   <header>
-    <a class="chip glass" [routerLink]="admin ? ['/admin'] : ['/', city()]">← {{ t('back') }}</a>
+    <a class="chip glass" [routerLink]="admin ? ['/admin'] : ['/', city()]">← {{ t(admin?'back':'map') }}</a>
     <a class="chip acc" routerLink="/cut" [queryParams]="{ city: city() }">✦ Cut Kebab</a>
   </header>
   <div class="intro">
@@ -83,7 +83,10 @@
                 <button [class.chosen]="current()?.id === g.id" (click)="select(g)" [disabled]="busy()">
                   <span class="initial">{{ g.name.slice(0, 1) }}</span
                   ><strong class="grow">{{ g.name }}</strong
-                  ><small>{{ g.locked ? t('locked') : g.members }}</small>
+                  >
+                  @if (!g.locked && activity.counts().get(g.id);as count){
+                    <b style="color:var(--acc2)">+{{count}}</b>
+                  } @else {<small>{{ g.locked ? t('locked') : g.members }}</small>}
                 </button>
               }
             </section>
@@ -171,6 +174,9 @@
                   •••
                 </button>
               </div>
+              @if (active() && board()?.invite && !g.locked && g.members===1 && !info()) {
+                <kb-first-tip kind="friends" />
+              }
               @if (g.locked) {
                 <p>{{ t('locked') }}</p>
               }
@@ -263,7 +269,7 @@
                 }
               </div>
               @if (roomMode() !== 'board') {
-                <kb-room
+                <kb-room [active]="active()"
                   [class.live]="roomMode() === 'talk' && !info() && !invite() && !listOnly()"
                   [mode]="roomMode()"
                   [group]="g.id"
@@ -324,7 +330,7 @@
                         [disabled]="busy()"
                       >
                         @for (c of cfg.cities(); track c.id) {
-                          <option [value]="c.slug">{{ c.name }}</option>
+                          <option [value]="c.slug">{{ labelCity(c,language.current()) }}</option>
                         }
                       </select>
                       <input

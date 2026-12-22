@@ -1,8 +1,11 @@
+import { FirstTip } from '../ui/first-tip';
+import { launch } from '../core/launch';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  input,
   inject,
   signal,
   untracked,
@@ -16,10 +19,12 @@ import { firstValueFrom } from 'rxjs';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { AuthStore } from '../auth/auth.store';
 import { AuthUiStore } from '../auth/auth-ui.store';
-import { ConfigStore } from '../core/config.store';
+import {LangService} from '../core/i18n';
+import { localizedCity,ConfigStore } from '../core/config.store';
 import { ApiService } from '../core/api.service';
 import { IconComponent } from '../ui/icon.component';
 import { Ninja } from '../ninja/ninja';
+import { LauncherActivity } from '../nav/launcher-activity';
 import { PlayerStore } from './player';
 import { RoomPanel } from './room';
 import { DatePipe } from '@angular/common';
@@ -77,14 +82,17 @@ export function groupSpots(posts: Post[], ranked: boolean) {
 
 @Component({
   selector: 'kb-groups',
-  imports: [RouterLink, TranslocoDirective, IconComponent, Ninja, RoomPanel, DatePipe],
+  imports: [FirstTip, RouterLink, TranslocoDirective, IconComponent, Ninja, RoomPanel, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './groups.page.html',
   styleUrl: './groups.page.scss',
 })
 export class GroupsPage {
+  readonly activity=inject(LauncherActivity);
   readonly auth = inject(AuthStore);
   readonly ui = inject(AuthUiStore);
+  readonly language=inject(LangService);
+  readonly labelCity=localizedCity;
   readonly cfg = inject(ConfigStore);
   private readonly api = inject(ApiService);
   private readonly http = inject(HttpClient);
@@ -209,7 +217,20 @@ export class GroupsPage {
     if (!this.players.flushGame || await this.players.flushGame()) this.ui.loginOpen.set(true);
     else this.error.set('offline');
   }
+  readonly active=input(true);
+  readonly shortcut=input<{id:'board'|'plans'|'debts'|'talk'}|null>(null);
+  private pendingMode: ReturnType<typeof this.roomMode>|undefined;
   constructor() {
+    effect(()=>{
+      const target=this.shortcut()?.id;
+      if(!target)return;
+      untracked(()=>{
+        this.info.set(false);
+        this.listOnly.set(target==='talk' && this.groups().length>1);
+        this.pendingMode=this.current()?undefined:target;
+        this.roomMode.set(target);
+      });
+    });
     if (!this.admin && !this.auth.me() && !this.players.player()?.guest) {
       void this.players.load().catch(() => this.error.set('failed'));
     }
@@ -341,9 +362,10 @@ export class GroupsPage {
     void this.run(() => this.open(group));
   }
   private async open(group: Group) {
-    this.listOnly.set(false);
+    this.listOnly.set(this.pendingMode==='talk' && this.groups().length>1);
     this.info.set(false);
-    if (this.current()?.id !== group.id) this.roomMode.set(this.pending ? 'board' : 'talk');
+    if (this.current()?.id !== group.id) this.roomMode.set(this.pendingMode ?? (this.pending ? 'board' : 'talk'));
+    this.pendingMode=undefined;
     this.board.set(null);
     this.current.set(group);
     this.reset();
@@ -375,6 +397,7 @@ export class GroupsPage {
       ? { invite: raw.split('#').pop(), ...(alias ? { slug: alias } : {}) }
       : { name: this.title().trim(), ...(this.slug() ? { slug: this.slug() } : {}) };
     const { id } = await firstValueFrom(this.http.post<{ id: string }>(this.base + (join ? '/join' : ''), data));
+    launch.record(join?'join':'create');
     this.title.set('');
     this.slug.set('');
     this.invite.set('');

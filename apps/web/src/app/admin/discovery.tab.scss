@@ -1,0 +1,183 @@
+:host {
+  display: block;
+  font-size: 14px;
+}
+header,
+.toolbar,
+.line,
+.feeds label,
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+.toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+h2 {
+  font: 700 20px var(--font-display);
+  margin: 0;
+}
+p {
+  margin: 5px 0;
+  color: var(--dim);
+  line-height: 1.45;
+}
+small,
+.fields label,
+fieldset > label {
+  font-size: 12px;
+  color: var(--dim);
+}
+a,
+strong,
+.warn {
+  color: var(--acc2);
+}
+.line {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feeds,
+.record,
+.fields {
+  display: grid;
+  gap: 12px;
+}
+.feeds {
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  margin-top: 16px;
+}
+.feeds label,
+article {
+  border: 1px solid #ffffff20;
+  padding: 14px;
+  border-radius: 16px;
+}
+.feeds label {
+  cursor: pointer;
+  font-weight: 700;
+}
+.feeds label.active,
+.editing {
+  border-color: #ff952480;
+  background: #ff95240b;
+}
+.feeds small {
+  margin-left: auto;
+}
+.controls {
+  margin-top: 16px;
+}
+.brands {
+  flex: 1 1 290px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.benchmark {
+  padding: 14px;
+  border-radius: 14px;
+  background: #ffffff08;
+  border: 1px solid #ffffff12;
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 650;
+  margin: 10px 0;
+}
+table {
+  width: 100%;
+  max-width: 530px;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: right;
+  padding: 5px 8px;
+  border-bottom: 1px solid #ffffff15;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+.credits {
+  font-size: 11px;
+  margin: 10px 0 18px;
+}
+input[type='checkbox'] {
+  accent-color: var(--acc);
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.toolbar {
+  margin: 14px 0;
+}
+.toolbar input {
+  max-width: 275px;
+}
+.record {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  align-items: center;
+}
+article {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.badge {
+  background: #ffffff12;
+  color: var(--dim);
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-weight: 800;
+}
+.fresh,
+.success {
+  color: var(--ok);
+}
+.check {
+  color: var(--acc2);
+}
+.matches {
+  font-size: 12px;
+}
+.other {
+  border-left: 2px solid #ffffff40;
+  padding-left: 10px;
+}
+fieldset {
+  padding: 14px 0 0;
+  border: none;
+  border-top: 1px solid #ffffff20;
+  min-width: 0;
+  margin: 12px 0 0;
+}
+.fields {
+  grid-template-columns: 2fr 2fr 1fr 1fr;
+  margin-bottom: 12px;
+}
+.field {
+  width: 100%;
+  margin-top: 4px;
+}
+.confirm {
+  margin: 14px 0;
+  line-height: 1.5;
+}
+@media (max-width: 780px) {
+  .record,
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbar input {
+    max-width: none;
+  }
+  .chip {
+    min-height: 40px;
+  }
+}

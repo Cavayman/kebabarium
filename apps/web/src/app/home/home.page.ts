@@ -1,15 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { FirstTip } from '../ui/first-tip';
+import { launch } from '../core/launch';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ratingColor, type PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
-import { cityTitle, ConfigStore } from '../core/config.store';
+import { localAddress, localizedCity, cityTitle, ConfigStore } from '../core/config.store';
 import { MapComponent } from '../map/map.component';
 import { Encounter } from '../ninja/encounter';
 import type { LngLat } from '../map/map-provider';
 import { webglAvailable } from '../map/webgl';
 import { DockComponent } from '../nav/dock.component';
+import { AuthUiStore } from '../auth/auth-ui.store';
+import { Graphics } from '../ninja/graphics';
+import { Launcher, type Destination } from '../nav/launcher';
 import { NavbarComponent } from '../nav/navbar.component';
 import { FeedPanel, type DropEvent } from '../panels/feed.panel';
 import { LeaderboardPanel } from '../panels/leaderboard.panel';
@@ -38,7 +44,7 @@ const PLACES_REFRESH_MS = 120_000;
 
 @Component({
   selector: 'kb-home',
-  imports: [RouterLink, GlassPanelComponent, GroupsPage, CutPage, Encounter, SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
+  imports: [FirstTip, Launcher, RouterLink, GlassPanelComponent, GroupsPage, CutPage, Encounter, SlotsComponent, ChatPanel, DashboardView, MapComponent, NavbarComponent, LeaderboardPanel, FeedPanel, LegendComponent, DockComponent, IconComponent, PlaceCardComponent, ReviewModalComponent, NearbyPanel, AccountComponent, BootScreenComponent, TranslocoDirective],
   providers: [NearbyService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.page.html',
@@ -78,12 +84,64 @@ export class HomePage {
   readonly places = signal<PlaceSummary[]>([]);
   readonly championId = computed(() => this.places().find(p => p.rank === 1)?.id);
   readonly dimmed = signal<Set<number>>(new Set());
-  readonly selectedId = signal<number | null>(null);
+  readonly selectedId = linkedSignal<number|null>(()=>{this.city();this.view.view();return null;});
   readonly meeting = signal(false);
   readonly origin = signal<{x:number; y:number; height:number} | null>(null);
   readonly guest = computed(() => this.meeting() ? this.places().find(p => p.id === this.selectedId()) : undefined);
-  readonly slotsOpen = signal(false);
+  readonly slotsOpen = linkedSignal(()=>{this.city();this.view.view();return false;});
+  private readonly authUi=inject(AuthUiStore);
+  private readonly graphics=inject(Graphics);
+  readonly gameTarget=signal<{id:'cook'|'hero'|'book'|'race'|'friends'}|null>(null);
+  readonly roomTarget=signal<{id:'board'|'plans'|'debts'|'talk'}|null>(null);
+
+  searchPick(id:number){
+    if(this.dash()) this.view.set('3d');
+    this.closeNearby();
+    this.graphics.panelOpen.set(false);
+    this.focusPlace(id);
+  }
+
+  launch(id:Destination){
+    this.selectedId.set(null);
+    this.graphics.panelOpen.set(false);
+    switch(id){
+      case 'city': this.authUi.cityOpen.set(true); return;
+      case 'profile':
+        if(this.auth.me()) void this.router.navigate(['/me'],{queryParams:{city:this.city()}});
+        else this.authUi.loginOpen.set(true);
+        return;
+      case 'privacy': void this.router.navigate(['/privacy'],{queryParams:{city:this.city()}}); return;
+      case 'review': this.openReview(); return;
+      case 'near': this.startNearby(); return;
+      case 'cook': case 'book': case 'hero': case 'race': case 'friends':
+        this.gameTarget.set({id});
+        this.showPanel('cut');
+        return;
+      case 'plans': case 'board': case 'debts': case 'groups':
+        this.roomTarget.set({id:id==='groups'?'talk':id});
+        this.showPanel('groups');
+        return;
+      case 'dash':
+        this.layout.closeSheets();
+        this.view.set('dash');
+        return;
+      case 'graphics':
+        this.layout.closeSheets();
+        this.view.set('3d');
+        this.graphics.panelOpen.set(true);
+        return;
+    }
+    if(this.dash()) this.view.set('3d');
+    switch(id){
+      case 'slots': this.slotsOpen.set(true); break;
+      case 'lb': this.layout.collapse('groups');this.layout.open('lb');break;
+      case 'feed': this.layout.collapse('cut');this.closeNearby();this.layout.open('feed');break;
+      case 'chat': this.layout.open('chat');break;
+    }
+  }
+
   showPanel(id:'groups'|'cut'){
+    if(this.dash()) this.view.set('3d');
     this.selectedId.set(null);
     this.layout.open(id);
   }
@@ -93,6 +151,9 @@ export class HomePage {
   readonly mapReady = signal(false);
 
   readonly currentCity = computed(() => this.cfg.cities().find((c) => c.slug === this.city()) ?? null);
+  readonly displayCity=computed(()=>{const c=this.currentCity();return c?localizedCity(c,this.lang()):this.city()});
+  readonly bootStats=computed(()=>{const stats=this.stats();return stats?{...stats,city:this.displayCity()}:null});
+  address(s:string|null|undefined){return localAddress(s,this.lang())}
   readonly title = computed(() => {
     const c = this.currentCity();
     return c ? cityTitle(c, this.lang()) : '';
@@ -103,6 +164,10 @@ export class HomePage {
 
   private readonly start = document.getElementById('city-start');
   constructor() {
+    effect(()=>{
+      if(!this.layout.isOpen('groups'))this.roomTarget.set(null);
+      if(!this.layout.isOpen('cut'))this.gameTarget.set(null);
+    });
     if(this.start){
       const panel=this.start;
       if(!matchMedia('(max-width:800px)').matches) panel.remove();
@@ -121,11 +186,13 @@ export class HomePage {
         });
       }
     }
-    effect(() => {
-      this.view.view();
-      this.city();
-      this.slotsOpen.set(false);
-      this.selectedId.set(null);
+
+    const title=inject(Title);
+    effect(()=>{
+      const city=this.currentCity();
+      if(city) title.setTitle(this.lang()==='pl'?'Kebab i shawarma · '+localizedCity(city,'pl')+' | Kebabarium':this.lang()==='en'
+        ? 'Shawarma and kebab · '+(city.nameEn || city.name)+' | Kebabarium'
+        : 'Шаурма та кебаб · '+city.name+' | Кебабаріум');
     });
     void this.cfg.load().then(() => {
       if (!this.currentCity() && this.cfg.cities().length) void this.router.navigate(['/not-found'], { skipLocationChange: true });
@@ -262,6 +329,7 @@ export class HomePage {
     if (this.dash()) this.view.set('3d'); // the radar lives on the map
     this.selectedId.set(null);
     if (this.layout.mobile()) this.layout.closeSheets();
+    launch.record('near');
     void this.nearby.start(manual);
   }
 

@@ -1,0 +1,78 @@
+<ng-container *transloco="let t; prefix: 'setup'">
+ @if(!creating()){
+  <section>
+    <div class="row">
+      <h2>{{city().name}}</h2>
+      <a class="chip" [href]="'/'+city().slug" target="_blank">/{{city().slug}} ↗</a>
+      <button class="chip acc" (click)="open.emit('discover')">{{t('discover')}}</button>
+      <button class="chip" (click)="creating.set(true);published.set('');clear()">＋ {{t('flow.add')}}</button>
+    </div>
+    @if(published()===city().slug){<strong>✓ {{t('live')}} · {{t('flow.preview')}}</strong>}
+    @if(plan();as p){
+      <div class="grid metrics">
+        <button class="metric" (click)="open.emit('places')">{{t('flow.total')}}<strong>{{p.total}}</strong></button>
+        <button class="metric" (click)="open.emit('hidden')">{{t('flow.hidden')}}<strong>{{p.hidden}}</strong></button>
+        <div class="metric">{{t('flow.pending')}}<strong>{{p.pending}}</strong></div>
+      </div>
+      <h2><b>01</b>{{t('flow.full')}}</h2>
+      <strong>{{p.terms.join(' · ')}}</strong>
+      <small>{{t('flow.coverage',{tiles:p.tiles,terms:p.terms.length,total:p.tiles*p.terms.length,chunk:p.chunk})}}</small>
+      <h2><b>02</b>{{t('flow.enrich')}}</h2>
+      <small>{{t('flow.help')}}</small>
+      <div class="budget">
+        <strong>{{t('flow.left')}} · {{p.month}}</strong>
+        <small>{{t('flow.budget',{search:p.search,details:p.details,ratings:p.ratings})}}</small>
+        @if(p.search<p.tiles*p.terms.length || !p.details || p.ratings<p.pending){<small class="warn">{{t('flow.warning')}}</small>}
+      </div>
+      <kb-admin-jobs [city]="city()" [blockScan]="!p.search||!p.details" [blockRatings]="!p.pending||!p.ratings" (finished)="reload()"/>
+      <h2><b>03</b>{{t('flow.check')}}</h2>
+      <div class="row">
+        <button class="chip acc" (click)="open.emit('hidden')">{{t('flow.hidden')}} · {{p.hidden}} →</button>
+        <button class="chip" (click)="open.emit('places')">{{t('flow.spots')}}</button>
+        <button class="chip" (click)="open.emit('sync')">{{t('flow.logs')}}</button>
+      </div>
+    }@else if(planError()){<button class="chip" (click)="reload()">{{t('flow.retry')}}</button>}
+    @else{<small>{{t('busy')}}</small>}
+  </section>
+ } @else {
+ <button class="chip" [disabled]="busy()" (click)="creating.set(false);error.set('')">← {{city().name}}</button>
+ <fieldset [disabled]="busy()">
+  <section>
+    <h2><b>01</b>{{t('where')}}</h2>
+    <div class="grid">
+      <label>{{t('country')}}<select class="field" [(ngModel)]="country" (ngModelChange)="defaults()">@for(c of countries;track c.code){<option [value]="c.code">{{c.label}}</option>}</select></label>
+      <label>{{t('name')}}<input class="field" maxlength="80" [(ngModel)]="name" (ngModelChange)="resetCenter()" placeholder="Прага"></label>
+      <label>{{t('latin')}}<input class="field" maxlength="80" [ngModel]="nameEn" (ngModelChange)="english($event)" placeholder="Prague"></label>
+      <label>kebabarium.com/<input class="field" [(ngModel)]="slug" maxlength="50" autocapitalize="none" spellcheck="false" placeholder="prague"></label>
+    </div>
+    <div class="row"><button class="chip" [disabled]="!name.trim()" (click)="run('locate')">{{t('locate')}}</button><small>{{t('locateCost')}}</small></div>
+    @if(address){<strong>Google Maps · {{address}}</strong>}
+    <div class="grid">
+      <label>{{t('lat')}}<input class="field" type="number" step="any" [(ngModel)]="lat" (ngModelChange)="clear();address=''"></label>
+      <label>{{t('lng')}}<input class="field" type="number" step="any" [(ngModel)]="lng" (ngModelChange)="clear();address=''"></label>
+      <label>{{t('km')}}<input class="field" type="number" min="1" max="25" [(ngModel)]="km" (ngModelChange)="clear()"></label>
+    </div>
+  </section>
+  <section>
+    <h2><b>02</b>{{t('search')}}</h2>
+    <label>{{t('terms')}}<input class="field" [(ngModel)]="terms" (ngModelChange)="clear()"></label>
+    <small>{{t('cost')}}</small>
+    <button class="chip acc" [disabled]="!valid" (click)="run('preview')">{{t('preview')}} «{{keywords[0]}}»</button>
+    @if(hits();as rows){
+      @for(h of rows;track h.id){
+        <label class="hit"><input type="checkbox" [checked]="selected.has(h.id)" (change)="selected.has(h.id)?selected.delete(h.id):selected.add(h.id)">
+          <span><strong>{{h.name}}</strong><br>{{h.address}}</span>
+        </label>
+      } @empty {<small>{{t('empty')}}</small>}
+    }
+  </section>
+  @if(hits()?.length){
+    <section><h2><b>03</b>{{t('check')}}</h2>
+    <small>{{name}} · /{{slug}} · Google Places · {{t('summary')}}</small>
+    <button class="chip acc" [disabled]="!valid||!selected.size" (click)="run('publish')">{{t('publish')}} · {{selected.size}}</button></section>
+  }
+ </fieldset>
+ @if(busy()){<p role="status">{{t('busy')}}</p>}
+ }
+ @if(error()){<p role="alert">{{t(error())}}</p>}
+</ng-container>

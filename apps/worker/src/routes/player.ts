@@ -38,7 +38,7 @@ export async function grillTag(secret: string | undefined, id: number) {
   return (await hashIp(secret, 'grill-rank:' + id)).slice(0, 24);
 }
 
-async function profile(db: D1Database, id: number, secret: string | undefined) {
+async function profile(db: D1Database, id: number, secret: string | undefined, compact=false) {
   const [row, items] = await db.batch([
     db
       .prepare(
@@ -50,14 +50,24 @@ async function profile(db: D1Database, id: number, secret: string | undefined) {
       coalesce(p.revision,0) revision FROM users u LEFT JOIN players p ON u.id=p.user_id WHERE u.id=?`,
       )
       .bind(id),
-    db
+    ...(compact ? [] : [db
       .prepare(
-        `SELECT p.id,p.name,c.slug city FROM passport s JOIN places p ON s.place_id=p.id
-      JOIN cities c ON c.id=p.city_id WHERE s.user_id=? AND p.status!='hidden' AND c.active=1 ORDER BY s.rowid DESC`,
+        `WITH entries AS (
+          SELECT place_id,rowid AS stamp,0 AS reviewed FROM passport WHERE user_id=?1
+          UNION ALL
+          SELECT place_id,0,1 FROM ratings INDEXED BY ratings_passport
+          WHERE user_id=?1 AND status='published' AND length(trim(text))>0
+        ), book AS (
+          SELECT place_id,max(stamp) AS stamp,max(reviewed) AS reviewed FROM entries GROUP BY place_id
+        )
+        SELECT p.id,p.name,c.slug city,b.reviewed,v.place_id IS NOT NULL AS visited
+        FROM book b JOIN places p ON p.id=b.place_id JOIN cities c ON c.id=p.city_id
+        LEFT JOIN passport_visits v ON v.user_id=?1 AND v.place_id=b.place_id
+        WHERE p.status!='hidden' AND c.active=1 ORDER BY b.stamp DESC,p.id DESC`,
       )
-      .bind(id),
+      .bind(id)]),
   ]);
-  return { tag: await grillTag(secret, id), ...(row!.results[0] as Record<string, unknown>), items: items!.results };
+  return { tag: await grillTag(secret, id), ...(row!.results[0] as Record<string, unknown>), items: items?.results };
 }
 playerRoutes.use('/player/*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store');
@@ -67,10 +77,8 @@ playerRoutes.get('/player', async (c) => {
   const id = c.get('user')?.id ?? c.get('guest');
   return c.json(id ? await profile(c.env.DB, id, c.env.IP_HASH_SECRET) : null);
 });
-// This response must never enter the public leaderboard cache.
-playerRoutes.get('/player/friends', requirePlayer, async (c) => {
-  const me = c.get('user')!.id;
-  const { results } = await c.env.DB.prepare(
+function friends(db:D1Database, me:number) {
+  return db.prepare(
     `
     WITH peers AS (
       SELECT DISTINCT other.user_id AS id FROM friend_members mine
@@ -82,9 +90,35 @@ playerRoutes.get('/player/friends', requirePlayer, async (c) => {
     FROM peers JOIN users u ON u.id=peers.id LEFT JOIN players p ON p.user_id=peers.id
     ORDER BY cuts DESC,peers.id`,
   )
-    .bind(me, me)
-    .all();
+    .bind(me, me);
+}
+// This response must never enter the public leaderboard cache.
+playerRoutes.get('/player/friends', requirePlayer, async (c) => {
+  const { results } = await friends(c.env.DB,c.get('user')!.id).all();
   return c.json({ results, at: Date.now() });
+});
+// Read-only snapshot. Never settle the grill, fetch message bodies or load passport rows here.
+playerRoutes.get('/player/launcher', async c=>{
+  const id=c.get('user')?.id ?? c.get('guest');
+  if(!id) return c.json(null);
+  const db=c.env.DB;
+  const [game,rooms,peers]=await db.batch<Record<string,unknown>>([
+    db.prepare(`SELECT cuts,paid_at paidAt,unixepoch() serverTime,auto,line,solar,neon,lava,sauce,${slots.join(',')}
+      FROM players WHERE user_id=?`).bind(id),
+    // Match the last 40 messages visible in each chat. Exclude own messages after the index seek.
+    db.prepare(`SELECT m.group_id AS room,
+       (SELECT json_group_array(id) FROM
+         (SELECT id,author FROM room_messages WHERE group_id=m.group_id ORDER BY id DESC LIMIT 40)
+         WHERE author<>?) AS ids
+       FROM friend_members m JOIN friend_groups g ON g.id=m.group_id
+       WHERE m.user_id=? AND g.locked=0`).bind(id,id),
+    friends(db,id)
+  ]);
+  return c.json({
+    id,game:game!.results[0]??null,
+    rooms:rooms!.results.map(r=>({room:r.room,ids:JSON.parse(String(r.ids))})),
+    peers:peers!.results.map(({id,nick,cuts,skin})=>({id,nick,cuts,skin}))
+  });
 });
 playerRoutes.post('/player/guest', async (c) => {
   const { name } = await body(
@@ -178,7 +212,7 @@ playerRoutes.put('/player', requirePlayer, async (c) => {
     }
     throw new ApiError(409, 'sync_conflict', 'sync_conflict', { reason: 'skin' });
   }
-  return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
+  return c.json(await profile(db, id, c.env.IP_HASH_SECRET,c.req.header('X-KB-Compact')==='1'));
 });
 playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
   const { revision, kind } = await body(
@@ -221,18 +255,14 @@ playerRoutes.post('/player/upgrade', requirePlayer, async (c) => {
 playerRoutes.put('/player/stamps/:place', requirePlayer, async (c) => {
   const db = c.env.DB,
     id = c.get('user')!.id;
-  const result = await db
-    .prepare(
-      `INSERT OR IGNORE INTO passport SELECT ?,p.id FROM places p JOIN cities c ON c.id=p.city_id
- WHERE p.id=? AND p.status='open' AND c.active=1`,
-    )
-    .bind(id, c.req.param('place'))
-    .run();
-  if (
-    !result.meta.changes &&
-    !(await db.prepare('SELECT 1 FROM passport WHERE user_id=? AND place_id=?').bind(id, c.req.param('place')).first())
-  )
-    throw new ApiError(404, 'missing');
+  const {visit}=await body(c,z.object({visit:z.boolean().optional()}).strict());
+  const place=Number(c.req.param('place'));
+  if(!Number.isSafeInteger(place)||place<=0) throw new ApiError(400,'validation_error');
+  const eligible="SELECT ?,p.id FROM places p JOIN cities c ON c.id=p.city_id WHERE p.id=? AND p.status='open' AND c.active=1";
+  const statements=[db.prepare('INSERT OR IGNORE INTO passport '+eligible).bind(id,place)];
+  if(visit) statements.push(db.prepare('INSERT OR IGNORE INTO passport_visits '+eligible).bind(id,place));
+  const result=await db.batch([...statements,db.prepare(eligible).bind(id,place)]);
+  if(!result.at(-1)?.results.length) throw new ApiError(404,'missing');
   return c.json(await profile(db, id, c.env.IP_HASH_SECRET));
 });
 
@@ -255,6 +285,7 @@ export async function linkPlayer(db: D1Database, old: number, id: number) {
     sql('UPDATE shares SET payer=? WHERE payer=?', id, old),
     sql("UPDATE shares SET state='declined' WHERE debtor=payer AND debtor=? AND state IN ('pending','accepted')", id),
     sql('INSERT OR IGNORE INTO passport SELECT ?,place_id FROM passport WHERE user_id=?', id, old),
+    sql('INSERT OR IGNORE INTO passport_visits SELECT ?,place_id FROM passport_visits WHERE user_id=?', id, old),
     sql('DELETE FROM passport WHERE user_id=?', old),
     sql(
       `INSERT INTO players(user_id,cuts,skin,auto,power,paid_at,wages,${slots.join(',')},line,neon,sauce,lava,kitsune,solar,shop_credit,badge) SELECT ?,cuts,skin,auto,power,unixepoch(),wages,${slots.join(',')},line,neon,sauce,lava,kitsune,solar,shop_credit,badge FROM players WHERE user_id=?

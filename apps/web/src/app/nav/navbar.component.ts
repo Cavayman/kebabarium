@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
+import {localizedCity} from '../core/config.store';
+import {LangService} from '../core/i18n';
+import { AuthUiStore } from '../auth/auth-ui.store';
 import { Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { City } from '@kebabarium/shared';
@@ -12,21 +15,23 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'outside($event)', '(document:keydown.escape)': 'cityOpen.set(false)' },
   template: `
-    <nav class="pill glass" *transloco="let t">
+    <nav class="pill glass" (click)="showHint() && dismiss()" *transloco="let t">
+      <button class="apps" type="button" aria-haspopup="dialog" [attr.aria-label]="t('apps.title')" [title]="t('apps.title')" (click)="cityOpen.set(false);launcher.emit()"><kb-icon name="apps" [size]="19"/></button>
       <a class="logo" href="/" (click)="$event.preventDefault(); home()" [attr.aria-label]="t('brand')">
         <kb-logo-mark /><span class="word">{{ t('brand') }}</span>
       </a>
       <div class="city">
         <button class="chip" type="button" aria-haspopup="listbox" [attr.aria-expanded]="cityOpen()" (click)="cityOpen.set(!cityOpen())">
-          <kb-icon name="pin" [size]="15" /><span>{{ current()?.name }}</span><kb-icon class="car" name="chevron" [size]="12" />
+          <kb-icon name="pin" [size]="15" /><span>{{ current() ? label(current()!) : "" }}</span><kb-icon class="car" name="chevron" [size]="12" />
         </button>
         @if (cityOpen()) {
           <ul class="menu glass" role="listbox">
             @for (c of cities(); track c.id) {
               <li role="option" [attr.aria-selected]="c.slug === current()?.slug" (click)="choose(c)">
-                {{ c.name }} <small>{{ t('nav.spots', { n: c.spots }) }}</small>
+                {{ label(c) }} <small>{{ t('nav.spots', { n: c.spots }) }}</small>
               </li>
             }
+            <li role="option" aria-selected="false" tabindex="0" (click)="askCity()" (keydown.enter)="askCity()" (keydown.space)="$event.preventDefault();askCity()">＋ {{ t('expansion.other') }}</li>
           </ul>
         }
       </div>
@@ -41,19 +46,33 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
       <button class="chip chat" type="button" data-chat [class.on]="chatOpen()" [attr.aria-pressed]="chatOpen()" [attr.aria-label]="t('chat.title')" (click)="toggleChat()">
         <kb-icon name="chat" [size]="15" /><span class="lbl">{{ t('chat.title') }}</span>
       </button>
-      <button class="chip chat" type="button" [class.on]="layout.isOpen('groups')" [attr.aria-pressed]="layout.isOpen('groups')" [attr.aria-label]="t('groups.title')" [title]="t('groups.title')" (click)="groups()">
+      <button class="chip chat" type="button" [class.on]="groupsOpen()" [attr.aria-pressed]="groupsOpen()" [attr.aria-label]="t('groups.title')" [title]="t('groups.title')" (click)="groups()">
         <kb-icon name="users" [size]="15"/><span class="lbl">{{ t('groups.title') }}</span>
       </button>
       <ng-content />
+      @if(showHint() && !cityOpen() && !layout.sheetOpen() && !authUi.cityOpen()){
+        <div class="ask glass">
+          <button type="button" (click)="askCity()">{{t('expansion.title')}} ›</button>
+          <button type="button" (click)="dismiss()" [attr.aria-label]="t('expansion.skip')">×</button>
+        </div>
+      }
     </nav>
   `,
   styles: `
-    :host { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: calc(100% - 16px); }
+    :host { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 16px); }
+    .ask {position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);display:flex;border-radius:20px;background:#211e23ee}
+    @media(max-width:600px){.ask{left:auto;right:0;transform:none}}
+    @media(min-width:801px) and (max-width:1119px){.ask{left:calc(50% + 65px);transform:none;white-space:nowrap}}
+    .ask button {cursor:pointer;border:0;background:none;padding:9px 12px;color:var(--acc2);font-size:13px;font-weight:700}
+    .ask button+button {color:var(--fg);font-size:16px}
+    .apps{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #ffbc5d80;border-radius:50%;background:linear-gradient(140deg,#ffb33a,#ff7500);cursor:pointer;color:#281506}
+    .apps:hover{filter:brightness(1.15)}
+    .apps:focus-visible{outline:2px solid white}
     .pill { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; white-space: nowrap; }
     .logo { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; color: var(--acc-hover); text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 14px; }
     .city { position: relative; }
     .car { opacity: .6; }
-    .menu { position: absolute; top: 44px; left: 0; min-width: 190px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; }
+    .menu { background:#211e23f5;max-height:calc(100dvh - 90px);overflow:auto;z-index:2;position: absolute; top: 44px; left: 0; min-width: 190px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; }
     .menu li { padding: 8px 10px; border-radius: 10px; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
     .menu li:hover, .menu li[aria-selected=true] { background: var(--hover); }
     .menu small { color: var(--dim); }
@@ -67,7 +86,7 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
     @media (max-width: 890px) {
       .pill { gap: 4px; padding: 5px; }
       .word, .lbl { display: none; }
-      .logo { padding: 0 4px; }
+      .logo { display:none }
       .chip { padding: 0 9px; font-size: 12px; }
       .views button { width: 28px; height: 28px; }
     }
@@ -80,6 +99,13 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
       .city .chip {color:var(--dim);font-size:11px}
       .city span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; }
     }
+    @media (max-width: 400px) {
+      .views button[data-view=dash]{display:none}
+      .apps{width:31px;height:31px}
+    }
+    @media (max-width: 350px) {
+      .chip[data-review]{display:none}
+    }
     @media (max-width: 370px) {
       .views button { width:24px; }
       .pill { gap:2px;padding:4px; }
@@ -89,25 +115,52 @@ import { IconComponent, LogoMarkComponent } from '../ui/icon.component';
   `,
 })
 export class NavbarComponent {
+  readonly language=inject(LangService);
+  label(city:City){return localizedCity(city,this.language.current())}
   readonly cities = input<City[]>([]);
   readonly current = input<City | null>(null);
+  readonly launcher=output<void>();
   readonly review = output<void>();
   readonly chatToggled = output<void>();
   readonly cityOpen = signal(false);
   protected readonly view = inject(ViewStore);
   protected readonly layout = inject(LayoutStore);
-  readonly chatOpen = computed(() => this.layout.isOpen('chat'));
+  readonly chatOpen = computed(() => this.view.view()!=='dash' && this.layout.isOpen('chat'));
+  readonly groupsOpen = computed(() => this.view.view()!=='dash' && this.layout.isOpen('groups'));
 
   toggleChat(): void {
+    this.dismiss();
     this.chatToggled.emit();
-    if (this.layout.isOpen('chat')) this.layout.collapse('chat');
-    else this.layout.open('chat');
+    this.togglePanel('chat');
   }
-  groups(){this.chatToggled.emit();if(this.layout.isOpen('groups'))this.layout.collapse('groups');else this.layout.open('groups')}
+  groups(){this.dismiss();this.chatToggled.emit();this.togglePanel('groups')}
+  private togglePanel(id:'groups'|'chat'){
+    if(this.view.view()==='dash'){
+      this.view.set('3d');
+      this.layout.open(id);
+    }else if(this.layout.isOpen(id))this.layout.collapse(id);
+    else this.layout.open(id);
+  }
   private readonly router = inject(Router);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  readonly authUi=inject(AuthUiStore);
+  readonly showHint=signal(false);
+  constructor(){
+    try { this.showHint.set(!localStorage.getItem('kb.cityHint.v1')); } catch {}
+  }
+  dismiss(){
+    this.showHint.set(false);
+    try {localStorage.setItem('kb.cityHint.v1','1');} catch {}
+  }
+  askCity() {
+    this.dismiss();
+    this.cityOpen.set(false);
+    this.authUi.cityOpen.set(true);
+  }
+
   choose(c: City): void {
+    this.dismiss();
     this.cityOpen.set(false);
     void this.router.navigate(['/', c.slug]);
   }

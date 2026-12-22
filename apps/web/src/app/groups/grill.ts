@@ -133,6 +133,13 @@ export function roast(canvas: HTMLCanvasElement, graphics: Graphics, portion = 0
   }
   frame = requestAnimationFrame(draw);
   return {
+    setActive(active:boolean) {
+      cancelAnimationFrame(frame);
+      if(active) {
+        last=0;
+        frame=requestAnimationFrame(draw);
+      }
+    },
     illuminate(level: number, tint: string, sauce: number, multiplier: number, stage: ReturnType<typeof spitScene>) {
       heat = multiplier;
       dressing.visible=sauce>0;

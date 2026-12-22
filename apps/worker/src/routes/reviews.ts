@@ -146,12 +146,12 @@ reviewRoutes.delete('/places/:id/rating', requireUser, async (c) => {
 reviewRoutes.get('/me/ratings', requireUser, async (c) => {
   const userId = c.get('user')!.id;
   const { results } = await c.env.DB.prepare(
-    `SELECT r.id, r.stars, r.text, r.place_id AS placeId, p.name AS placeName, p.city_id AS cityId, r.updated_at AS createdAt, r.status
-     FROM ratings r JOIN places p ON p.id = r.place_id
+    `SELECT r.id, r.stars, r.text, r.place_id AS placeId, p.name AS placeName, p.city_id AS cityId, c.slug AS citySlug, r.updated_at AS createdAt, r.status
+     FROM ratings r JOIN places p ON p.id = r.place_id JOIN cities c ON c.id = p.city_id
      WHERE r.user_id = ? AND r.status != 'hidden' ORDER BY r.updated_at DESC`,
   )
     .bind(userId)
-    .all<{ id: number; stars: number; text: string | null; placeId: number; placeName: string; cityId: number; createdAt: string; status: string }>();
+    .all<{ id: number; stars: number; text: string | null; placeId: number; placeName: string; cityId: number; citySlug: string; createdAt: string; status: string }>();
 
   const summaries = new Map<number, PlaceSummary & { raw: number | null }>();
   for (const cityId of new Set(results.map((r) => r.cityId))) {
@@ -170,7 +170,7 @@ reviewRoutes.get('/me/ratings', requireUser, async (c) => {
     ...(r.status === 'published' ? {} : { ownPending: true }),
   }));
   const top = results
-    .map((r) => ({ ...summaries.get(r.placeId)!, myStars: r.stars }))
+    .map((r) => ({ ...summaries.get(r.placeId)!, myStars: r.stars, citySlug:r.citySlug }))
     .sort((a, b) => b.myStars - a.myStars || (b.raw ?? -1) - (a.raw ?? -1))
     .map(({ raw: _raw, ...p }) => p);
   return c.json({ history, top, count: results.length }, 200, { 'Cache-Control': 'no-store' });

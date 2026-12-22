@@ -15,7 +15,7 @@ export class MapLibreMapProvider implements MapProvider {
   private placeCb?: (id: number) => void;
   private mapCb?: (c: LngLat) => void;
 
-  async init(el: HTMLElement, city: City): Promise<void> {
+  async init(el: HTMLElement, city: City, columns = false): Promise<void> {
     if (!document.querySelector('link[href="/maplibre/maplibre-gl.css"]')) {
       const link=document.createElement('link');
       link.rel='stylesheet';
@@ -28,9 +28,9 @@ export class MapLibreMapProvider implements MapProvider {
       container: el,
       center: [city.center.lng, city.center.lat],
       zoom: city.zoom,
-      pitch: 0,
+      pitch: columns ? 58 : 0,
       maxPitch: 68,
-      bearing: 0,
+      bearing: columns ? -18 : 0,
       attributionControl: { compact: true },
       style: {
         version: 8,

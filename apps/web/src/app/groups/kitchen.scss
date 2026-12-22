@@ -16,7 +16,7 @@ svg {
 .oven {
   left: 3%;
   width: min(18cqh, 18cqw);
-  filter: drop-shadow(0 0 5px #ff773344);
+  filter: drop-shadow(0 2px 4px #0003);
 }
 .chef {
   right: 0;
@@ -73,8 +73,8 @@ svg {
   border-radius: 50%;
   background: radial-gradient(circle at 30% 28%, #fff1bc 8%, #ff5034 12% 51%, #b22a16 54%);
   box-shadow:
-    0 2px #691824,
-    -4px -2px #9fde42;
+    0 2px #2a2a2a,
+    -4px -2px #c6c6c6;
   animation: arrive 0.35s both;
 }
 .tray i:nth-child(even) {

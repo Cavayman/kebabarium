@@ -12,7 +12,7 @@ export class ConfigStore {
   private loading: Promise<void> | null = null;
 
   load(): Promise<void> {
-    const loader=/^\/(lviv|sumy)?$/.test(location.pathname)
+    const loader=document.getElementById("city-start") || /^\/(lviv|sumy)?$/.test(location.pathname)
       ? import('../map/google-map.provider').catch(()=>null) : null;
     this.loading ??= Promise.all([firstValueFrom(this.api.config()).then(cfg=>{
       const key=cfg.mapsBrowserKey;
@@ -29,5 +29,8 @@ export class ConfigStore {
 }
 
 /** Genitive city names for "Топ Львова" (uk); English uses nameEn. */
-const GENITIVE: Record<string, string> = { lviv: 'Львова', sumy: 'Сум', kyiv: 'Києва', warsaw: 'Варшави', odesa: 'Одеси', kharkiv: 'Харкова' };
-export const cityTitle = (c: City, lang: string) => (lang === 'en' ? (c.nameEn ?? c.name) : (GENITIVE[c.slug] ?? c.name));
+const GENITIVE: Record<string, string> = { lviv: 'Львова', sumy: 'Сум', kyiv: 'Києва', warszawa:'Варшави', warsaw: 'Варшави', odesa: 'Одеси', kharkiv: 'Харкова' };
+export const localAddress=(s:string|null|undefined,lang:string)=>lang==='pl'?s?.replace(/, Польща$/,', Polska'):s;
+export const localizedCity=(c:City,lang:string)=>lang==='uk'?c.name:
+  (lang==='pl' && c.slug==='lviv'?'Lwów':c.nameEn||c.name);
+export const cityTitle = (c: City, lang: string) => (lang !== 'uk' ? localizedCity(c,lang) : (GENITIVE[c.slug] ?? c.name));

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { AuthUiStore } from '../../auth/auth-ui.store';
+import { PageHeader, mapOrigin } from '../../nav/page-header';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
@@ -13,12 +15,15 @@ import { ToastService } from '../../ui/toast';
 /** /me — my count, my personal top and my rating timeline (edit/delete). */
 @Component({
   selector: 'kb-me',
-  imports: [RouterLink, TranslocoDirective],
+  imports: [PageHeader, RouterLink, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './me.page.html',
   styleUrl: './me.page.scss',
 })
 export class MePage {
+  readonly city=mapOrigin(inject(ActivatedRoute).snapshot.queryParamMap.get('city'));
+  readonly ui=inject(AuthUiStore);
+  readonly failed=signal(false);
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
@@ -36,7 +41,8 @@ export class MePage {
   }
 
   reload(): void {
-    this.api.myRatings().subscribe({ next: (d) => this.data.set(d), error: () => this.data.set({ history: [], top: [], count: 0 }) });
+    this.failed.set(false);
+    this.api.myRatings().subscribe({ next: (d) => this.data.set(d), error: () => this.failed.set(true) });
   }
 
   color(v: number | null): string {

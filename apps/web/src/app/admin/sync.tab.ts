@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective,TranslocoService } from '@jsverse/transloco';
 import type { City } from '@kebabarium/shared';
 import { ApiService, type AdminSyncRun } from '../core/api.service';
 import { AdminJobsComponent } from './jobs.component';
@@ -20,6 +20,7 @@ type Kind = 'discovery' | 'refresh' | 'threads' | 'all';
           <span class="muted">{{ u.used }} / {{ u.cap }}</span>
         </div>
       }
+      <p class="muted">{{t('setup.flow.global')}}</p>
       <div class="tools" style="margin-top: 14px">
         @for (k of kinds; track k) {
           <button type="button" class="chip sm" (click)="run(k)">{{ t('admin.runNow') }}: {{ k }}</button>
@@ -56,6 +57,7 @@ type Kind = 'discovery' | 'refresh' | 'threads' | 'all';
 export class SyncTab {
   readonly city = input.required<City>();
   private readonly api = inject(ApiService);
+  private lang=inject(TranslocoService);
   readonly kinds: Kind[] = ['discovery', 'refresh', 'threads', 'all'];
   readonly runs = signal<AdminSyncRun[]>([]);
   readonly usage = signal<{ sku: string; used: number; cap: number }[]>([]);
@@ -78,6 +80,7 @@ export class SyncTab {
   }
 
   run(kind: Kind): void {
+    if(!confirm(this.lang.translate('setup.flow.global')+' · '+kind))return;
     this.api.admin.sync(kind).subscribe(() => setTimeout(() => this.load(), 1500));
   }
 }

@@ -20,6 +20,13 @@
   --hover: rgba(255, 255, 255, 0.08);
   --shadow: inset 0 1px 0 #ffffff36, inset 1px 0 1px #ffffff14, inset -1px -1px 1px #ffffff12, 0 14px 38px #0005;
   --radius: 22px;
+  --radius-sm: 14px;
+  --radius-pill: 999px;
+  --control-h: 42px;
+  --page-bg: radial-gradient(ellipse at 20% 0%, #49261966, transparent 54%),
+             radial-gradient(ellipse at 90% 70%, #25244877, transparent 58%), #111115;
+  --control-bg: rgba(255,255,255,.06);
+  --accent-ink: #201002;
   --chip-h: 34px;
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Unbounded', var(--font-body);
@@ -51,6 +58,31 @@ select {
   font: inherit;
   color: inherit;
 }
+
+// The same warm and cool light as the rooms, shared across standalone pages.
+kb-me, kb-place-page, kb-privacy, kb-not-found, kb-admin {
+  display:block;
+  height:100%;
+  overflow:auto;
+  background:var(--page-bg);
+  padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid var(--acc2);
+  outline-offset:2px;
+}
+@media(max-width:800px){
+  input.field,textarea.field,select.field{font-size:16px}
+}
+:is(kb-cut,kb-groups,kb-me,kb-admin) [role="alert"] {color:#ffb5a7;line-height:1.45}
+kb-cut .field {min-width:0;font-size:16px}
+kb-home .stats-view kb-map {visibility:hidden}
+kb-home .app:has(kb-launcher .pins) .ask {display:none}
+kb-home .stats-view .ask, kb-home .app:has(kb-first-tip aside) .ask {display:none}
+:is(kb-admin,kb-cut,kb-groups,kb-me,kb-place-page,kb-privacy) :is(header,.top) a.chip {min-height:var(--control-h);text-decoration:none}
+:where(.chip,.mini,.seg button,.field) {transition:background .15s,border-color .15s,box-shadow .15s}
+:where(.chip,.mini,.seg button):active:not(:disabled){filter:brightness(.9)}
+@media(prefers-reduced-motion:reduce){.chip,.mini,.field,.seg button{transition:none!important}}
 
 // thin dark scrollbars everywhere
 * {
@@ -104,7 +136,7 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   gap: 6px;
   padding: 0 13px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--hover);
   color: var(--fg);
   font-size: 13px;
@@ -123,7 +155,7 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   }
   &.acc {
     background: var(--acc);
-    color: #201002;
+    color: var(--accent-ink);
     &:hover {
       background: var(--acc-hover);
     }
@@ -156,14 +188,14 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   grid-auto-columns: 1fr;
   gap: 3px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.05);
 
   button {
     border: 0;
     background: none;
     padding: 5px 4px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--dim);
     font-size: 11.5px;
     font-weight: 700;
@@ -182,9 +214,10 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   width: 100%;
   font-size: 14px;
   color: #fff;
-  background: rgba(255, 255, 255, 0.06);
+  background:var(--control-bg);
+  min-height:var(--control-h);
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius:var(--radius-sm);
   padding: 9px 11px;
   outline: none;
   &:focus {
