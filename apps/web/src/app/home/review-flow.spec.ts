@@ -42,7 +42,11 @@ describe('Published map reviews', () => {
     const place = { id: 150, name: 'Тест', lat: 49.84, lng: 24.01, score: 4.4, status: 'open', reviews: [], movedFrom: [] };
     const url = '/api/cities/lviv/places';
     http.expectOne('/api/cities/lviv/stats').flush({});
+    http.expectOne(url).flush(null, { status: 503, statusText: 'Down' });
+    expect(f.componentInstance.placesFailed()).toBe(true);
+    f.componentInstance.loadPlaces('lviv');
     http.expectOne(url).flush([place]);
+    expect(f.componentInstance.placesFailed()).toBe(false);
     f.componentInstance.selectedId.set(150);
     f.detectChanges();
     http.expectOne('/api/places/150').flush(place);

@@ -88,7 +88,8 @@ export function visibleRatingSql(viewer: Viewer | undefined, params: unknown[]):
   const own: string[] = [];
   if (viewer?.deviceId) {
     params.push(viewer.deviceId);
-    own.push(`r.device_id = ?${params.length}`);
+    // The cookie outlives sign-out, so it may only claim reviews written without an account.
+    own.push(`(r.user_id IS NULL AND r.device_id = ?${params.length})`);
   }
   if (viewer?.userId) {
     params.push(viewer.userId);

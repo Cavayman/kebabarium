@@ -71,6 +71,39 @@ describe('ReviewModalComponent', () => {
     expect(f.componentInstance.suggestions().map((p) => p.id)).toEqual([1]);
   });
 
+  it('forgets the preselected place as soon as another one is typed', () => {
+    const f = open(2);
+    f.componentInstance.onQuery('Шаурма');
+    f.componentInstance.stars.set(5);
+    f.nativeElement.querySelector('.send').click();
+    f.detectChanges();
+    http.expectNone(() => true);
+    expect(f.nativeElement.querySelector('.err').textContent).toContain('Вибери заклад');
+  });
+
+  it('lists every branch with its street and lets the keyboard pick one', () => {
+    const f = open(null);
+    const branches = Array.from({ length: 9 }, (_, i) => ({ ...place(20 + i, 'Я люблю кебаб'), address: `вулиця Зелена, ${i + 1}, Львів, Львівська область, Україна, 79000` }));
+    f.componentRef.setInput('places', branches);
+    f.componentInstance.onQuery('люблю');
+    f.detectChanges();
+    const options = [...f.nativeElement.querySelectorAll('.sug button')] as HTMLButtonElement[];
+    expect(options).toHaveLength(9);
+    expect(options[8]!.textContent).toContain('вулиця Зелена, 9');
+    options[8]!.click();
+    f.detectChanges();
+    expect(f.componentInstance.selected()?.id).toBe(28);
+    expect(f.nativeElement.querySelector('.sug')).toBeNull();
+    expect(f.nativeElement.querySelector('.picked').textContent).toContain('вулиця Зелена, 9');
+  });
+
+  it('finds a branch by its street', () => {
+    const f = open(null);
+    f.componentRef.setInput('places', [{ ...place(31, 'Doner'), address: 'вулиця Галицька, 15' }, { ...place(32, 'Doner'), address: 'вулиця Зелена, 2' }]);
+    f.componentInstance.onQuery('doner зелена');
+    expect(f.componentInstance.suggestions().map((p) => p.id)).toEqual([32]);
+  });
+
   it('posts the review and reports a cooldown in days', () => {
     const f = open();
     f.componentInstance.stars.set(5);

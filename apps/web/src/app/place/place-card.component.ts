@@ -1,5 +1,6 @@
 import { launch } from '../core/launch';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import type { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {localAddress} from '../core/config.store';
@@ -7,6 +8,8 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { PlaceDetail } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
 import { IconComponent } from '../ui/icon.component';
+import { reviewsText, spotsText } from '../ui/count';
+import { routeUrl } from '../ui/place-text';
 import { asTimeLang, reviewTime } from '../ui/time';
 import { LogoTileComponent } from './logo-tile.component';
 
@@ -30,7 +33,7 @@ export class PlaceCardComponent {
   readonly loaded = output<PlaceDetail>();
 
   readonly detail = signal<PlaceDetail | null>(null);
-  readonly error = signal(false);
+  readonly error = signal<'missing' | 'network' | null>(null);
   readonly loadingNext = signal(false);
   readonly nextFailed = signal(false);
   private nextPage?: { unsubscribe(): void };
@@ -65,7 +68,7 @@ export class PlaceCardComponent {
       const id = this.placeId();
       this.revision();
       this.detail.set(null);
-      this.error.set(false);
+      this.error.set(null);
       this.nextFailed.set(false);
       this.loadingNext.set(false);
       const sub = this.api.place(id, this.full() ? 50 : undefined).subscribe({
@@ -74,7 +77,7 @@ export class PlaceCardComponent {
           launch.record('place');
           this.loaded.emit(d);
         },
-        error: () => this.error.set(true),
+        error: (e: HttpErrorResponse) => this.error.set(e.status === 404 ? 'missing' : 'network'),
       });
       onCleanup(() => {
         sub.unsubscribe();
@@ -87,8 +90,12 @@ export class PlaceCardComponent {
     return n ? '★'.repeat(n) : '';
   }
 
-  routeUrl(d: PlaceDetail): string {
-    return `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}`;
+  readonly routeUrl = routeUrl;
+  reviews(n: number): string {
+    return reviewsText(this.transloco, n);
+  }
+  spots(n: number): string {
+    return spotsText(this.transloco, n);
   }
 
   when(iso: string): { short: string; full: string } {

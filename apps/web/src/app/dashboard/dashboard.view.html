@@ -112,7 +112,7 @@
           @for (c of d.chains.slice(0, 8); track c.name) {
             <li>
               <span class="nm">{{ c.name }}</span>
-              <small>{{ t('dash.chainSpots', { n: c.spots }) }}</small>
+              <small>{{ spots(c.spots) }}</small>
               @if (c.avg != null) {
                 <span class="sc" [style.background]="color(c.avg)">{{ c.avg.toFixed(1) }}</span>
               }

@@ -122,3 +122,19 @@ kb-first-tip {
   .reset{top:auto;bottom:6px;left:10px;transform:none}
 }
 .app:has(.social) .reset{top:auto;bottom:6px;left:auto;right:12px;transform:none}
+
+.outage {
+  position: absolute;
+  z-index: 6;
+  top: 84px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+}

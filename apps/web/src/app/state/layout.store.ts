@@ -15,7 +15,7 @@ const KEY = (id: string) => `kb.pos.${id}`;
 const SIZE_KEY = (id: string) => `kb.size.${id}`;
 const IDS = ['lb', 'feed', 'near', 'chat','groups','cut'];
 const DOCKABLE: PanelId[] = ['lb', 'feed', 'chat'];
-/** Compact desktop layout and fallback when storage is unavailable. */
+/** What a desktop visitor sees first; chat opens on request. */
 const OPEN_AT_START: PanelId[] = ['lb', 'feed'];
 
 /**
@@ -29,11 +29,7 @@ export class LayoutStore {
   private readonly positions = signal<Record<string, Pos>>(this.load());
   private readonly sizes = signal<Record<string, Size>>(this.loadSizes());
   private initial():PanelId[]{
-    if(this.mobile()) return [];
-    try {
-      if(matchMedia('(min-width: 1100px)').matches && localStorage.getItem('kb.chat.closed')!=='1') return ['chat','feed'];
-    }catch{}
-    return OPEN_AT_START;
+    return this.mobile() ? [] : OPEN_AT_START;
   }
   private readonly openSet = signal<Set<PanelId>>(new Set(this.initial()));
 
@@ -109,7 +105,6 @@ export class LayoutStore {
   }
 
   open(id: PanelId): void {
-    if(id==='chat' && !this.mobile()) try{localStorage.removeItem('kb.chat.closed');}catch{}
     if(id==='lb' && this.isOpen('chat')) this.collapse('chat');
     if(id==='chat' && this.isOpen('lb')) this.collapse('lb');
     this.front.set(id);
@@ -117,7 +112,6 @@ export class LayoutStore {
   }
 
   collapse(id: PanelId): void {
-    if(id==='chat' && !this.mobile()) try{localStorage.setItem('kb.chat.closed','1');}catch{}
     this.openSet.update((s) => {
       const n = new Set(s);
       n.delete(id);

@@ -9,6 +9,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -20,6 +21,7 @@ import { AuthUiStore } from '../auth/auth-ui.store';
 import { ApiService } from '../core/api.service';
 import { ConfigStore } from '../core/config.store';
 import { IconComponent } from '../ui/icon.component';
+import { matchesPlace, shortAddress } from '../ui/place-text';
 import { renderTurnstile, type TurnstileWidget } from './turnstile';
 
 const MAX_TEXT = 280;
@@ -49,7 +51,8 @@ export class ReviewModalComponent {
 
   readonly maxText = MAX_TEXT;
   readonly query = signal('');
-  readonly chosen = signal<number | null>(null);
+  /** Starts with the preselected place; typing clears it, so a review never goes to a place the field no longer names. */
+  readonly chosen = linkedSignal(() => this.placeId());
   readonly stars = signal(0);
   readonly hover = signal(0);
   readonly text = signal('');
@@ -63,14 +66,11 @@ export class ReviewModalComponent {
   private readonly textArea = viewChild<ElementRef<HTMLTextAreaElement>>('textArea');
   private readonly turnstileEl = viewChild<ElementRef<HTMLElement>>('turnstile');
 
-  readonly selected = computed(() => this.places().find((p) => p.id === (this.chosen() ?? this.placeId())) ?? null);
+  readonly selected = computed(() => this.places().find((p) => p.id === this.chosen()) ?? null);
   readonly open = computed(() => this.places().filter((p) => p.status !== 'dead' && p.status !== 'hidden'));
   readonly suggestions = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    if (!q || this.selected()?.name.toLowerCase() === q) return [];
-    return this.open()
-      .filter((p) => p.name.toLowerCase().includes(q))
-      .slice(0, 6);
+    const q = this.query();
+    return !q.trim() || this.selected() ? [] : this.open().filter((p) => matchesPlace(p, q));
   });
   readonly words = computed(() => this.t.translateObject<string[]>('review.words') ?? []);
 
@@ -105,7 +105,11 @@ export class ReviewModalComponent {
 
   onQuery(v: string): void {
     this.query.set(v);
-    if (this.selected()?.name !== v) this.chosen.set(null);
+    this.chosen.set(null);
+  }
+
+  street(p: PlaceSummary): string {
+    return shortAddress(p.address) || (p.district ?? '');
   }
 
   escape(): void {

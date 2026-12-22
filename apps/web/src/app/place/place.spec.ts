@@ -62,7 +62,7 @@ describe('PlaceCardComponent', () => {
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('h3')!.textContent).toContain('Кебаб-Шеф Сихів');
-    expect(el.textContent).toContain('Кебаб-Шеф · мережа 4.4 (2 точок)');
+    expect(el.textContent).toContain('Кебаб-Шеф · мережа 4.4 (2 точки)');
     expect(el.querySelector('.rv p')!.textContent).toContain('<b>x</b>');
     expect(el.querySelector('.rv p b')).toBeNull();
     expect(el.querySelector('.src-google')!.textContent).toContain('Google');
@@ -70,6 +70,32 @@ describe('PlaceCardComponent', () => {
     const when = el.querySelector('.rv time') as HTMLTimeElement;
     expect(when.dateTime).toBe('2026-11-06T10:00:00Z');
     expect(when.textContent!.trim()).toBe(reviewTime('2026-11-06T10:00:00Z', 'uk').short);
+  });
+
+  it('does not claim to know the opening hours', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.detectChanges();
+    http.expectOne('/api/places/3').flush(detail());
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.status').textContent).toContain('діючий заклад');
+    expect(f.nativeElement.querySelector('.sub').textContent).toContain('393 відгуки');
+  });
+
+  it('tells a missing place from a lost connection', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.detectChanges();
+    http.expectOne('/api/places/3').flush(null, { status: 404, statusText: 'Not Found' });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Такого закладу немає');
+    expect(f.nativeElement.querySelector('a.chip').getAttribute('href')).toBe('/lviv');
+    expect(f.nativeElement.textContent).not.toContain('Спробувати ще');
+    f.componentInstance.refresh();
+    f.detectChanges();
+    http.expectOne('/api/places/3').flush(null, { status: 503, statusText: 'Down' });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Спробувати ще');
   });
 
   it('formats review times in the app language, whatever the <html lang> attribute says at the time', () => {

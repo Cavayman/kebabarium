@@ -218,6 +218,20 @@ describe('logged-in reviews', () => {
     expect(after.history).toEqual([]);
   });
 
+  it('hides an account’s pending review from others on the same device', async () => {
+    const session = await loginAs('shared-pc');
+    const { json, device } = await review(5, { ip: '203.0.113.77', session }, { stars: 4, text: 'дивись https://example.com/shared' });
+    expect(json.status).toBe('pending');
+    const texts = async (cookie: string) => {
+      const f = (await (await SELF.fetch(url('/api/cities/lviv/feed?source=ours'), { headers: { Cookie: cookie } })).json()) as FeedResponse;
+      const p = (await (await SELF.fetch(url('/api/places/5'), { headers: { Cookie: cookie } })).json()) as PlaceDetail;
+      return [f.items, p.reviews].map((list) => list.some((i) => i.text?.includes('example.com/shared')));
+    };
+    expect(await texts(`kb_dev=${device}; ${session}`)).toEqual([true, true]);
+    expect(await texts(`kb_dev=${device}`)).toEqual([false, false]);
+    expect(await texts(`kb_dev=${device}; ${await loginAs('next-on-pc')}`)).toEqual([false, false]);
+  });
+
   it('requires a session to edit', async () => {
     const res = await SELF.fetch(url('/api/places/9/rating'), { method: 'PUT', headers: MUTATE_HEADERS, body: JSON.stringify({ stars: 4 }) });
     expect(res.status).toBe(401);

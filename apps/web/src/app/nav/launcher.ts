@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
+import { matchesPlace } from '../ui/place-text';
 import { LauncherActivity } from './launcher-activity';
 import { level, PlayerStore } from '../groups/player';
 import { AuthStore } from '../auth/auth.store';
@@ -71,11 +72,8 @@ export class Launcher {
     this.dialog().nativeElement.scrollTop=0;
   }
   readonly results=computed(()=>{
-    const words=this.query().trim().toLowerCase().split(/\s+/);
-    return this.places().filter(p=>{
-      const text=[p.name,p.address,p.district].join(' ').toLowerCase();
-      return words.every(word=>text.includes(word));
-    });
+    const query=this.query();
+    return this.places().filter(p=>matchesPlace(p,query));
   });
   readonly dialog=viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   first(){

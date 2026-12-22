@@ -333,7 +333,6 @@
     "turn": "Obróć figurkę",
     "details": "Zobacz lokal i opinie",
     "cast": "Podrzuć ser!",
-    "rate": "Dodaj opinię",
     "talk": "Przywitaj się ponownie",
     "language": "pl",
     "feed": "Podaj sos czosnkowy",
@@ -385,7 +384,7 @@
     "spots": "lokali",
     "reviews": "ocen",
     "avg": "średnia miasta",
-    "open": "teraz otwarte",
+    "open": "działających lokali",
     "updated": "aktualizacja {{when}}",
     "top": "Top 10",
     "topHint": "z uwzględnieniem liczby i daty opinii",
@@ -398,7 +397,6 @@
     "gems": "Ukryte perełki",
     "gemsHint": "ocena min. 4,7 i mało opinii",
     "chains": "Sieci",
-    "chainSpots": "Lokale · {{n}}",
     "fresh": "Najnowsze opinie",
     "empty": "Tu jeszcze nic nie ma",
     "toMap": "Na mapie"
@@ -409,6 +407,12 @@
     "few": "{{n}} opinie",
     "many": "{{n}} opinii",
     "other": "{{n}} opinii"
+  },
+  "spots": {
+    "one": "{{n}} lokal",
+    "few": "{{n}} lokale",
+    "many": "{{n}} lokali",
+    "other": "{{n}} lokalu"
   },
   "nav": {
     "near": "W pobliżu",
@@ -467,7 +471,6 @@
     "chains": "Sieci",
     "districts": "Obszary",
     "tasters": "Smakosze",
-    "chainSpots": "Lokale · {{n}}",
     "ratings": "Oceny · {{n}}",
     "empty": "Brak ocen",
     "short": "Top"
@@ -493,13 +496,13 @@
     "new": "nowy lokal na mapie ✨"
   },
   "card": {
+    "missing": "Nie ma takiego lokalu. Mógł zostać usunięty.",
     "independent": "lokal niezależny",
-    "chain": "{{chain}} · sieć {{score}} (lokale · {{n}})",
+    "chain": "{{chain}} · sieć {{score}} ({{spots}})",
     "total": "ogółem",
     "ours": "nasze",
     "google": "Google",
-    "reviews": "Opinie · {{n}}",
-    "open": "otwarte",
+    "open": "lokal działa",
     "closedTemp": "tymczasowo zamknięte",
     "dead": "zamknięte",
     "movedTo": "przeniesiono do {{name}}",
@@ -893,6 +896,7 @@
     }
   },
   "map": {
+    "failed": "Nie udało się wczytać lokali.",
     "moved": "przeniesiono → {{name}}",
     "cluster": "Pokaż lokale w pobliżu ({{n}})",
     "group": "Lokale w tym miejscu · {{n}}. Wybierz jeden"

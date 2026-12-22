@@ -12,3 +12,9 @@ export function reviewsText(t: TranslocoService, n: number): string {
   const lang = asTimeLang(t.getActiveLang());
   return t.translate(`reviews.${new Intl.PluralRules(lang).select(n)}`, { n: n.toLocaleString(lang) });
 }
+
+/** "1 точка" / "3 точки" / "5 точок", using the language's plural rules. */
+export function spotsText(t: TranslocoService, n: number): string {
+  const lang = asTimeLang(t.getActiveLang());
+  return t.translate(`spots.${new Intl.PluralRules(lang).select(n)}`, { n: n.toLocaleString(lang) });
+}

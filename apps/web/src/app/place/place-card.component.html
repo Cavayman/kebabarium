@@ -13,11 +13,11 @@
         @if (d.address) { <div class="address">{{ address(d.address) }}</div> }
         <div class="sub">
           @if (d.chainName) {
-            {{ t('card.chain', { chain: d.chainName, score: d.chainScore?.toFixed(1) ?? '—', n: d.chainSpots }) }}
+            {{ t('card.chain', { chain: d.chainName, score: d.chainScore?.toFixed(1) ?? '—', spots: spots(d.chainSpots) }) }}
           } @else {
             {{ t('card.independent') }}
           }
-          · {{ t('card.reviews', { n: d.reviewCount }) }}
+          · {{ reviews(d.reviewCount) }}
         </div>
       </div>
     </header>
@@ -101,6 +101,9 @@
     </div>
     </ng-template>
     @if(!full()){<ng-container [ngTemplateOutlet]="actions"/>}
+  } @else if (error() === 'missing') {
+    <p class="none" role="alert">{{ t('card.missing') }}</p>
+    <a class="chip" [routerLink]="['/', city()]">{{ t('notFound.back') }}</a>
   } @else if (error()) {
     <p class="none" role="alert">{{ t('review.errNetwork') }}</p>
     <button class="chip" type="button" (click)="refresh()">{{t('common.retry')}}</button>

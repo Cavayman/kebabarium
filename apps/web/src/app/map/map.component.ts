@@ -16,6 +16,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
+import { shortAddress } from '../ui/place-text';
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { ClusterMotion } from './cluster-motion';
@@ -329,6 +330,8 @@ export class MapComponent {
     this.picker.set(null);
     this.placeClick.emit(id);
   }
+
+  readonly street = shortAddress;
 
   color(p: PlaceSummary): string {
     return ratingColor(p.score, p.status === 'dead');
