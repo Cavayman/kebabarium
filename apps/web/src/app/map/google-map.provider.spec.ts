@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { City, RuntimeConfig } from '@kebabarium/shared';
-import { GoogleMapProvider } from './google-map.provider';
 
 const maps = vi.hoisted(() => ({
   camera: vi.fn(), zoom: vi.fn(), pan: vi.fn(),
@@ -39,6 +38,9 @@ describe('Google camera fallback', () => {
       ColorScheme: { DARK: 'dark' }, RenderingType: { VECTOR: 'VECTOR' },
       event: { addListenerOnce: (_: unknown, __: string, cb: () => void) => cb(), clearInstanceListeners: vi.fn() },
     }});
+    // Spec files share a module cache, so another one may have loaded the real Google loader.
+    vi.resetModules();
+    const { GoogleMapProvider } = await import('./google-map.provider');
     const provider = new GoogleMapProvider({ mapsBrowserKey: 'test' } as RuntimeConfig);
     const center = { lat: 49.84, lng: 24.03 };
     await provider.init(document.createElement('div'), {center, zoom: 12} as City);
