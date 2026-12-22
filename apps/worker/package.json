@@ -19,7 +19,7 @@
     "jose": "^6.2.15",
     "pbf": "^5.1.2",
     "pmtiles": "^4.5.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",
