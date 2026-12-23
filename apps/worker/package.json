@@ -15,7 +15,7 @@
   "dependencies": {
     "@kebabarium/shared": "*",
     "@mapbox/vector-tile": "^3.0.0",
-    "hono": "^4.13.0",
+    "hono": "^4.13.26",
     "jose": "^6.2.15",
     "pbf": "^5.1.2",
     "pmtiles": "^4.5.0",
