@@ -1,5 +1,5 @@
 import { asyncBufferFromUrl, parquetReadObjects } from 'hyparquet';
-import { extraSignal, foodCategory, insideCity, relevant, type City, type DiscoveryHit } from '@kebabarium/shared';
+import { cleanFacts, extraSignal, foodCategory, insideCity, relevant, type City, type DiscoveryHit } from '@kebabarium/shared';
 import { fsqPartitions, fsqRelease } from './foursquare-index';
 
 type Box = City['bbox'];
@@ -12,6 +12,9 @@ interface Place {
   fsq_category_labels?: string[] | null;
   date_closed?: string | null;
   date_refreshed?: string | null;
+  tel?: string | null;
+  website?: string | null;
+  instagram?: string | null;
 }
 
 export function foursquareHit(place: Place, box: Box, brands?: string[]): DiscoveryHit | undefined {
@@ -36,6 +39,7 @@ export function foursquareHit(place: Place, box: Box, brands?: string[]): Discov
     version: fsqRelease,
     refreshed: place.date_refreshed || undefined,
     address: place.address?.trim() || null,
+    facts: cleanFacts({ phone: place.tel, website: place.website, social: place.instagram }),
   };
 }
 
@@ -75,6 +79,9 @@ export async function scanFoursquare(box: Box, brands?: string[]) {
         'fsq_category_labels',
         'date_closed',
         'date_refreshed',
+        'tel',
+        'website',
+        'instagram',
       ],
     })) as unknown as Place[];
     for (const row of rows) {

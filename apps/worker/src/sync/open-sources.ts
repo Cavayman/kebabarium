@@ -1,4 +1,5 @@
 import {
+  cleanFacts,
   extraSignal,
   insideCity,
   relevant,
@@ -106,6 +107,12 @@ export async function findOsm(box: Box, endpoint = publicOverpass, brands?: stri
       category: category || t.amenity || '',
       address: [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '),
       version: data.osm3s?.timestamp_osm_base,
+      facts: cleanFacts({
+        hours: t.opening_hours,
+        phone: t.phone ?? t['contact:phone'],
+        website: t.website ?? t['contact:website'],
+        social: t['contact:instagram'] ?? t['contact:facebook'],
+      }),
     });
   }
   return hits;

@@ -4,7 +4,7 @@ import { ratingColor, type LeaderboardKind, type LeaderboardRow, type PlaceSumma
 import { ApiService } from '../core/api.service';
 import { formatCount, reviewsText } from '../ui/count';
 import { GlassPanelComponent } from '../ui/glass-panel.component';
-import { shortAddress } from '../ui/place-text';
+import { shortAddress } from '@kebabarium/shared';
 import { IconComponent } from '../ui/icon.component';
 
 @Component({

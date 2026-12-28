@@ -642,6 +642,9 @@
     "budget_exhausted": "Monthly budget reached. Search paused."
   },
   "finder": {
+    "confirmSource": "Confirm with this source",
+    "confirmed": "Confirmed by this source",
+    "taken": "This record already confirms another place or no longer matches. Refresh the catalogue.",
     "branches": "Find branches",
     "branchAdded": "Additional records",
     "partial": "Some sources are unavailable",

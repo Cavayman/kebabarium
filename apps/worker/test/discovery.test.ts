@@ -69,4 +69,34 @@ describe('public landing pages',()=>{
     }
     expect(render('/lviv/place/5').status).toBe(404);
   });
+  it('gives a searcher the whole card: street, hours, contacts, neighbours and other branches',async()=>{
+    const facts={hours:'Mo-Fr 10:00-22:00; Sa-Su 11:00-20:00',phone:'+380671112233',website:'https://example.ua/',social:null,
+      sources:[{source:'osm' as const,url:null,checkedAt:'2026-12-20T10:00:00.000Z'}]};
+    const branch=(id:number,address:string,lat:number,more={})=>({id,slug:'lviv',name:'Кебабця',address:address+', Львівська область, Україна, 79000',status:'open',lat,lng:24.02,chainId:3,ours:null,ratings:0,...more});
+    const rows=[branch(1,'вулиця Городоцька, 5, Львів',49.84,{facts,ours:4.5,ratings:2,ratedAt:'2026-12-21T09:00:00Z',district:'Галицький'}),
+      branch(2,'вулиця Стрийська, 45, Львів',49.80),branch(3,'вулиця Львівська, 17б, Дубляни',49.90),
+      branch(4,'вулиця Зелена, 1, Львів',49.8401,{name:'Сусід',chainId:null}),branch(5,'вулиця Зелена, 3, Львів',49.8402,{name:'Привид',status:'dead',chainId:null})];
+    const page=(path:string)=>renderPage(new Response(html),pageInfo(path,rows,cities)).text();
+    const text=await page('/lviv/place/1');
+    expect(text).toContain('<title>Кебабця, вулиця Городоцька, 5 · Львів | Кебабаріум</title>');
+    expect(text).toContain('<h1>Кебабця, вулиця Городоцька, 5</h1>');
+    for(const part of ['Пн–Пт: 10:00–22:00','Сб–Нд: 11:00–20:00','tel:+380671112233','4.5 / 5 (2)','Поруч','Інші філії','/lviv/place/2','destination=49.84,24.02','BreadcrumbList','"telephone":"+380671112233"'])
+      expect(text).toContain(part);
+    expect(text.indexOf('/lviv/place/4')).toBeLessThan(text.indexOf('/lviv/place/2'));
+    expect(text).not.toContain('Привид');
+    // Google's rating must never reach structured data, and our own few votes are not claimed as an aggregate either.
+    expect(text).not.toContain('aggregateRating');
+    expect(await page('/lviv/place/3')).toContain('<title>Кебабця, вулиця Львівська, 17б · Дубляни | Кебабаріум</title>');
+    const xml=sitemap(rows,cities);
+    expect(xml).toContain('/lviv/place/1</loc><lastmod>2026-12-21</lastmod>');
+    expect(xml).toContain('/lviv/place/2</loc></url>');
+  });
+  it('keeps one address per page and lets crawlers read only the public data',async()=>{
+    const res=await SELF.fetch('https://kb.test/lviv/place/5/?utm_source=x',{redirect:'manual'});
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/lviv/place/5?utm_source=x');
+    const insecure=await SELF.fetch('http://kebabarium.com/lviv?x=1',{redirect:'manual'});
+    expect([insecure.status,insecure.headers.get('location')]).toEqual([301,'https://kebabarium.com/lviv?x=1']);
+    expect((await SELF.fetch('https://kb.test/api/cities')).headers.get('X-Robots-Tag')).toBe('noindex');
+  });
 });

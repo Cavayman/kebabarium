@@ -135,6 +135,26 @@ describe('reviewed discovery',()=>{
     expect((await call('POST',path+'/add',admin,{...request,candidate:other})).status).toBe(409);
     expect((await call('POST',path+'/add',admin,{...request,candidate:other,neighbors:[2]})).status).toBe(201);
   });
+  it('lets an open source confirm an existing place and publishes only safe details',async()=>{
+    const place=await env.DB.prepare('SELECT id,name,address,lat,lng FROM places WHERE id=1').first<{id:number;name:string;address:string;lat:number;lng:number}>();
+    const record={...candidate,ref:'node/7001',name:place!.name,address:place!.address,lat:place!.lat,lng:place!.lng,
+      facts:{hours:'Mo-Su 10:00-22:00',phone:'+380 67 111 22 33',website:'javascript:alert(1)'}};
+    const confirm=(cookie:string|undefined,change={},placeId=1)=>call('POST',path+'/confirm',cookie as string,{city:'lviv',placeId,candidate:{...record,...change}});
+    expect((await confirm(user)).status).toBe(403);
+    // The record stands next to place 1, so it says nothing about a place across the city.
+    expect((await confirm(admin,{lat:49.77,lng:23.92})).status).toBe(409);
+    expect((await confirm(admin)).status).toBe(200);
+    const detail=await (await call('GET','/api/places/1',user)).json<{facts:unknown;nearby:{id:number;distanceM:number}[]}>();
+    expect(detail.facts).toMatchObject({hours:'Mo-Su 10:00-22:00',phone:'+380671112233',website:null,
+      sources:[{source:'osm',url:'https://www.openstreetmap.org/node/7001'}]});
+    expect(detail.nearby.length).toBeGreaterThan(0);
+    expect(detail.nearby.map(p=>p.id)).not.toContain(1);
+    expect(detail.nearby.map(p=>p.distanceM)).toEqual(detail.nearby.map(p=>p.distanceM).sort((a,b)=>a-b));
+    // Repeating the check refreshes the details instead of adding a second record.
+    expect((await confirm(admin,{facts:{hours:'Mo-Su 09:00-21:00'}})).status).toBe(200);
+    const rows=await env.DB.prepare('SELECT hours,phone FROM place_sources WHERE ref=?').bind('node/7001').all();
+    expect(rows.results).toEqual([{hours:'Mo-Su 09:00-21:00',phone:null}]);
+  });
   it('keeps the AllThePlaces release and optional verification link on reviewed records',async()=>{
     const hit={...candidate,source:'alltheplaces',ref:'b'.repeat(64),lat:49.89,lng:24.085,
       version:'2026-12-05-13-32-33',datasets:['brand_ua']};

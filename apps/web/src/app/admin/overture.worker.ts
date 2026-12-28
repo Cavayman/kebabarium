@@ -1,6 +1,6 @@
 import { asyncBufferFromUrl, parquetReadObjects } from 'hyparquet';
 import { decompress } from 'fzstd';
-import { extraSignal, foodCategory, insideCity, relevant, type City, type DiscoveryHit } from '@kebabarium/shared';
+import { cleanFacts, extraSignal, foodCategory, insideCity, relevant, type City, type DiscoveryHit } from '@kebabarium/shared';
 
 type Box = City['bbox'];
 interface Link {
@@ -24,6 +24,9 @@ interface RecordRow {
   taxonomy?: { primary?: string; alternate?: string[] };
   basic_category?: string;
   operating_status?: string;
+  phones?: string[] | null;
+  websites?: string[] | null;
+  socials?: string[] | null;
 }
 const root = 'https://stac.overturemaps.org/';
 const files = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
@@ -92,6 +95,9 @@ async function scan(box: Box, brands?: string[]) {
         'taxonomy',
         'basic_category',
         'operating_status',
+        'phones',
+        'websites',
+        'socials',
       ],
     })) as unknown as RecordRow[];
     for (const r of rows) {
@@ -117,6 +123,7 @@ async function scan(box: Box, brands?: string[]) {
         category,
         address: r.addresses?.[0]?.freeform ?? '',
         datasets: [...new Set(r.sources.map((s) => s.dataset))],
+        facts: cleanFacts({ phone: r.phones?.[0], website: r.websites?.[0], social: r.socials?.[0] }),
       });
     }
   }

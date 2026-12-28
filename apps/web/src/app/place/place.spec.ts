@@ -11,7 +11,7 @@ import { reviewTime } from '../ui/time';
 const detail = (extra: Partial<PlaceDetail> = {}): PlaceDetail => ({
   id: 3, name: 'Кебаб-Шеф Сихів', lat: 49.79, lng: 24.05, district: 'Сихівський', address: 'просп. 1', status: 'open', deadReason: null,
   movedToPlaceId: null, chainId: 1, chainName: 'Кебаб-Шеф', logoUrl: null, score: 4.5, ourScore: 4.6, ourCount: 5, googleRating: 4.4,
-  googleRatingCount: 388, googleAttribution: true, reviewCount: 393, chainScore: 4.4, chainSpots: 2, movedFrom: [], movedTo: null,
+  googleRatingCount: 388, googleAttribution: true, reviewCount: 393, chainScore: 4.4, chainSpots: 2, facts: null, nearby: [], branches: [], movedFrom: [], movedTo: null,
   reviews: [
     { id: 'r1', source: 'ours', author: 'marta_k', stars: 5, text: '<b>x</b> о 2 ночі рятує', placeId: 3, placeName: 'Кебаб-Шеф Сихів', createdAt: '2026-11-06T10:00:00Z' },
     { id: 'e1', source: 'google', author: 'Taras', authorUrl: 'https://maps.google.com/u', stars: 4, text: 'ok', placeId: 3, placeName: 'Кебаб-Шеф Сихів', createdAt: '2026-11-05T10:00:00Z' },

@@ -4,7 +4,7 @@ import type { PlaceSummary } from '@kebabarium/shared';
 import { costume, nickname, Ninja } from './ninja';
 import { StageComponent } from './stage.component';
 import { Graphics } from './graphics';
-import { routeUrl, shortAddress } from '../ui/place-text';
+import { routeUrl, shortAddress } from '@kebabarium/shared';
 import { PlaceCardComponent } from '../place/place-card.component';
 
 @Component({

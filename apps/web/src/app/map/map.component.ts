@@ -16,7 +16,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
-import { shortAddress } from '../ui/place-text';
+import { shortAddress } from '@kebabarium/shared';
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { ClusterMotion } from './cluster-motion';

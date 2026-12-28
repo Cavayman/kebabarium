@@ -9,7 +9,7 @@ import type { PlaceDetail } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
 import { IconComponent } from '../ui/icon.component';
 import { reviewsText, spotsText } from '../ui/count';
-import { routeUrl } from '../ui/place-text';
+import { routeUrl } from '@kebabarium/shared';
 import { asTimeLang, reviewTime } from '../ui/time';
 import { LogoTileComponent } from './logo-tile.component';
 

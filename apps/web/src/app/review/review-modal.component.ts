@@ -21,7 +21,7 @@ import { AuthUiStore } from '../auth/auth-ui.store';
 import { ApiService } from '../core/api.service';
 import { ConfigStore } from '../core/config.store';
 import { IconComponent } from '../ui/icon.component';
-import { matchesPlace, shortAddress } from '../ui/place-text';
+import { matchesPlace, shortAddress } from '@kebabarium/shared';
 import { renderTurnstile, type TurnstileWidget } from './turnstile';
 
 const MAX_TEXT = 280;

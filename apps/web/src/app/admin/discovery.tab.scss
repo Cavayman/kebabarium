@@ -181,3 +181,10 @@ fieldset {
     min-height: 40px;
   }
 }
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}

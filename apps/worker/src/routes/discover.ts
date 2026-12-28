@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   catalogMatches,
+  cleanFacts,
   discoveryCities,
   insideCity,
   sourceKey,
@@ -36,7 +37,11 @@ async function cityFor(db: D1Database, slug: string) {
 async function catalog(db: D1Database, id: number) {
   return (
     await db
-      .prepare('SELECT id,name,address,lat,lng,status,discovery_key AS sourceKey FROM places WHERE city_id=?')
+      .prepare(
+        `SELECT id,name,address,lat,lng,status,discovery_key AS sourceKey,
+          (SELECT group_concat(source || ':' || ref) FROM place_sources WHERE place_id=places.id) AS confirmed
+         FROM places WHERE city_id=?`,
+      )
       .bind(id)
       .all<CatalogEntry>()
   ).results;
@@ -108,6 +113,24 @@ discover.post('/search', async (c) => {
   }
 });
 
+type Candidate = z.infer<typeof confirmed>['candidate'];
+/** Records which open-data entry confirms a place, together with the hours and contacts it states. */
+function confirmSource(db: D1Database, placeId: number, hit: Candidate, reviewer: number) {
+  const facts = cleanFacts(hit.facts ?? {});
+  // A record belongs to one place. Confirming it again for the same place refreshes its details.
+  return db
+    .prepare(
+      `INSERT INTO place_sources (place_id, source, ref, version, hours, phone, website, social, reviewed_by, reviewed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (source, ref) DO UPDATE SET version = excluded.version, hours = excluded.hours, phone = excluded.phone,
+         website = excluded.website, social = excluded.social, reviewed_by = excluded.reviewed_by, reviewed_at = excluded.reviewed_at
+       WHERE place_sources.place_id = excluded.place_id
+       RETURNING id`,
+    )
+    .bind(placeId, hit.source, hit.ref, hit.version ?? null, facts?.hours ?? null, facts?.phone ?? null,
+      facts?.website ?? null, facts?.social ?? null, reviewer, new Date().toISOString());
+}
+
 const confirmed = z.object({
   activate: z.boolean().optional(),
   city: z.string().min(1).max(64),
@@ -127,6 +150,14 @@ const confirmed = z.object({
       version: z.string().max(50).optional(),
       refreshed: z.iso.date().optional(),
       datasets: z.array(z.string().max(80)).max(20).optional(),
+      facts: z
+        .object({
+          hours: z.string().max(200).optional(),
+          phone: z.string().max(40).optional(),
+          website: z.string().max(300).optional(),
+          social: z.string().max(300).optional(),
+        })
+        .optional(),
     })
     .refine((hit) => {
       if (hit.source === 'osm') return /^(node|way|relation)\/[1-9]\d*$/.test(hit.ref);
@@ -208,6 +239,7 @@ discover.post('/add', async (c) => {
         throw error;
       });
     const id = Number(result[1]!.results[0]!.id);
+    await confirmSource(db, id, hit, c.get('user')!.id).run();
     c.executionCtx.waitUntil(invalidateMap(c, String(id)));
     return c.json(
       {
@@ -250,6 +282,7 @@ discover.post('/add', async (c) => {
     )
     .first<{ id: number }>();
   if (!row) throw new ApiError(409, 'catalog_changed');
+  await confirmSource(db, row.id, hit, c.get('user')!.id).run();
   c.executionCtx.waitUntil(invalidateMap(c, String(row.id)));
   return c.json(
     {
@@ -263,4 +296,20 @@ discover.post('/add', async (c) => {
     },
     201,
   );
+});
+
+discover.post('/confirm', async (c) => {
+  const q = await body(
+    c,
+    z.object({ city: z.string().min(1).max(64), placeId: z.number().int().positive(), candidate: confirmed.shape.candidate }),
+  );
+  const db = c.env.DB;
+  const city = await cityFor(db, q.city);
+  // Only a record that the matching rules put next to this very place can confirm it.
+  const match = catalogMatches(q.candidate, await catalog(db, city.id)).find((m) => m.place.id === q.placeId);
+  if (!match || match.kind === 'conflict') throw new ApiError(409, 'not_matching');
+  const row = await confirmSource(db, q.placeId, q.candidate, c.get('user')!.id).first();
+  if (!row) throw new ApiError(409, 'source_taken');
+  c.executionCtx.waitUntil(invalidateMap(c, String(q.placeId)));
+  return c.json({ placeId: q.placeId, key: sourceKey(q.candidate) });
 });

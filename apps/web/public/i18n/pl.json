@@ -675,6 +675,9 @@
     "budget_exhausted": "Osiągnięto limit miesięczny. Wyszukiwanie wstrzymane."
   },
   "finder": {
+    "confirmSource": "Potwierdź tym źródłem",
+    "confirmed": "Potwierdzone tym źródłem",
+    "taken": "Ten wpis potwierdza już inny lokal albo przestał pasować. Odśwież katalog.",
     "branches": "Znajdź oddziały",
     "branchAdded": "Dodatkowe wpisy",
     "partial": "Niektóre źródła są niedostępne",

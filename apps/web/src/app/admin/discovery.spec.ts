@@ -125,6 +125,23 @@ describe('discovery', () => {
     expect(f.componentInstance.counts().known).toBe(2);
     expect(el.querySelector('[data-review]')).toBeNull();
   });
+  it('confirms a known place with an open-data record once', () => {
+    const f = start(),
+      el = f.nativeElement;
+    http.expectOne(root + '/catalog?city=lviv').flush([{ ...existing, status: 'open' }]);
+    http.expectOne(root + '/search').flush([{ ...hit, facts: { hours: 'Mo-Su 10:00-22:00' } }]);
+    f.detectChanges();
+    expect(el.textContent).toContain('Mo-Su 10:00-22:00');
+    const button = () => el.querySelector('[data-confirm-source]');
+    button().click();
+    button().click();
+    const save = http.expectOne(root + '/confirm');
+    expect(save.request.body).toMatchObject({ city: 'lviv', placeId: 7, candidate: { ref: 'node/42', facts: { hours: 'Mo-Su 10:00-22:00' } } });
+    save.flush({ placeId: 7 });
+    f.detectChanges();
+    expect(button()).toBeNull();
+    expect(el.textContent).toContain('Підтверджено цим джерелом');
+  });
   it('keeps successful results through a provider failure and blocks publication without the catalogue', () => {
     const f = start();
     http.expectOne(root + '/catalog?city=lviv').flush(null, { status: 503, statusText: 'error' });

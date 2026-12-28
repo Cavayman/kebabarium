@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
-import { matchesPlace } from '../ui/place-text';
+import { matchesPlace } from '@kebabarium/shared';
 import { LauncherActivity } from './launcher-activity';
 import { level, PlayerStore } from '../groups/player';
 import { AuthStore } from '../auth/auth.store';
