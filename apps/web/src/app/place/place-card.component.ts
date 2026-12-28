@@ -1,9 +1,8 @@
 import { launch } from '../core/launch';
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import {localAddress} from '../core/config.store';
+import {ConfigStore, localAddress} from '../core/config.store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { PlaceDetail } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
@@ -12,11 +11,13 @@ import { reviewsText, spotsText } from '../ui/count';
 import { routeUrl } from '@kebabarium/shared';
 import { asTimeLang, reviewTime } from '../ui/time';
 import { LogoTileComponent } from './logo-tile.component';
+import { PlaceFactsComponent } from './place-facts.component';
+import { PlaceLinksComponent } from './place-links.component';
 
 /** Detail card for a column: stays open until closed (no hover flicker). Also the body of the place page. */
 @Component({
   selector: 'kb-place-card',
-  imports: [NgTemplateOutlet, LogoTileComponent, IconComponent, TranslocoDirective, RouterLink],
+  imports: [PlaceFactsComponent, PlaceLinksComponent, LogoTileComponent, IconComponent, TranslocoDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './place-card.component.html',
   styleUrl: './place-card.component.scss',
@@ -30,6 +31,10 @@ export class PlaceCardComponent {
   readonly embedded = input(false);
   readonly closed = output<void>();
   readonly rate = output<number>();
+  /** Another place chosen from the lists below the reviews. */
+  readonly pick = output<number>();
+  private readonly cfg = inject(ConfigStore);
+  readonly country = computed(() => this.cfg.cities().find(c => c.slug === this.city())?.country);
   readonly loaded = output<PlaceDetail>();
 
   readonly detail = signal<PlaceDetail | null>(null);

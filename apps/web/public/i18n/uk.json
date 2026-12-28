@@ -465,8 +465,7 @@
   "card": {
     "missing": "Такого закладу немає. Можливо, його прибрали з каталогу.",
     "independent": "незалежний заклад",
-    "chain": "{{chain}} · мережа {{score}} ({{spots}})",
-    "total": "загалом",
+    "chain": "{{chain}} · {{spots}}",
     "ours": "наші",
     "google": "Google",
     "open": "діючий заклад",
@@ -481,7 +480,19 @@
     "nextReviews": "Показати ще",
     "googleReviews": "Переглянути на Google Maps ↗",
     "noReviews": "Відгуків ще немає",
-    "googleBadge": "Google"
+    "googleBadge": "Google",
+    "openUntil": "Відчинено до {{time}}",
+    "openAlways": "Відчинено цілодобово",
+    "opensToday": "Зачинено, відчинять о {{time}}",
+    "opensTomorrow": "Зачинено, відчинять завтра о {{time}}",
+    "opensLater": "Зачинено, відчинять: {{day}}, {{time}}",
+    "week": "Години роботи",
+    "dayOff": "зачинено",
+    "hoursUnknown": "Години роботи ще невідомі",
+    "checked": "перевірено {{date}}",
+    "nearby": "Поруч",
+    "branches": "Інші філії",
+    "noScore": "ще немає оцінок"
   },
   "review": {
     "title": "Залишити відгук",

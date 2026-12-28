@@ -39,7 +39,7 @@ describe('Published map reviews', () => {
     const f = TestBed.createComponent(HomePage);
     f.componentRef.setInput('city', 'lviv');
     f.detectChanges();
-    const place = { id: 150, name: 'Тест', lat: 49.84, lng: 24.01, score: 4.4, status: 'open', reviews: [], movedFrom: [] };
+    const place = { id: 150, name: 'Тест', lat: 49.84, lng: 24.01, score: 4.4, status: 'open', reviews: [], nearby:[],branches:[],facts:null,movedFrom: [] };
     const url = '/api/cities/lviv/places';
     http.expectOne('/api/cities/lviv/stats').flush({});
     http.expectOne(url).flush(null, { status: 503, statusText: 'Down' });

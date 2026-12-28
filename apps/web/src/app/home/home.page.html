@@ -102,7 +102,7 @@
   @if (guest(); as npc) {
     @defer (on immediate) { <kb-encounter [place]="npc" [origin]="origin()" (closed)="selectedId.set(null)"
       [skylineEnabled]="view.view()==='3d'" (skyline)="selectedId.set(null); map()?.skyline(npc)"
-      [city]="city()" [champion]="npc.id === championId()" (rate)="meeting.set(false); openReview(npc.id)" /> }
+      [city]="city()" [champion]="npc.id === championId()" (pick)="focusPlace($event)" (rate)="meeting.set(false); openReview(npc.id)" /> }
   } @else if (selectedId(); as id) {
     <kb-place-card
       class="place-card"
@@ -114,6 +114,7 @@
       [city]="city()"
       (closed)="selectedId.set(null)"
       (rate)="openReview($event)"
+      (pick)="focusPlace($event)"
     />
   }
 

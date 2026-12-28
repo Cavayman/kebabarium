@@ -465,8 +465,7 @@
   "card": {
     "missing": "There is no such spot. It may have been removed.",
     "independent": "independent spot",
-    "chain": "{{chain}} · chain {{score}} ({{spots}})",
-    "total": "overall",
+    "chain": "{{chain}} · {{spots}}",
     "ours": "ours",
     "google": "Google",
     "open": "in business",
@@ -481,7 +480,19 @@
     "nextReviews": "Show more",
     "googleReviews": "View on Google Maps ↗",
     "noReviews": "No reviews yet",
-    "googleBadge": "Google"
+    "googleBadge": "Google",
+    "openUntil": "Open until {{time}}",
+    "openAlways": "Open around the clock",
+    "opensToday": "Closed, opens at {{time}}",
+    "opensTomorrow": "Closed, opens tomorrow at {{time}}",
+    "opensLater": "Closed, opens {{day}} at {{time}}",
+    "week": "Opening hours",
+    "dayOff": "closed",
+    "hoursUnknown": "Opening hours are not known yet",
+    "checked": "checked {{date}}",
+    "nearby": "Nearby",
+    "branches": "Other branches",
+    "noScore": "no ratings yet"
   },
   "review": {
     "title": "Leave a review",

@@ -498,8 +498,7 @@
   "card": {
     "missing": "Nie ma takiego lokalu. Mógł zostać usunięty.",
     "independent": "lokal niezależny",
-    "chain": "{{chain}} · sieć {{score}} ({{spots}})",
-    "total": "ogółem",
+    "chain": "{{chain}} · {{spots}}",
     "ours": "nasze",
     "google": "Google",
     "open": "lokal działa",
@@ -514,7 +513,19 @@
     "nextReviews": "Pokaż więcej",
     "googleReviews": "Otwórz w Mapach Google ↗",
     "noReviews": "Brak opinii",
-    "googleBadge": "Google"
+    "googleBadge": "Google",
+    "openUntil": "Otwarte do {{time}}",
+    "openAlways": "Otwarte całą dobę",
+    "opensToday": "Zamknięte, otwarcie o {{time}}",
+    "opensTomorrow": "Zamknięte, otwarcie jutro o {{time}}",
+    "opensLater": "Zamknięte, otwarcie: {{day}}, {{time}}",
+    "week": "Godziny otwarcia",
+    "dayOff": "zamknięte",
+    "hoursUnknown": "Godziny otwarcia nie są jeszcze znane",
+    "checked": "sprawdzono {{date}}",
+    "nearby": "W pobliżu",
+    "branches": "Inne lokale sieci",
+    "noScore": "brak ocen"
   },
   "review": {
     "title": "Dodaj opinię",

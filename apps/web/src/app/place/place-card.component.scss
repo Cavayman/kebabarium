@@ -44,7 +44,7 @@
 .hd {
   min-width: 0;
 }
-h3 {
+h1, h3 {
   margin: 0;
   font-size: 17px;
   font-weight: 800;
@@ -79,7 +79,7 @@ h3 {
     font-size: 10px;
     color: var(--dim);
   }
-  &.main {
+  &.ours {
     background: rgba(255, 130, 20, 0.12);
     color: var(--acc2);
     border: 1px solid #ff952433;
@@ -104,7 +104,7 @@ h3 {
 }
 .full {
   .row {padding-right:0}
-  h3 {font:700 clamp(17px,3vw,22px) var(--font-display)}
+  h1 {font:700 clamp(17px,3vw,22px) var(--font-display)}
   .revs {max-height:none;gap:10px;padding:0}
   .rv {padding:12px 14px;border-radius:14px}
   .rv p {font-size:14px;line-height:1.55;margin-top:6px}

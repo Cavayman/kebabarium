@@ -9,11 +9,11 @@
         @if (champion()) {
           <div class="royal"><img src="/crown.svg" width="20" alt="">{{ t('lb.champion') }}</div>
         }
-        <h3>{{ d.name }}</h3>
+        @if (full()) { <h1>{{ d.name }}</h1> } @else { <h3>{{ d.name }}</h3> }
         @if (d.address) { <div class="address">{{ address(d.address) }}</div> }
         <div class="sub">
           @if (d.chainName) {
-            {{ t('card.chain', { chain: d.chainName, score: d.chainScore?.toFixed(1) ?? '—', spots: spots(d.chainSpots) }) }}
+            {{ t('card.chain', { chain: d.chainName, spots: spots(d.chainSpots) }) }}
           } @else {
             {{ t('card.independent') }}
           }
@@ -22,14 +22,36 @@
       </div>
     </header>
 
+    <div class="status" [class.ok]="d.status === 'open'" [class.bad]="d.status === 'dead'">
+      ●
+      @switch (d.status) {
+        @case ('open') { {{ t('card.open') }} }
+        @case ('closed_temp') { {{ t('card.closedTemp') }} }
+        @default {
+          @if (d.movedTo) { {{ t('card.movedTo', { name: d.movedTo.name }) }} } @else { {{ t('card.dead') }} }
+        }
+      }
+    </div>
+    @if (d.status === 'open') { <kb-place-facts [facts]="d.facts" [country]="country()" /> }
+
     <div class="scores">
-      <div class="sc main"><b>★ {{ d.score?.toFixed(1) ?? '—' }}</b><span>{{ t('card.total') }}</span></div>
-      <div class="sc"><b>{{ d.ourScore?.toFixed(1) ?? '—' }}</b><span>{{ t('card.ours') }} · {{ d.ourCount }}</span></div>
-      <div class="sc"><b>{{ d.googleRating?.toFixed(1) ?? '—' }}</b><span>{{ t('card.google') }} · {{ d.googleRatingCount ?? 0 }}</span></div>
+      <div class="sc ours"><b>★ {{ d.ourScore?.toFixed(1) ?? '—' }}</b><span>{{ t('card.ours') }} · {{ d.ourCount || t('card.noScore') }}</span></div>
+      <div class="sc"><b>{{ d.googleRating?.toFixed(1) ?? '—' }}</b><span>{{ t('card.google') }} · {{ d.googleRatingCount || t('card.noScore') }}</span></div>
+    </div>
+
+    <div class="cta">
+      @if (d.status !== 'dead') {
+        <button type="button" class="chip acc rate" (click)="rate.emit(d.id)">{{ t('card.rate') }}</button>
+      }
+      <a class="chip" [href]="routeUrl(d)" target="_blank" rel="noopener noreferrer"><kb-icon name="nav" [size]="14" />{{ t('card.route') }}</a>
+      <a class="chip" routerLink="/groups" [queryParams]="{city:city(),place:d.id}"><kb-icon name="users" [size]="14"/>{{ t('groups.toGroup') }}</a>
+      @if(d.status==='open'){<a class="chip" routerLink="/cut" [queryParams]="{city:city(),stamp:d.id}">✦ {{t('groups.stamp')}}</a>}
+      @if (!full()) {
+        <a class="chip more" [routerLink]="['/', city(), 'place', d.id]">{{ t('card.more') }}</a>
+      }
     </div>
 
     @if (full()) {
-      <ng-container [ngTemplateOutlet]="actions"/>
       <div class="review-heading">
         <strong>{{ t('card.available') }} · {{ d.reviews.length }}{{ d.hasMoreReviews ? '+' : '' }}</strong>
         @if (d.googleMapsUrl && d.googleAttribution) {
@@ -72,35 +94,17 @@
       </button>
     }
 
+    @if (d.nearby.length) {
+      <kb-place-links [heading]="t('card.nearby')" [places]="d.nearby" [city]="city()" [inPlace]="!full()" (pick)="pick.emit($event)" />
+    }
+    @if (d.branches.length) {
+      <kb-place-links [heading]="t('card.branches')" [places]="d.branches" [city]="city()" [inPlace]="!full()" (pick)="pick.emit($event)" />
+    }
+
     @for (m of d.movedFrom; track m.id) {
       <p class="moved">{{ t('card.movedFrom', { name: m.address ?? m.name }) }}</p>
     }
 
-    <ng-template #actions>
-    <div class="status" [class.ok]="d.status === 'open'" [class.bad]="d.status === 'dead'">
-      ●
-      @switch (d.status) {
-        @case ('open') { {{ t('card.open') }} }
-        @case ('closed_temp') { {{ t('card.closedTemp') }} }
-        @default {
-          @if (d.movedTo) { {{ t('card.movedTo', { name: d.movedTo.name }) }} } @else { {{ t('card.dead') }} }
-        }
-      }
-    </div>
-
-    <div class="cta">
-      @if (d.status !== 'dead') {
-        <button type="button" class="chip acc rate" (click)="rate.emit(d.id)">{{ t('card.rate') }}</button>
-      }
-      <a class="chip" [href]="routeUrl(d)" target="_blank" rel="noopener noreferrer"><kb-icon name="nav" [size]="14" />{{ t('card.route') }}</a>
-      <a class="chip" routerLink="/groups" [queryParams]="{city:city(),place:d.id}"><kb-icon name="users" [size]="14"/>{{ t('groups.toGroup') }}</a>
-      @if(d.status==='open'){<a class="chip" routerLink="/cut" [queryParams]="{city:city(),stamp:d.id}">✦ {{t('groups.stamp')}}</a>}
-      @if (!full()) {
-        <a class="chip more" [routerLink]="['/', city(), 'place', d.id]">{{ t('card.more') }}</a>
-      }
-    </div>
-    </ng-template>
-    @if(!full()){<ng-container [ngTemplateOutlet]="actions"/>}
   } @else if (error() === 'missing') {
     <p class="none" role="alert">{{ t('card.missing') }}</p>
     <a class="chip" [routerLink]="['/', city()]">{{ t('notFound.back') }}</a>

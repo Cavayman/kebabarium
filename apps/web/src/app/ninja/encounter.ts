@@ -32,7 +32,7 @@ import { PlaceCardComponent } from '../place/place-card.component';
             <button #toggle class="return" type="button" (click)="toggleReviews()">
               ← &nbsp; {{ t('groups.back') }} · {{ nickname(place(),t('npc.language')!=='uk') }}
             </button>
-            <kb-place-card [embedded]="true" [placeId]="place().id" [city]="city()" [champion]="champion()" (rate)="leave('rate')" />
+            <kb-place-card [embedded]="true" [placeId]="place().id" [city]="city()" [champion]="champion()" (pick)="pick.emit($event)" (rate)="leave('rate')" />
           </section>
         } @else {
         <section>
@@ -101,6 +101,8 @@ export class Encounter {
   readonly skylineEnabled=input(false);
   readonly skyline=output<void>();
   readonly rate = output<void>();
+  /** Another place chosen inside the card. */
+  readonly pick = output<number>();
   readonly reply = signal<'lines' | 'skills' | 'answers'>('lines');
   readonly nickname=nickname;
   readonly routeUrl=routeUrl;

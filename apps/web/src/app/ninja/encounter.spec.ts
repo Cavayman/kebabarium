@@ -68,7 +68,7 @@ describe('Ninja encounters', () => {
     http.expectNone('/api/places/7');
     el.querySelector('.main').click();
     f.detectChanges();
-    http.expectOne('/api/places/7').flush({...place,movedFrom:[],reviews:[
+    http.expectOne('/api/places/7').flush({...place,nearby:[],branches:[],facts:null,movedFrom:[],reviews:[
       {id:'r1',source:'ours',author:'Kat',text:'Смачно!',stars:5,createdAt:'2026-12-01T00:00:00Z'}
     ]});
     f.detectChanges();

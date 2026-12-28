@@ -62,7 +62,7 @@ describe('PlaceCardComponent', () => {
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('h3')!.textContent).toContain('Кебаб-Шеф Сихів');
-    expect(el.textContent).toContain('Кебаб-Шеф · мережа 4.4 (2 точки)');
+    expect(el.textContent).toContain('Кебаб-Шеф · 2 точки');
     expect(el.querySelector('.rv p')!.textContent).toContain('<b>x</b>');
     expect(el.querySelector('.rv p b')).toBeNull();
     expect(el.querySelector('.src-google')!.textContent).toContain('Google');
@@ -70,6 +70,47 @@ describe('PlaceCardComponent', () => {
     const when = el.querySelector('.rv time') as HTMLTimeElement;
     expect(when.dateTime).toBe('2026-11-06T10:00:00Z');
     expect(when.textContent!.trim()).toBe(reviewTime('2026-11-06T10:00:00Z', 'uk').short);
+  });
+
+  it('keeps our rating and Google apart and puts the route before the reviews', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.detectChanges();
+    http.expectOne('/api/places/3').flush(detail({ ourScore: null, ourCount: 0 }));
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect([...el.querySelectorAll('.sc')].map(x => x.textContent!.trim())).toEqual(['★ —наші · ще немає оцінок', '4.4Google · 388']);
+    expect(el.querySelector('.cta')!.compareDocumentPosition(el.querySelector('.revs')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el.textContent).not.toContain('4.5');
+  });
+
+  it('shows confirmed hours, contacts and their source', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.detectChanges();
+    http.expectOne('/api/places/3').flush(detail({ facts: { hours: '24/7', phone: '+380501112233', website: 'https://www.kebab.example/menu', social: null,
+      sources: [{ source: 'osm', url: 'https://www.openstreetmap.org/node/1', checkedAt: '2026-12-28T00:00:00Z' }] } }));
+    f.detectChanges();
+    const facts: HTMLElement = f.nativeElement.querySelector('kb-place-facts');
+    expect(facts.textContent).toContain('Відчинено цілодобово');
+    expect(facts.querySelector('a[href="tel:+380501112233"]')).toBeTruthy();
+    expect(facts.textContent).toContain('kebab.example');
+    expect(facts.querySelector('small')!.textContent).toContain('OpenStreetMap');
+  });
+
+  it('continues to a nearby place without leaving the map', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.detectChanges();
+    const picked: number[] = [];
+    f.componentInstance.pick.subscribe(id => picked.push(id));
+    http.expectOne('/api/places/3').flush(detail({ nearby: [{ ...detail(), id: 9, distanceM: 1200, walkMin: 15 }] }));
+    f.detectChanges();
+    const link: HTMLAnchorElement = f.nativeElement.querySelector('kb-place-links a');
+    expect(link.getAttribute('href')).toBe('/lviv/place/9');
+    expect(link.textContent).toContain('1.2 км');
+    link.click();
+    expect(picked).toEqual([9]);
   });
 
   it('does not claim to know the opening hours', () => {
