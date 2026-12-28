@@ -4,6 +4,7 @@ import { FakeMapProvider } from './testing';
 
 describe('Radar overlay', () => {
   it('reveals up to six real ratings and clears them before another search', () => {
+    document.documentElement.lang = 'uk'; // other specs switch it
     vi.useFakeTimers();
     try {
       const host = document.createElement('div');
