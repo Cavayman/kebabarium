@@ -1,5 +1,6 @@
-import { SELF } from 'cloudflare:test';
+import { env, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import { app } from '../src/index';
 import { pageInfo, renderPage, sitemap } from '../src/discovery';
 
 const cities=[{slug:'lviv',name:'Львів',nameEn:'Lviv',country:'UA'},{slug:'sumy',name:'Суми',nameEn:'Sumy',country:'UA'},{slug:'warszawa',name:'Варшава',nameEn:'Warszawa',country:'PL'}];
@@ -95,7 +96,7 @@ describe('public landing pages',()=>{
     const res=await SELF.fetch('https://kb.test/lviv/place/5/?utm_source=x',{redirect:'manual'});
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe('/lviv/place/5?utm_source=x');
-    const insecure=await SELF.fetch('http://kebabarium.com/lviv?x=1',{redirect:'manual'});
+    const insecure=await app.request('http://kebabarium.com/lviv?x=1',{},{...env,ENVIRONMENT:'production'});
     expect([insecure.status,insecure.headers.get('location')]).toEqual([301,'https://kebabarium.com/lviv?x=1']);
     expect((await SELF.fetch('https://kb.test/api/cities')).headers.get('X-Robots-Tag')).toBe('noindex');
   });

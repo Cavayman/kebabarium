@@ -114,12 +114,13 @@ export function stage(canvas: HTMLCanvasElement, close:boolean, frames:Graphics[
       for(const [id,model] of models) model.root.visible=actors.some(a=>a.place.id===id);
       for(const a of actors) {
         const previous=models.get(a.place.id);
-        if(previous && (previous.root.userData['age']!==maturity(a.place) || previous.root.userData['score']!==a.place.score || previous.root.userData['status']!==a.place.status)) {
+        if(previous && (previous.root.userData['king']!==(a.place.rank===1) || previous.root.userData['age']!==maturity(a.place) || previous.root.userData['score']!==a.place.score || previous.root.userData['status']!==a.place.status)) {
           previous.destroy();
           models.delete(a.place.id);
         }
         if(!models.has(a.place.id)){
           const model=figurine(costume(a.place),close,quality);
+          model.root.userData['king']=a.place.rank===1;
           model.root.userData['age']=maturity(a.place);
           model.root.userData['score']=a.place.score;
           model.root.userData['status']=a.place.status;

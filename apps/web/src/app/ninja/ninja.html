@@ -11,12 +11,12 @@
       <path d="M99 87C183 99 199 193 130 241" stroke="#382514" opacity=".19" fill="none" stroke-width="5"/>
       <path d="M53 104L48 125M62 213L74 224" stroke="#ffe196" stroke-width="7" stroke-linecap="round"/>
       @if(c.tier!=='zombie'){
-      @if(c.maxed){<path d="M75 64Q48 32 72 23L99 43 113 2 139 47 165 19 151 68" fill="#ff6a1d"/>}
+      @if(c.maxed&&c.king){<path d="M75 64Q48 32 72 23L99 43 113 2 139 47 165 19 151 68" fill="#ff6a1d"/>}
       <path d="M36 81Q20 50 59 58Q71 27 104 55Q131 24 155 56Q197 42 184 80Q118 107 36 81" fill="#95bd32"/>
       <path d="M68 66L56 40M108 72L113 32M143 68L155 45" stroke="#ffbc34" stroke-width="14"/>
       <circle cx="84" cy="72" r="14" fill="#e14529"/><circle cx="130" cy="73" r="11" fill="#d86227"/>
       } @else {<ellipse cx="110" cy="76" rx="70" ry="13" fill="#a76a32"/>}
-      @if(c.tier==='elite'){
+      @if(c.king){
         <path d="M42 89L28 37 74 65 110 20 149 65 192 37 178 89Q110 109 42 89Z" fill="#ffc532" stroke="#a45a15" stroke-width="4"/>
         <path d="M110 53L123 70 110 87 97 70Z" fill="#e63831"/>
       }

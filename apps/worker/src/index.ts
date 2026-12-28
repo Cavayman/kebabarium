@@ -20,7 +20,7 @@ export type { AppEnv } from './env';
 export const app = new Hono<AppEnv>();
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url);
-  if (url.protocol === 'http:' && url.hostname === 'kebabarium.com') {
+  if (c.env.ENVIRONMENT === 'production' && url.protocol === 'http:' && url.hostname === 'kebabarium.com') {
     url.protocol = 'https:';
     return c.redirect(url.href, 301);
   }

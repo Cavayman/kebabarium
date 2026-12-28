@@ -182,7 +182,7 @@ kb-map {
 }
 
 .kb-map,.kb-markers,.kb-map-overlay,
-.kb-map-canvas {
+.kb-map .kb-map-canvas {
   position: absolute;
   inset: 0;
 }

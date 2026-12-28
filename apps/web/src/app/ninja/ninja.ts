@@ -21,6 +21,12 @@ export function outfit(id:number) {
   return {variant,skill:variant===8?3:variant%4};
 }
 
+/** What a character wears tells places apart at a glance; the crown belongs to the city's champion alone. */
+export const hats = ['none','chef','headphones','cap','glasses','beanie','cowboy'] as const;
+export type Hat = typeof hats[number];
+const wardrobe: Hat[] = ['beanie','chef','headphones','cap','glasses','cowboy','beanie','chef','headphones','cap'];
+export const hat = (id:number):Hat => wardrobe[outfit(id).variant]!;
+
 export function power(p:PlaceSummary) {
   return p.status==='dead'||p.score==null ? 0 : p.score<3 ? 1 : p.score<4 ? 2 : p.score<4.7 ? 3 : p.score<4.9 ? 4 : 5;
 }
@@ -68,7 +74,8 @@ export function costume(p: PlaceSummary) {
     ['#ffab45','#ffb85b','#ff9444'],
     ['#ff792e','#ff9033','#ff8527'],
   ][level]![variant%3]!;
-  return { dough, age:maturity(p), variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
+  const king=p.rank===1;
+  return { king, hat:king||tier==='zombie'||tier==='closed'?'none' as Hat:hat(p.id), dough, age:maturity(p), variant, tier, skill, lean:level===2, maxed:level===5, warrior:skill%2===0,
     color: clan?.[1] ?? `hsl(${hue},90%,62%)`, light: clan?.[2] ?? '#aafaff',
     mark: clan?.[3] ?? monogram(name) };
 }
