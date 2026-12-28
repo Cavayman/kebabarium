@@ -1,107 +1,97 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { ratingColor, type LeaderboardKind, type LeaderboardRow, type PlaceSummary } from '@kebabarium/shared';
+import type { LeaderboardKind, LeaderboardRow, PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
-import { formatCount, reviewsText } from '../ui/count';
+import { PlaceRow } from '../list/place-row.component';
+import { reviewsText } from '../ui/count';
 import { GlassPanelComponent } from '../ui/glass-panel.component';
-import { shortAddress } from '../ui/place-text';
-import { IconComponent } from '../ui/icon.component';
+import { NumPipe } from '../ui/num.pipe';
+
+export const TOP_SIZE = 10;
+/** The city's first ten in the server's own order; the map shows the same ten. */
+export function topPlaces(places: PlaceSummary[]): PlaceSummary[] {
+  return places.filter(p => p.rank != null && p.rank <= TOP_SIZE).sort((a, b) => a.rank! - b.rank!);
+}
 
 @Component({
   selector: 'kb-leaderboard-panel',
-  imports: [GlassPanelComponent, IconComponent, TranslocoDirective],
+  imports: [NumPipe, GlassPanelComponent, PlaceRow, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-container *transloco="let t">
-      <kb-glass-panel class="lb" panelId="lb" icon="trophy" [title]="t('lb.title', { city: cityName() })" [closeLabel]="t('layout.collapse')">
-        <div class="seg" role="tablist">
-          @for (k of kinds; track k) {
-            <button type="button" role="tab" [class.on]="kind() === k" [attr.aria-selected]="kind() === k" (click)="kind.set(k)">{{ t('lb.' + k) }}</button>
-          }
-        </div>
-        <ol class="rows">
+    <kb-glass-panel *transloco="let t" panelId="lb" [title]="t('lb.title', { city: cityName() })">
+      <div class="seg" role="tablist">
+        @for (k of kinds; track k) {
+          <button type="button" role="tab" [class.on]="kind() === k" [attr.aria-selected]="kind() === k" (click)="kind.set(k)">{{ t('lb.' + k) }}</button>
+        }
+      </div>
+      @if (kind() !== 'tasters') { <p class="why">{{ t('lb.why') }}</p> }
+      <ol>
+        @if (kind() === 'spots') {
+          @for (p of top(); track p.id) {
+            <li [class.first]="p.rank === 1"><kb-place-row [place]="p" [number]="p.rank!" [note]="p.rank === 1 ? t('lb.champion') : ''" (pick)="pick.emit(p.id)" /></li>
+          } @empty { <li class="empty">{{ t('lb.empty') }}</li> }
+        } @else {
           @for (r of rows(); track r.id) {
-            <li class="row" [class.clickable]="r.kind === 'spots'" (click)="r.kind === 'spots' && pick.emit(+r.id)">
-              @if (r.kind === 'spots' && r.rank === 1) {
-                <img class="rank-1" src="/crown.svg" width="22" [alt]="t('lb.champion')" [title]="t('lb.champion')">
-              } @else {
-                <span class="rank" [class]="'rank rank-' + r.rank">{{ r.rank }}</span>
-              }
-              @if (r.kind === 'spots') {
-                <!-- the click bubbles to the row, which picks the place -->
-                <button type="button" class="nm" [attr.title]="r.name">{{ r.name }}@if (street(r); as line) {<small class="ad">{{ line }}</small>}</button>
-              } @else {
-                <span class="nm" [attr.title]="r.name">{{ r.name }}</span>
-              }
-              @if (r.kind === 'spots' && r.extra) {
-                <span class="n" [attr.title]="reviews(r.extra)"><kb-icon name="chat" [size]="10" />{{ count(r.extra) }}</span>
-              }
+            <li>
               @if (r.kind === 'tasters') {
-                <span class="v count">{{ r.value }}</span>
+                <div class="group"><span class="no">{{ r.rank }}</span><b>{{ r.name }}</b><span>{{ reviews(r.value) }}</span></div>
               } @else {
-                <span class="v" [style.color]="color(r.value)">{{ r.kind === 'districts' ? r.value.toFixed(2) : r.value.toFixed(1) }}</span>
+                <button type="button" class="group" (click)="group.emit(r)"><span class="no">{{ r.rank }}</span><b>{{ r.name }}</b><span class="v">{{ r.value | num }}</span></button>
               }
             </li>
           } @empty {
             @if (failed()) {
               <li class="empty" role="alert">{{ t('review.errNetwork') }} <button type="button" class="chip" (click)="retry()">{{ t('common.retry') }}</button></li>
-            } @else {
-              <li class="empty">{{ t('lb.empty') }}</li>
-            }
+            } @else { <li class="empty">{{ t(loading() ? 'common.loading' : 'lb.empty') }}</li> }
           }
-        </ol>
-      </kb-glass-panel>
-    </ng-container>
+        }
+      </ol>
+    </kb-glass-panel>
   `,
   styles: `
     :host { display: contents; }
-    .lb { left: 12px; top: 74px; width: clamp(266px, 23vw, 316px); }
-    .seg { margin-bottom: 8px; }
-    .rows { list-style: none; margin: 0; padding: 0; }
-    .row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-radius: 12px; font-size: 13px; }
-    .row.clickable { cursor: pointer; }
-    .row.clickable:first-child { background: linear-gradient(100deg, #ffb11b25, transparent); color: #ffe2a0; }
-    .row:hover { background: var(--hover); }
-    .rank { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--dim); background: rgba(255,255,255,.06); }
-    .rank.rank-1 { background: linear-gradient(135deg, #ffe08a, #e0a800); color: #2a1d00; }
-    .rank-2 { background: linear-gradient(135deg, #f2f2f2, #a8a8a8); color: #222; }
-    .rank-3 { background: linear-gradient(135deg, #f0b27a, #a8601f); color: #2a1300; }
-    .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-    button.nm { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
-    .ad { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--dim); font-size: 12px; font-weight: 500; }
-    .v { font-weight: 800; font-variant-numeric: tabular-nums; }
-    .count { color: var(--dim); }
-    .n { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; opacity: .85; }
-    .empty { color: var(--dim); font-size: 12px; padding: 8px 4px; }
+    .why { margin: 10px 4px 4px; color: var(--dim); font-size: 14px; line-height: 1.4; }
+    ol { margin: 0; padding: 0; list-style: none; }
+    .first { margin: 4px 0; padding: 4px 6px; border-radius: 20px; background: linear-gradient(110deg, #ffc85f3d, #ffc85f12); }
+    .first ::ng-deep kb-ninja { width: 64px; }
+    .group { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 4px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; }
+    button.group { cursor: pointer; }
+    button.group:hover { background: var(--hover); }
+    .group b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .no { flex: none; width: 26px; color: var(--acc2); font: 600 18px var(--font-display); text-align: center; }
+    .v { padding: 1px 8px; border-radius: 9px; background: var(--acc); color: var(--accent-ink); font: 600 16px/1.5 var(--font-display); }
+    .empty { padding: 14px 4px; color: var(--dim); font-size: 15px; }
   `,
 })
 export class LeaderboardPanel {
   readonly city = input.required<string>();
-  readonly places = input<PlaceSummary[]>();
+  readonly places = input.required<PlaceSummary[]>();
   readonly cityName = input.required<string>();
   readonly pick = output<number>();
+  /** A chain or a district: its places are shown on the map and in the list. */
+  readonly group = output<LeaderboardRow>();
 
   readonly kinds: LeaderboardKind[] = ['spots', 'chains', 'districts', 'tasters'];
   readonly kind = signal<LeaderboardKind>('spots');
+  readonly top = computed(() => topPlaces(this.places()));
   readonly rows = signal<LeaderboardRow[]>([]);
   readonly failed = signal(false);
+  readonly loading = signal(false);
   private readonly attempt = signal(0);
-  private readonly streets = computed(() => new Map(this.places()?.map((p) => [p.id, shortAddress(p.address)])));
   private readonly api = inject(ApiService);
+  private readonly t = inject(TranslocoService);
 
   constructor() {
     effect((onCleanup) => {
       this.attempt();
       this.failed.set(false);
-      const places = this.kind() === 'spots' ? this.places() : undefined;
-      if (places) {
-        this.rows.set(places.filter(p => p.rank != null && p.rank <= 10 && p.score != null)
-          .sort((a, b) => a.rank! - b.rank!)
-          .map(p => ({ id: p.id, kind: 'spots', rank: p.rank!, name: p.name, value: p.score!, extra: String(p.reviewCount) })));
-        return;
-      }
       this.rows.set([]);
-      const sub = this.api.leaderboard(this.city(), this.kind()).subscribe({ next: (r) => this.rows.set(r), error: () => this.failed.set(true) });
+      if (this.kind() === 'spots') return;
+      this.loading.set(true);
+      const sub = this.api.leaderboard(this.city(), this.kind()).subscribe({
+        next: (r) => { this.rows.set(r); this.loading.set(false); },
+        error: () => { this.failed.set(true); this.loading.set(false); },
+      });
       onCleanup(() => sub.unsubscribe());
     });
   }
@@ -109,20 +99,7 @@ export class LeaderboardPanel {
   retry(): void {
     this.attempt.update((n) => n + 1);
   }
-
-  street(r: LeaderboardRow): string {
-    return this.streets().get(+r.id) ?? '';
-  }
-
-  color(v: number): string {
-    return ratingColor(v);
-  }
-
-  private readonly t = inject(TranslocoService);
-  count(n: string | undefined): string {
-    return formatCount(this.t, Number(n ?? 0));
-  }
-  reviews(n: string | undefined): string {
-    return reviewsText(this.t, Number(n ?? 0));
+  reviews(n: number): string {
+    return reviewsText(this.t, n);
   }
 }

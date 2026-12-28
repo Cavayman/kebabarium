@@ -3,7 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
 import { provideTestI18n } from '../core/testing';
 import { spotsText } from './count';
-import { matchesPlace, routeUrl, shortAddress } from './place-text';
+import { matchesPlace, routeUrl, shortAddress } from '@kebabarium/shared';
 
 describe('short place addresses', () => {
   it.each([

@@ -308,6 +308,15 @@
               }
               · {{ r.hit.ref }} {{ r.hit.version }} {{ r.hit.category }}
             </small>
+            @if (r.hit.facts; as facts) {
+              <p class="facts">
+                @for (value of [facts.hours, facts.phone, facts.website, facts.social]; track $index) {
+                  @if (value) {
+                    <span>{{ value }}</span>
+                  }
+                }
+              </p>
+            }
             @if (r.hit.name) {
               <button class="chip" data-verify (click)="checks.open(r.hit.name, r.hit.address)">
                 {{ t('finder.verify') }}
@@ -323,6 +332,21 @@
                   m.place.address
                 }}
               </p>
+              @if (city().id > 0 && m.kind !== 'conflict') {
+                @if (isConfirmed(m.place, r.key)) {
+                  <p class="success">✓ {{ t('finder.confirmed') }}</p>
+                } @else {
+                  <button
+                    class="chip"
+                    data-confirm-source
+                    [class.acc]="m.duplicate"
+                    [disabled]="!!confirming() || !!draft()"
+                    (click)="confirm(r.hit, m.place)"
+                  >
+                    {{ t('finder.confirmSource') }}
+                  </button>
+                }
+              }
             } @empty {
               <small>{{ t('finder.noMatch') }}</small>
             }

@@ -205,7 +205,7 @@ describe('Private boards', () => {
     await f.whenStable();
     c.ranked.set(true);
     f.detectChanges();
-    expect(f.nativeElement.querySelector('.rating').textContent).toContain('4.0');
+    expect(f.nativeElement.querySelector('.rating').textContent).toContain('4,0');
     expect(f.nativeElement.querySelectorAll('.post .link')).toHaveLength(1);
     http.verify();
   });

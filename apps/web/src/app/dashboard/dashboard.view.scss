@@ -4,16 +4,13 @@
   z-index: 3;
   display: block;
   overflow: auto;
-  background:
-    radial-gradient(1200px 500px at 15% -10%, rgba(255, 122, 0, 0.12), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgba(62, 224, 122, 0.07), transparent 60%),
-    var(--bg);
+  background: var(--page-bg);
 }
 
 .dash {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 76px 14px 20px;
+  padding: 84px 14px calc(var(--dock-space) + 8px);
 }
 
 .hd {
@@ -130,8 +127,9 @@
   flex: none;
   font-weight: 800;
   font-size: 13px;
-  color: #111;
   font-variant-numeric: tabular-nums;
+  background: var(--acc);
+  color: var(--accent-ink);
 }
 
 /* top 10 */

@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import type { CityStats, PlaceSummary } from '@kebabarium/shared';
 import { provideTestI18n } from '../core/testing';
 import { DockComponent } from '../nav/dock.component';
-import { NavbarComponent } from '../nav/navbar.component';
 import { LayoutStore } from '../state/layout.store';
 import { ViewStore } from '../state/view.store';
 import { DashboardView } from './dashboard.view';
@@ -32,104 +31,39 @@ describe('ViewStore', () => {
   });
 });
 
-describe('navbar view switch', () => {
-  beforeEach(() => {
-    localStorage.removeItem('kb.view');
+describe('DockComponent', () => {
+  function dock() {
     window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
-  });
-
-  it('switches between the 3D map and the dashboard', () => {
-    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
-    const f = TestBed.createComponent(NavbarComponent);
-    f.detectChanges();
-    const btn = (v: string) => f.nativeElement.querySelector(`[data-view="${v}"]`) as HTMLButtonElement;
-    expect(btn('3d').getAttribute('aria-pressed')).toBe('true');
-    btn('dash').click();
-    f.detectChanges();
-    expect(TestBed.inject(ViewStore).view()).toBe('dash');
-    expect(btn('dash').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('opens and closes the chat from a labelled button next to Nearby', () => {
-    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
-    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
-    const layout = TestBed.inject(LayoutStore);
-    const f = TestBed.createComponent(NavbarComponent);
-    f.detectChanges();
-    const chat = f.nativeElement.querySelector('[data-chat]') as HTMLButtonElement;
-    expect(chat.textContent).toContain('Чат');
-    expect(chat.getAttribute('aria-pressed')).toBe('false');
-    chat.click();
-    f.detectChanges();
-    expect(layout.isOpen('chat')).toBe(true);
-    expect(chat.getAttribute('aria-pressed')).toBe('true');
-    chat.click();
-    expect(layout.isOpen('chat')).toBe(false);
-  });
-
-  it('starts nearby from the main action and keeps reviews in the top bar', () => {
-    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
-    const dock = TestBed.createComponent(DockComponent);
-    const nav = TestBed.createComponent(NavbarComponent);
-    const near = vi.fn();
-    const review = vi.fn();
-    dock.componentInstance.near.subscribe(near);
-    nav.componentInstance.review.subscribe(review);
-    dock.detectChanges();
-    nav.detectChanges();
-    const button = dock.nativeElement.querySelector('.fab') as HTMLButtonElement;
-    expect(button.textContent).toContain('Поруч');
-    button.click();
-    button.dispatchEvent(new MouseEvent('click', {shiftKey:true}));
-    expect(near.mock.calls).toEqual([[false],[true]]);
-    nav.nativeElement.querySelector('[data-review]').click();
-    expect(review).toHaveBeenCalledOnce();
-  });
-
-  it('launches Cut Kebab from the dock and keeps it accessible from other phone sheets', () => {
-    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {} })) as never;
-    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
-    const layout = TestBed.inject(LayoutStore);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideTestI18n()] });
     const f = TestBed.createComponent(DockComponent);
-    f.componentRef.setInput('showGame', true);
     f.detectChanges();
-    const launch = () => f.nativeElement.querySelector('.arcade') as HTMLButtonElement | null;
-    launch()!.click();
-    f.detectChanges();
-    expect(layout.isOpen('cut')).toBe(true);
-    expect(launch()).toBeNull();
+    const active = () => { f.detectChanges(); return (f.nativeElement.querySelector('[aria-current=page]') as HTMLElement | null)?.dataset['section'] ?? null; };
+    return { f, active, layout: TestBed.inject(LayoutStore) };
+  }
+
+  it('always offers the same five sections and reports the chosen one', () => {
+    const { f } = dock();
+    const chosen: string[] = [];
+    f.componentInstance.go.subscribe(s => chosen.push(s));
+    const buttons = [...f.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    expect(buttons.map(b => b.textContent!.trim())).toEqual(['Мапа', 'Топ', 'Оцінити', 'Друзі', 'Гра']);
+    buttons.forEach(b => b.click());
+    expect(chosen).toEqual(['map', 'top', 'rate', 'friends', 'game']);
+  });
+
+  it('marks where the visitor is', () => {
+    const { f, active, layout } = dock();
+    expect(active()).toBe('map');
     layout.open('lb');
-    f.detectChanges();
-    expect(launch()?.textContent).toContain('Cut Kebab');
-    launch()!.click();
-    expect(layout.isOpen('lb')).toBe(false);
-    expect(layout.isOpen('cut')).toBe(true);
-    layout.collapse('cut');
-    f.detectChanges();
-    expect(launch()?.textContent).toContain('Cut Kebab');
-  });
-
-  it('keeps the chat out of the bottom dock (it lives in the navbar)', () => {
-    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never; // phone: every panel collapsed
-    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
-    const f = TestBed.createComponent(DockComponent);
-    f.detectChanges();
-    const pills = [...f.nativeElement.querySelectorAll('.pills .chip')].map((b) => (b as HTMLElement).textContent!.trim());
-    expect(pills.some((p) => p.includes('Чат'))).toBe(false);
-    expect(pills.length).toBe(2);
-  });
-
-  it('hides the dock pills on a phone while a sheet is open, so they never cover it', () => {
-    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never;
-    TestBed.configureTestingModule({ providers: [provideTestI18n()] });
-    const layout = TestBed.inject(LayoutStore);
-    const f = TestBed.createComponent(DockComponent);
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('.pills')).not.toBeNull();
-    layout.open('chat');
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('.pills')).toBeNull();
-    expect(f.nativeElement.querySelector('.fab')).not.toBeNull();
+    expect(active()).toBe('top');
+    for (const id of ['groups', 'chat', 'feed'] as const) { layout.open(id); expect(active()).toBe('friends'); }
+    layout.open('cut');
+    expect(active()).toBe('game');
+    f.componentRef.setInput('rating', true);
+    expect(active()).toBe('rate');
+    f.componentRef.setInput('rating', false);
+    TestBed.inject(ViewStore).set('dash');
+    expect(active()).toBeNull();
   });
 });
 

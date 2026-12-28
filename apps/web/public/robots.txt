@@ -3,6 +3,9 @@ Allow: /
 Disallow: /admin
 Disallow: /me
 Disallow: /api/
+Allow: /api/config
+Allow: /api/cities
+Allow: /api/places/
 Disallow: /r/
 Disallow: /groups
 

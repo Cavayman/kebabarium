@@ -9,6 +9,8 @@ export const apiSecurityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => 
   const h = c.res.headers;
   h.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   h.set('X-Content-Type-Options', 'nosniff');
+  // Crawlers may read the public data the pages render from, but raw JSON must not appear in search.
+  h.set('X-Robots-Tag', 'noindex');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   h.set('X-Frame-Options', 'DENY');

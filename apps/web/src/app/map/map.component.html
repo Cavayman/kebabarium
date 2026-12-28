@@ -5,7 +5,7 @@
       <kb-stage [actors]="rendered()" [proximity]="proximity()" [dimmed]="dimmed()" (failed)="pinsOnly.set(true)" />
     }
     @for (n of ninjas(); track n.place.id) {
-      <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + (n.place.score ?? '—')"
+      <button type="button" class="kb-npc" [attr.aria-label]="n.ids.length > 1 ? clusterLabel()(n.ids.length) : n.place.name + ' · ' + (score(n.place) || '—')"
         [style.width.px]="n.size" [style.opacity]="dimmed().has(n.place.id) ? .35 : 1"
         [style.transform]="'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%, -94%)'"
         (click)="activateNinja(n)">
@@ -16,28 +16,24 @@
               [style.bottom.px]="n.y-member.y + (n.size-member.size)*.075"/>
           } @empty { <kb-ninja [place]="n.place" /> }
         }
-        @if (n.preview.length) {
-          <span class="platter" [class.crowd]="n.countOnly" aria-hidden="true">
-            @if(n.countOnly) {
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="3" r="2"/><circle cx="3" cy="8" r="2"/><circle cx="9" cy="8" r="2"/></svg>
-              {{n.ids.length}}
-            } @else {
-              @for(member of n.preview; track member.place.id){
-                <b [style.color]="color(member.place)">{{member.place.score?.toFixed(1) ?? '–'}}</b>
-              }
-            }
-          </span>
-        }
-        @else if (n.place.score != null && n.place.status !== 'dead') {
-          <span class="score" [class.best]="n.place.score >= 4.7" [class.low]="n.place.score < 3">{{ n.place.score.toFixed(1) }}</span>
+        @let best = n.place.rank === 1 && !numbered();
+        @if (best) {
+          <span class="tagline" [style.margin-left.px]="n.shift" aria-hidden="true"><b>{{ n.place.name }}</b> ★ {{ score(n.place) }} <small>{{ source(n.place) }}</small>@if (n.ids.length > 1) { <i>+{{ n.ids.length - 1 }}</i> }</span>
+        } @else if (n.covered) {
+        } @else if (numbered()) {
+          <span class="tagline" [class.top]="n.place.rank === 1" aria-hidden="true">№ {{ ranks(n.ids) }}@if (n.ids.length === 1) { ★ {{ score(n.place) }} }</span>
+        } @else if (n.ids.length > 1) {
+          <span class="pill" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="3" r="2"/><circle cx="3" cy="8" r="2"/><circle cx="9" cy="8" r="2"/></svg>{{ n.ids.length }}</span>
+        } @else if (n.place.status !== 'dead' && score(n.place)) {
+          <span class="pill" [class.low]="low(n.place)"><b aria-hidden="true">★</b>{{ score(n.place) }}</span>
         }
       </button>
     }
     @for (m of markers(); track m.place.id) {
       @let grouped = m.ids.length > 1 && selected() !== m.place.id;
-      @let score = m.place.score?.toFixed(1) ?? '—';
+      @let value = score(m.place) || '—';
       @let first = !grouped && m.place.rank === 1;
-      @let title = grouped ? clusterLabel()(m.ids.length) : (first ? championTitle() + ' · ' : '') + m.place.name + ' · ' + score;
+      @let title = grouped ? clusterLabel()(m.ids.length) : (first ? championTitle() + ' · ' : '') + m.place.name + ' · ' + value;
       <button type="button" class="kb-pin" [class.cluster]="grouped" [class.active]="selected() === m.place.id"
         [class.muted]="dimmed().has(m.place.id)" [class.dead]="!grouped && m.place.status === 'dead'"
         [class.best]="!grouped && (m.place.rank ?? 4) <= 3"
@@ -49,7 +45,7 @@
             <i aria-hidden="true"></i>{{ m.ids.length }}
           } @else {
             @if (first) { <img src="/crown.svg" width="17" alt=""> }
-            @else { <b aria-hidden="true">{{ m.place.status === 'dead' ? '×' : '★' }}</b> }{{ score }}
+            @else { <b aria-hidden="true">{{ m.place.status === 'dead' ? '×' : '★' }}</b> }{{ numbered() && m.place.rank ? '№ ' + m.place.rank + ' · ' : '' }}{{ value }}
             @if (m.named) { <span>{{ m.place.name }}</span> }
           }
         </span>
@@ -58,18 +54,12 @@
   </div>
   <div #overlay class="kb-map-overlay" aria-hidden="true">
     @for (l of labels(); track l.id) {
-      <div class="tag" [class.champion]="l.id === crown()?.id" [class.dead]="l.dead" [style.transform]="'translate(' + l.x + 'px,' + l.y + 'px) translate(-50%, -130%)'">
-        @if (l.score) {<b>{{ l.score }}</b>{{ ' ' }}}{{ l.text }}
-      </div>
+      <div class="tag" [class]="'tag ' + l.kind" [style.transform]="'translate(' + l.x + 'px,' + l.y + 'px) translate(-50%, ' + (l.kind === 'here' ? '20%)' : '-130%)')">{{ l.text }}</div>
     }
   </div>
   @if (useColumns()) { <kb-graphics /> }
-  @if (crown(); as leader) {
-    <button class="kb-crown" type="button" [title]="championTitle()" [attr.aria-label]="championTitle() + ' · ' + leader.name"
-      [style.transform]="'translate(' + leader.x + 'px,' + leader.y + 'px) translate(-50%, -100%)'"
-      (click)="choose(leader.id)">
-      <img src="/crown.svg" width="32" alt="">
-    </button>
+  @if (bubble(); as b) {
+    <p class="kb-quip" aria-hidden="true" [style.transform]="'translate(' + b.x + 'px,' + b.y + 'px) translate(-50%, -100%)'">{{ quip() }}</p>
   }
   @if (picker(); as pk) {
     <div class="kb-pick" role="dialog" [attr.aria-label]="groupLabel()(pk.items.length)" [style.left.px]="pk.x" [style.top.px]="pk.y">
@@ -77,8 +67,8 @@
       @for (p of pk.items; track p.id) {
         <button type="button" [class.dead]="p.status === 'dead'" (click)="choose(p.id)">
           <kb-ninja [place]="p" />
-          <span class="sc" [style.background]="color(p)">{{ p.score != null ? p.score.toFixed(1) : '—' }}</span>
           <span class="nm">{{ p.name }}@if (street(p.address); as line) {<small>{{ line }}</small>}</span>
+          @if (score(p); as v) { <span class="sc">★ {{ v }}</span> }
         </button>
       }
     </div>

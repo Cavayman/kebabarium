@@ -1,140 +1,52 @@
-:host {
-  display: block;
-  height: 100%;
-}
+:host { display: block; height: 100%; }
 .app {
-  --map-clearance: calc(38px + env(safe-area-inset-bottom));
-  @media (max-width: 380px) {
-    &.maplibre {
-      --map-clearance: calc(60px + env(safe-area-inset-bottom));
-    }
+  // The map provider's logo and terms stay readable under everything.
+  --dock-bottom: calc(34px + env(safe-area-inset-bottom));
+  --dock-space: calc(112px + env(safe-area-inset-bottom));
+  position: relative; height: 100%; overflow: hidden; background: #41344f;
+  @media (max-width: 800px) {
+    --dock-bottom: calc(28px + env(safe-area-inset-bottom));
+    --dock-space: calc(100px + env(safe-area-inset-bottom));
   }
-  position: relative;
-  height: 100%;
-  overflow: hidden;
 }
-@media(min-width:1120px){
-  .app:not(:has(.social)):has(kb-launcher .pins) .reset {top:120px}
+// Keeps the name and the search readable over a bright map.
+.shade { position: absolute; inset: 0 0 auto; height: 190px; pointer-events: none; background: linear-gradient(#301431b8, #30143100); }
+.stats-view .shade { display: none; }
+.top {
+  position: absolute; z-index: 5; top: calc(14px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: min(460px, 100vw - 760px); min-width: 300px;
+  display: grid; gap: 10px;
+  @media (max-width: 1100px) and (min-width: 801px) { left: 240px; right: 230px; width: auto; min-width: 0; translate: none; }
+  @media (max-width: 800px) { top: calc(62px + env(safe-area-inset-top)); left: 10px; right: 10px; width: auto; min-width: 0; translate: none; gap: 8px; }
 }
-kb-first-tip {
-  position:absolute;z-index:5;left:50%;translate:-50% 0;width:min(300px,94%);
-  bottom:calc(100px + var(--map-clearance));
-  @media(max-width:1040px){bottom:calc(134px + var(--map-clearance))}
-  @media(max-height:490px){display:none}
+.lead {
+  margin: 2px 0 0; font: 600 21px/1.3 var(--font-display); text-align: center; text-wrap: balance; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.9); pointer-events: none;
+  @media (max-width: 800px) { font-size: 17px; }
+  @media (max-width: 800px) and (max-height: 700px) { display: none; } // a small phone needs the room for the map
 }
-.stats-view {
-  .social, kb-chat-panel {display:none}
-  kb-dashboard {bottom:calc(var(--map-clearance) + 60px)}
-  kb-dock {bottom:calc(var(--map-clearance) - 12px)}
+.note, .outage {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 18px; border-radius: 26px; font-size: 15px; font-weight: 700;
+  .mini { flex: none; width: 44px; height: 44px; font-size: 20px; }
 }
-.reset {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: 70px;
-  z-index: 4;
-  border: 1px solid var(--edge);
+.outage { padding: 10px 10px 10px 18px; }
+.quick {
+  position: absolute; z-index: 4; left: 24px; bottom: var(--dock-bottom); display: flex; gap: 10px;
+  button { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 18px; border-radius: 26px 26px 26px 9px; color: var(--fg); font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--acc); }
+  b { color: var(--acc2); }
+  @media (max-width: 1280px) { bottom: calc(var(--dock-space) + 2px); }
+  @media (max-width: 800px) { left: 10px; bottom: calc(var(--dock-space) + 2px); gap: 8px; button { height: 48px; padding: 0 14px; } }
+}
+kb-place-card {
+  position: absolute; z-index: 7; left: 24px; top: 76px; width: min(400px, 40vw); min-width: 350px; max-height: calc(100% - 76px - var(--dock-space));
+  @media (max-width: 800px) {
+    --hero-w: 124px; --hero-h: 148px;
+    left: 10px; right: 10px; top: auto; bottom: var(--dock-space); width: auto; min-width: 0; max-height: min(66dvh, calc(100dvh - 160px - var(--dock-space)));
+  }
 }
 .fallback {
-  position: absolute;
-  inset: 72px 12px 90px;
-  overflow: auto;
-  border-radius: var(--radius);
-  padding: 16px;
-  p {
-    color: var(--dim);
-    margin: 0 0 12px;
-  }
-  ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  }
-  .score {
-    min-width: 40px;
-    text-align: center;
-    border-radius: 10px;
-    padding: 4px 0;
-    font-weight: 800;
-    color: #111;
-  }
-  .nm {
-    font-weight: 700;
-  }
-  .addr {
-    color: var(--dim);
-    font-size: 12px;
-    margin-left: auto;
-  }
+  position: absolute; inset: 0; padding: 150px 16px var(--dock-space); overflow: auto; background: var(--page-bg);
+  > * { max-width: 560px; margin: 0 auto; }
+  p { margin-bottom: 12px; color: var(--dim); }
+  ol { padding: 0; list-style: none; }
 }
-.place-card {
-  position: absolute;
-  z-index: 8;
-  left: 50%;
-  top: 90px;
-  &.sheet {
-    left: 8px;
-    right: 8px;
-    top: auto;
-    bottom: var(--map-clearance);
-    ::ng-deep .card {
-      width: 100%;
-      max-width: none;
-    }
-  }
-}
-/* dashboard: the card floats centred at the bottom instead of stretching edge to edge */
-@media (min-width: 561px) {
-  .place-card.sheet {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(520px, calc(100% - 16px));
-  }
-}
-.pick-hint {
-  position: absolute;
-  top: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  border: 1px solid var(--acc2);
-  max-width: 94vw;
-  white-space: normal;
-  text-align: center;
-  button { flex-shrink: 0; }
-}
-.social{width:clamp(350px,28vw,420px);height:min(690px,calc(100% - 158px));bottom:82px}
-.social.friends{left:14px}
-.social.grill{right:14px}
-.social .cross,.social .mini{color:var(--acc2);text-decoration:none;cursor:pointer}
-.social .cross{font-size:12px;font-weight:750;border:0;background:#ffa14416;padding:6px 10px;border-radius:18px}
-.social .mini{display:grid;place-items:center}
-@media(min-width:801px) and (max-width:1119px){
-  .app:has(.friends){--graphics-left:calc(50% - 34px)}
-  .reset{top:auto;bottom:6px;left:10px;transform:none}
-}
-.app:has(.social) .reset{top:auto;bottom:6px;left:auto;right:12px;transform:none}
-
-.outage {
-  position: absolute;
-  z-index: 6;
-  top: 84px;
-  left: 50%;
-  translate: -50%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 10px 14px;
-  border-radius: 14px;
-  font-size: 14px;
-}
+a.mini { color: var(--acc2); text-decoration: none; font-size: 18px; }

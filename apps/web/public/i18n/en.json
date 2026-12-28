@@ -1,41 +1,32 @@
 {
   "apps": {
-    "more": "All apps",
-    "less": "Show less",
-    "passed": "{{name}} passed you in the friends league",
-    "grilled": "Auto grill · {{n}} ready",
-    "unread": "Unread messages · {{n}}",
-    "title": "Applications",
-    "pin": "Pin apps",
-    "pinHelp": "Up to 3 shortcuts on the map",
-    "done": "Done",
-    "spots": "Places",
-    "stamps": "Stamps",
-    "search": "Place, street or district",
-    "empty": "No matches. Try a different name.",
-    "cook": "Cut Kebab",
-    "hero": "Mascot",
-    "book": "Passport",
-    "friends": "Friends",
-    "groups": "Groups",
-    "plans": "Plans",
-    "debts": "Debts",
-    "board": "Board",
-    "near": "Nearby",
-    "slots": "Shuffle",
-    "lb": "City top",
-    "dash": "Stats",
-    "chat": "City chat",
-    "feed": "Reviews",
-    "review": "Rate",
-    "race": "Game top",
-    "city": "My city",
-    "graphics": "Graphics",
-    "profile": "Profile",
-    "privacy": "Privacy",
     "close": "Close"
   },
-  "expansion": {"other":"Other city","guestHint":"Where are you from? We’ll open your map or show you Lviv. Guests can explore without submitting a vote.","open":"Open map","fallback":"No map for {{city}} yet. Explore Lviv for now 🌯","votedFallback":"Vote saved for {{city}}. Explore Lviv while we get there 🌯","mine":"My city","title":"Where should we look for shawarma?","hint":"Optionally choose a country and city. We’ll open its map or add your vote for a new city. This replaces your previous vote.","country":"Country","city":"City","send":"Open map or vote","skip":"Skip","withdraw":"Withdraw vote","invalid":"Check the city name","saved":"Vote saved 🌯","removed":"Vote withdrawn","queue":"City requests","note":"All countries · up to 100 cities. Approval adds a city to the plan without starting a scan.","votes":"Votes","status":"Decision","planned":"Planned","plan":"Approve","later":"Defer"},
+  "expansion": {
+    "other": "Other city",
+    "guestHint": "Where are you from? We’ll open your map or show you Lviv. Guests can explore without submitting a vote.",
+    "open": "Open map",
+    "fallback": "No map for {{city}} yet. Explore Lviv for now 🌯",
+    "votedFallback": "Vote saved for {{city}}. Explore Lviv while we get there 🌯",
+    "mine": "My city",
+    "title": "Where should we look for shawarma?",
+    "hint": "Optionally choose a country and city. We’ll open its map or add your vote for a new city. This replaces your previous vote.",
+    "country": "Country",
+    "city": "City",
+    "send": "Open map or vote",
+    "skip": "Skip",
+    "withdraw": "Withdraw vote",
+    "invalid": "Check the city name",
+    "saved": "Vote saved 🌯",
+    "removed": "Vote withdrawn",
+    "queue": "City requests",
+    "note": "All countries · up to 100 cities. Approval adds a city to the plan without starting a scan.",
+    "votes": "Votes",
+    "status": "Decision",
+    "planned": "Planned",
+    "plan": "Approve",
+    "later": "Defer"
+  },
   "groups": {
     "daily": "Daily orders",
     "album": "Album",
@@ -58,7 +49,16 @@
     "selectScene": "Choose scene",
     "autoScene": "Auto · latest scene",
     "sliceSound": "Slice sound",
-    "realms": {"0":"Embers","1":"Sunset","2":"Sakura","3":"Torii","4":"Aurora","5":"Temple","6":"Eclipse","7":"Cosmos"},
+    "realms": {
+      "0": "Embers",
+      "1": "Sunset",
+      "2": "Sakura",
+      "3": "Torii",
+      "4": "Aurora",
+      "5": "Temple",
+      "6": "Eclipse",
+      "7": "Cosmos"
+    },
     "gamePoints": "Ranking points",
     "balance": "Game hryvnias",
     "toHeat": "Taps to next multiplier",
@@ -293,21 +293,10 @@
     "done": "Done"
   },
   "npc": {
-    "skyline": "Show as a giant on the map",
     "closed": "The grill has gone cold. The stories and reviews are still here. Want to read them?",
     "new": "I’m the new wrap in town. First quest — earn a rating.",
     "zombie": "I’m falling apart. Could use some sauce.",
-    "turn": "Turn figure around",
-    "details": "Show place and reviews",
-    "cast": "Flip the cheese!",
     "talk": "Say hello again",
-    "language": "en",
-    "feed": "Offer garlic sauce",
-    "feedReply": "Ooooh… I can taste life again. And a little dill.",
-    "challenge": "Challenge to a duel",
-    "challengeReply": "Accepted! First one to spill sauce on their shirt cleans the grill.",
-    "train": "Take a lesson",
-    "trainReply": "Elbows in. Grip the wrap like it’s the last one in town.",
     "ronin": "I walked through seven districts looking for the perfect crust. This is where I stopped.",
     "guard": "I guard the secret of double meat. You put the meat in twice.",
     "champion": "This golden flatbread belt took years to earn. Think you can take it?",
@@ -330,20 +319,13 @@
       "2": "One second to crispy!",
       "3": "Caught it! Not a crumb lost."
     },
-    "answers": {
-      "0": "Tomatoes, pickles and fries.",
-      "1": "Crispy cheese and garlic sauce.",
-      "2": "Chilli. Napkins on your right.",
-      "3": "Cheese, cheese and more cheese."
-    },
-    "recipe": "What’s inside?",
-    "age": {
-      "0": "Tiny wrap",
-      "1": "Junior wrap",
-      "2": "Grown-up wrap",
-      "3": "Grill master"
-    },
-    "reviews": "reviews"
+    "stars": {
+      "1": "Ouch. I’ll have a word with the grill.",
+      "2": "I’ve had better days. What went wrong?",
+      "3": "Fine, but no fire. Right?",
+      "4": "Tasty! A bit more sauce and it’s a five.",
+      "5": "Five! I’m melting with joy."
+    }
   },
   "brand": "kebabarium",
   "dash": {
@@ -384,11 +366,27 @@
   "nav": {
     "near": "Nearby",
     "login": "Log in",
-    "city": "City",
     "spots": "{{n}} spots",
-    "viewMap": "Map",
-    "view3d": "3D map",
-    "viewDash": "Dashboard"
+    "lead": "Where’s the good shawarma?",
+    "menu": "Menu",
+    "search": "Place, street or district",
+    "filters": "Filters",
+    "map": "Map",
+    "top": "Top",
+    "rate": "Rate",
+    "friends": "Friends",
+    "game": "Game",
+    "list": "List",
+    "undecided": "Can’t decide",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "flat": "Flat map",
+    "tilted": "3D map",
+    "locate": "Find places near me",
+    "stats": "City stats",
+    "privacy": "Privacy",
+    "unread": "Unread messages: {{n}}",
+    "passed": "{{name}} passed you!"
   },
   "slots": {
     "title": "Kebab slots",
@@ -415,20 +413,7 @@
     "empty": "Out of wraps",
     "widen": "Try a larger search radius."
   },
-  "fab": {
-    "review": "Leave a review"
-  },
-  "legend": {
-    "caption": "Reviews set size · ratings set mood",
-    "lean": "Sad",
-    "max": "Fiery",
-    "flies": "Tears",
-    "ninja": "Happy",
-    "elite": "Cheesy"
-  },
   "layout": {
-    "reset": "Reset",
-    "collapse": "Collapse",
     "close": "Close"
   },
   "lb": {
@@ -438,13 +423,10 @@
     "chains": "Chains",
     "districts": "Areas",
     "tasters": "Tasters",
-    "ratings": "{{n}} ratings",
     "empty": "No ratings yet",
-    "short": "Top"
+    "why": "We count both the rating and the number of reviews. That’s why 4.9 from a thousand people beats 5.0 from ten."
   },
   "feed": {
-    "title": "What people say",
-    "live": "live",
     "all": "All",
     "ours": "Ours",
     "google": "Google",
@@ -464,29 +446,39 @@
   },
   "card": {
     "missing": "There is no such spot. It may have been removed.",
-    "independent": "independent spot",
-    "chain": "{{chain}} · chain {{score}} ({{spots}})",
-    "total": "overall",
     "ours": "ours",
     "google": "Google",
-    "open": "in business",
     "closedTemp": "temporarily closed",
     "dead": "closed",
     "movedTo": "closed — moved: {{name}}",
     "movedFrom": "formerly: {{name}}",
     "rate": "Rate",
     "route": "Directions",
-    "more": "All reviews",
-    "available": "Reviews on Kebabarium",
     "nextReviews": "Show more",
     "googleReviews": "View on Google Maps ↗",
     "noReviews": "No reviews yet",
-    "googleBadge": "Google"
+    "googleBadge": "Google",
+    "openUntil": "Open until {{time}}",
+    "openAlways": "Open around the clock",
+    "opensToday": "Closed, opens at {{time}}",
+    "opensTomorrow": "Closed, opens tomorrow at {{time}}",
+    "opensLater": "Closed, opens {{day}} at {{time}}",
+    "week": "Opening hours",
+    "dayOff": "closed",
+    "hoursUnknown": "Opening hours are not known yet",
+    "checked": "checked {{date}}",
+    "nearby": "Nearby",
+    "branches": "Other branches",
+    "noScore": "no ratings yet",
+    "share": "Share",
+    "first": "be the first to rate",
+    "reviews": "Reviews",
+    "noTexts": "There are ratings, but no written reviews yet.",
+    "ownPending": "yours, being checked",
+    "reviewsFailed": "The reviews didn’t load."
   },
   "review": {
     "title": "Leave a review",
-    "place": "Spot",
-    "placePh": "Start typing a name…",
     "rating": "Rating",
     "text": "What do you think?",
     "optional": "optional, up to 280 characters",
@@ -499,7 +491,6 @@
     "sent": "Thanks! Your review is {{status}}",
     "statusPublished": "live",
     "statusPending": "going live in a few minutes",
-    "errPlace": "Pick a spot from the list.",
     "errStars": "Give it some stars.",
     "errCooldown": "You already rated this spot. Next review here in {{days}} days.",
     "errRate": "Too many reviews in a row. Try again a bit later.",
@@ -550,8 +541,8 @@
     "notConfigured": "Sign-in is not configured yet"
   },
   "me": {
-    "nickname":"Choose a chat nickname",
-    "find":"Find a place",
+    "nickname": "Choose a chat nickname",
+    "find": "Find a place",
     "title": "My profile",
     "count": "{{n}} ratings",
     "top": "My top",
@@ -581,7 +572,6 @@
     "yes": "Yes"
   },
   "tips": {
-    "map": "Tap a wrap for ratings, reviews and directions.",
     "grill": "Hold the spit for a combo. Buy an auto-grill to earn while away.",
     "friends": "Use ↗ to copy your invite. Friends can join with just a nickname."
   },
@@ -642,6 +632,9 @@
     "budget_exhausted": "Monthly budget reached. Search paused."
   },
   "finder": {
+    "confirmSource": "Confirm with this source",
+    "confirmed": "Confirmed by this source",
+    "taken": "This record already confirms another place or no longer matches. Refresh the catalogue.",
     "branches": "Find branches",
     "branchAdded": "Additional records",
     "partial": "Some sources are unavailable",
@@ -713,11 +706,28 @@
     "cities": "Cities",
     "source": "First source",
     "sources": {
-      "threads": "Threads", "threads-ads": "Threads Ads", "instagram": "Instagram", "telegram": "Telegram", "facebook": "Facebook",
-      "ads": "Other ads", "ai": "AI", "search": "Search", "direct": "Direct / unknown",
-      "legacy": "Unclassified", "other": "Other"
+      "threads": "Threads",
+      "threads-ads": "Threads Ads",
+      "instagram": "Instagram",
+      "telegram": "Telegram",
+      "facebook": "Facebook",
+      "ads": "Other ads",
+      "ai": "AI",
+      "search": "Search",
+      "direct": "Direct / unknown",
+      "legacy": "Unclassified",
+      "other": "Other"
     },
-    "actions": {"help":"How actions and returns are counted","opens":"Spot opened","nearby":"Nearby","plays":"First cut","creates":"Created group","joins":"Joined via invite","returns_next":"Returned","note":"Select an action to compare channels. Once per tab per UTC day. Returns count browsers also seen yesterday, by return channel. New metrics start at rollout."},
+    "actions": {
+      "help": "How actions and returns are counted",
+      "opens": "Spot opened",
+      "nearby": "Nearby",
+      "plays": "First cut",
+      "creates": "Created group",
+      "joins": "Joined via invite",
+      "returns_next": "Returned",
+      "note": "Select an action to compare channels. Once per tab per UTC day. Returns count browsers also seen yesterday, by return channel. New metrics start at rollout."
+    },
     "launchWeek": "All cities · Last 7 days · UTC",
     "launchVisits": "Visits by tab",
     "launchPlays": "Visits with a first cut",
@@ -852,8 +862,6 @@
     "group": "{{n}} places here — pick one:"
   },
   "chat": {
-    "title": "Chat",
-    "live": "live",
     "you": "You",
     "empty": "Quiet in here. Start a shawarma talk!",
     "placeholder": "Write to the chat…",
@@ -870,5 +878,32 @@
       "unauthenticated": "Sign in to write.",
       "generic": "Could not send. Try again."
     }
+  },
+  "talk": {
+    "groups": "Groups",
+    "chat": "City chat",
+    "feed": "Reviews"
+  },
+  "list": {
+    "title": "Places in {{city}}",
+    "rate": "What are we rating?",
+    "from": "from {{n}}",
+    "district": "District",
+    "chain": "Chain",
+    "open": "Open for business: {{n}}",
+    "closed": "temporarily closed: {{n}}",
+    "found": "Found: {{n}}",
+    "reset": "Clear filters",
+    "empty": "No matches. Try another name or clear the filters."
+  },
+  "visit": {
+    "question": "How was it?",
+    "later": "Not there yet"
+  },
+  "ratings": {
+    "one": "{{n}} rating",
+    "few": "{{n}} ratings",
+    "many": "{{n}} ratings",
+    "other": "{{n}} ratings"
   }
 }

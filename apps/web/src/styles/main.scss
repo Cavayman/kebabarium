@@ -2,32 +2,34 @@
 // Rules: no coloured glows, flat buttons, neutral drop shadows only.
 
 :root {
-  --bg: #0a0a0c;
-  --fg: #ffffff;
-  --dim: #bdbdc5;
-  --muted: #6d6d73;
-  --acc: #ff7a00; // brand accent — never a rating colour
-  --acc-hover: #ff8a1f;
-  --acc2: #ffb347;
-  --ok: #3ee07a;
-  --bad: #ff6b6b;
-  --glass: rgba(18, 18, 26, .26);
-  --glass-filter: blur(8px) saturate(145%) brightness(.8);
-  --glass-surface: linear-gradient(133deg, #ffffff1c, #ffffff03 24%, transparent 64%, #ffffff0c), var(--glass);
-  --veil: rgba(6, 6, 14, .29);
-  --glass-strong: rgba(22, 22, 26, 0.82);
-  --edge: rgba(255, 255, 255, 0.17);
-  --hover: rgba(255, 255, 255, 0.08);
-  --shadow: inset 0 1px 0 #ffffff36, inset 1px 0 1px #ffffff14, inset -1px -1px 1px #ffffff12, 0 14px 38px #0005;
-  --radius: 22px;
-  --radius-sm: 14px;
+  --bg: #301431;
+  --solid: #35183a; // menus, option lists and browsers without see-through panels
+  --fg: #fff9ed;
+  --dim: #f6e9f1d9;
+  --muted: #b79db4;
+  --acc: #ffce63; // honey: the one main action on a screen
+  --acc-hover: #ffdc8c;
+  --acc2: #ffda85;
+  --accent-ink: #301429;
+  --ok: #8af2d0;
+  --bad: #ffb9c0;
+  --glass: rgba(48, 21, 49, .54);
+  --glass-filter: blur(9px) saturate(130%);
+  --glass-surface: linear-gradient(133deg, #ffc68e22, #ffc68e05 30%, transparent 64%, #ffffff0a), var(--glass);
+  --veil: rgba(32, 12, 34, .42);
+  --glass-strong: rgba(48, 21, 49, .93);
+  --edge: #ffdfeb55;
+  --hover: #ffffff1a;
+  --well: #1e0a2059;
+  --shadow: inset 0 1px 0 #ffffff2e, 0 14px 38px #1a081c66;
+  --radius: 26px;
+  --radius-sm: 16px;
   --radius-pill: 999px;
-  --control-h: 42px;
-  --page-bg: radial-gradient(ellipse at 20% 0%, #49261966, transparent 54%),
-             radial-gradient(ellipse at 90% 70%, #25244877, transparent 58%), #111115;
-  --control-bg: rgba(255,255,255,.06);
-  --accent-ink: #201002;
-  --chip-h: 34px;
+  --control-h: 44px;
+  --page-bg: radial-gradient(ellipse at 20% 0%, #8a4a5a66, transparent 54%),
+             radial-gradient(ellipse at 90% 70%, #28557577, transparent 58%), #35183a;
+  --control-bg: rgba(255,255,255,.08);
+  --chip-h: 40px;
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Unbounded', var(--font-body);
   --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
@@ -60,7 +62,7 @@ select {
 }
 
 // The same warm and cool light as the rooms, shared across standalone pages.
-kb-me, kb-place-page, kb-privacy, kb-not-found, kb-admin {
+kb-me, kb-privacy, kb-not-found, kb-admin {
   display:block;
   height:100%;
   overflow:auto;
@@ -77,9 +79,7 @@ kb-me, kb-place-page, kb-privacy, kb-not-found, kb-admin {
 :is(kb-cut,kb-groups,kb-me,kb-admin) [role="alert"] {color:#ffb5a7;line-height:1.45}
 kb-cut .field {min-width:0;font-size:16px}
 kb-home .stats-view kb-map {visibility:hidden}
-kb-home .app:has(kb-launcher .pins) .ask {display:none}
-kb-home .stats-view .ask, kb-home .app:has(kb-first-tip aside) .ask {display:none}
-:is(kb-admin,kb-cut,kb-groups,kb-me,kb-place-page,kb-privacy) :is(header,.top) a.chip {min-height:var(--control-h);text-decoration:none}
+:is(kb-admin,kb-cut,kb-groups,kb-me,kb-privacy) :is(header,.top) a.chip {min-height:var(--control-h);text-decoration:none}
 :where(.chip,.mini,.seg button,.field) {transition:background .15s,border-color .15s,box-shadow .15s}
 :where(.chip,.mini,.seg button):active:not(:disabled){filter:brightness(.9)}
 @media(prefers-reduced-motion:reduce){.chip,.mini,.field,.seg button{transition:none!important}}
@@ -113,19 +113,18 @@ kb-home .stats-view .ask, kb-home .app:has(kb-first-tip aside) .ask {display:non
 }
 
 // Preserve the panel state while the place card is in front of the map.
-kb-home .app:has(.place-card) kb-glass-panel,
-kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
+kb-home .app:has(kb-place-card) kb-glass-panel { visibility: hidden; }
+kb-place-card .card:focus { outline: none; }
 
 .glass[role="dialog"], dialog.glass {
-  --glass-filter: blur(9px) saturate(155%) brightness(.68);
-  border-color: #ffffff40;
+  --glass: rgba(48, 21, 49, .8);
   text-shadow: 0 1px 3px #0008;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root { --glass-surface: var(--glass-strong); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root { --glass-surface: #19191f; }
+  :root { --glass-surface: var(--solid); }
 }
 
 .chip {
@@ -139,7 +138,7 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   border-radius: var(--radius-pill);
   background: var(--hover);
   color: var(--fg);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -168,8 +167,9 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
 
 .mini {
   border: 0;
-  width: 26px;
-  height: 26px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -194,18 +194,19 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   button {
     border: 0;
     background: none;
-    padding: 5px 4px;
+    min-height: 38px;
+    padding: 5px 6px;
     border-radius: var(--radius-pill);
     color: var(--dim);
-    font-size: 11.5px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     &.on {
-      background: var(--acc2);
-      color: #1a0a00;
+      background: var(--acc);
+      color: var(--accent-ink);
     }
   }
 }
@@ -220,6 +221,7 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
   border-radius:var(--radius-sm);
   padding: 9px 11px;
   outline: none;
+  &::placeholder { color: var(--dim); opacity: .8; }
   &:focus {
     border-color: var(--acc2);
   }
@@ -268,30 +270,30 @@ kb-home .app:has(.place-card) kb-legend { visibility: hidden; }
 // The Worker serves the searchable catalogue before the interactive map boots.
 #city-start {
   position:fixed; inset:0; z-index:110; overflow:auto; overscroll-behavior:contain;
-  color:#fff6e7; background:#110f15; font:15px/1.4 system-ui,sans-serif;
+  color:#fff6e7; background:#35183a; font:15px/1.4 system-ui,sans-serif;
   padding:env(safe-area-inset-top) 0 32px;
   @media (min-width:801px) and (scripting:enabled) {display:none}
   > * {max-width:550px;margin:0 auto;display:block}
   > :not(img) {width:calc(100% - 32px)}
   img {display:block;width:100%;height:auto;border-radius:0 0 20px 20px}
-  .city-head {position:sticky;top:0;background:#110f15;padding-bottom:5px}
+  .city-head {position:sticky;top:0;background:#35183a;padding-bottom:5px}
   .city-row {display:flex;gap:10px;align-items:center;min-height:64px}
   h1 {font-size:22px;margin:0 auto 0 0}
-  small {font-size:12px;color:#ffc376}
+  small {font-size:13px;color:#ffda85}
   input,button,small {display:none}
   @media (scripting:enabled) {input {display:block}}
   &.interactive input,&.interactive small {display:block}
   &.ready {small {display:none} button {display:block}}
   input,button {height:44px;padding:0 15px;border-radius:14px;border:1px solid #ffffff24}
-  button {background:#ff982c;color:#251306;font-weight:750;cursor:pointer}
-  input {width:100%;background:#24212a;font-size:16px}
-  input::placeholder {color:#ccc4d1}
-  output {color:#ffbc67;padding:18px 0 6px;font-size:13px;font-weight:650}
+  button {background:#ffce63;color:#301429;font-weight:750;cursor:pointer}
+  input {width:100%;background:#4b2a50;font-size:16px}
+  input::placeholder {color:#e2d0de}
+  output {color:#ffda85;padding:18px 0 6px;font-size:13px;font-weight:650}
   ul {list-style:none;padding:0}
   li {border-bottom:1px solid #ffffff12}
   a {color:#fff6e7;text-decoration:none;padding:12px 0;display:inline-block}
   li a {display:block}
-  span {display:block;color:#c2bbc7;font-size:13px;margin-top:3px}
-  nav a {color:#ffbc67}
+  span {display:block;color:#e2d0de;font-size:13px;margin-top:3px}
+  nav a {color:#ffda85}
   @media (orientation:landscape) and (max-height:480px) {img {display:none}}
 }

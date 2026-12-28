@@ -336,6 +336,7 @@ export class DiscoveryTab {
     () => sources.some((s) => this.enabled()[s]) && !this.saving() && !this.busy() && !this.badWords(),
   );
   cancel() {
+    this.confirming.set('');
     this.requests.unsubscribe();
     this.requests = new Subscription();
     this.states.set({});
@@ -420,6 +421,35 @@ export class DiscoveryTab {
           this.catalogError.set(true);
         },
       }),
+    );
+  }
+  readonly confirming = signal('');
+  readonly isConfirmed = (place: CatalogEntry, key: string) => (place.confirmed ?? '').split(',').includes(key);
+  /** Attaches an open-data record, with its hours and contacts, to a place that is already on the map. */
+  confirm(hit: DiscoveryHit, place: CatalogEntry) {
+    const key = sourceKey(hit);
+    if (this.confirming()) return;
+    this.confirming.set(key);
+    this.message.set('');
+    this.requests.add(
+      this.http
+        .post(root + '/confirm', { city: this.city().slug, placeId: place.id, candidate: hit })
+        .subscribe({
+          next: () => {
+            this.confirming.set('');
+            this.catalog.update((rows) =>
+              (rows ?? []).map((row) =>
+                row.id === place.id && !this.isConfirmed(row, key)
+                  ? { ...row, confirmed: [row.confirmed, key].filter(Boolean).join(',') }
+                  : row,
+              ),
+            );
+          },
+          error: (e: HttpErrorResponse) => {
+            this.confirming.set('');
+            this.message.set(e.status === 409 ? 'taken' : 'saveError');
+          },
+        }),
     );
   }
   edit(hit: DiscoveryHit | null) {

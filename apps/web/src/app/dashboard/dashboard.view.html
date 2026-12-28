@@ -11,7 +11,7 @@
     <div class="kpi" data-kpi="spots"><b>{{ count(d.spots) }}</b><span>{{ t('dash.spots') }}</span></div>
     <div class="kpi" data-kpi="reviews"><b>{{ count(d.reviews) }}</b><span>{{ t('dash.reviews') }}</span></div>
     <div class="kpi" data-kpi="avg">
-      <b><i class="dot" [style.background]="color(d.avg)"></i>{{ d.avg != null ? d.avg.toFixed(2) : '—' }}</b><span>{{ t('dash.avg') }}</span>
+      <b><i class="dot" [style.background]="color(d.avg)"></i>{{ d.avg != null ? (d.avg | num: 2) : '—' }}</b><span>{{ t('dash.avg') }}</span>
     </div>
     <div class="kpi" data-kpi="open"><b>{{ count(d.open) }}</b><span>{{ t('dash.open') }}</span></div>
   </section>
@@ -29,7 +29,7 @@
               <small>{{ p.district ?? p.address ?? '' }}</small>
             </span>
             <span class="rv" [attr.title]="reviews(p.reviewCount)"><kb-icon name="chat" [size]="10" />{{ count(p.reviewCount) }}</span>
-            <span class="sc" [style.background]="color(p.score)">{{ p.score?.toFixed(1) }}</span>
+            @if (score(p); as v) { <span class="sc" [title]="source(p)">{{ v }}</span> }
           </li>
         } @empty {
           <li class="empty">{{ t('dash.empty') }}</li>
@@ -61,10 +61,10 @@
       <p class="hint">{{ t('dash.districtsHint') }}</p>
       <ul class="dots">
         @for (x of d.districts; track x.name) {
-          <li [attr.title]="x.name + ': ' + x.avg.toFixed(2) + ' · ' + x.count">
+          <li [attr.title]="x.name + ': ' + (x.avg | num: 2) + ' · ' + x.count">
             <span class="nm">{{ x.name }}</span>
             <span class="axis"><i class="pt" [style.left.%]="dotPct(x.avg)" [style.background]="color(x.avg)"></i></span>
-            <b>{{ x.avg.toFixed(2) }}</b>
+            <b>{{ x.avg | num: 2 }}</b>
             <small>{{ x.count }}</small>
           </li>
         } @empty {
@@ -95,7 +95,7 @@
       <div class="gems">
         @for (p of d.gems; track p.id) {
           <button type="button" class="gem" (click)="pick.emit(p.id)">
-            <span class="sc" [style.background]="color(p.score)">{{ p.score?.toFixed(1) }}</span>
+            @if (score(p); as v) { <span class="sc" [title]="source(p)">{{ v }}</span> }
             <span class="nm">{{ p.name }}</span>
             <small>{{ reviews(p.reviewCount) }}</small>
           </button>
@@ -114,7 +114,7 @@
               <span class="nm">{{ c.name }}</span>
               <small>{{ spots(c.spots) }}</small>
               @if (c.avg != null) {
-                <span class="sc" [style.background]="color(c.avg)">{{ c.avg.toFixed(1) }}</span>
+                <span class="sc" [style.background]="color(c.avg)">{{ c.avg | num }}</span>
               }
             </li>
           }

@@ -390,6 +390,8 @@ it('prices combo batches from owned gear and enforces continuation and tap limit
   expect(first.cuts).toBe(460);
   expect((await send(1,[24],409)).error.reason).toBe('combo');
   expect((await send(0,[1],409)).error.reason).toBe('revision');
+  // The first save restarted passive income; hold it so a clock tick between the saves adds nothing.
+  await env.DB.prepare('UPDATE players SET paid_at=unixepoch()+100 WHERE user_id=?').bind(id).run();
   const end=await send(1,run.slice(7));
   expect(end.cuts).toBe((4+14+36+4+2+3+4)*46);
   // Avoid crossing a real-time one-second refill boundary on slow runners.

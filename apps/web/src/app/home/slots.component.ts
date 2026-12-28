@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { PlaceSummary } from '@kebabarium/shared';
+import { ratingLabel } from '../place/rating';
 import { IconComponent } from '../ui/icon.component';
 
 const symbols = ['wrap', 'seven', 'pepper', 'fries', 'ninja'] as const;
@@ -37,6 +38,9 @@ export class SlotsComponent {
   readonly mission = computed(() => 'slots.missions.' + this.reels()[0]![0]);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('machine');
   private readonly t = inject(TranslocoService);
+  score(p: PlaceSummary): string {
+    return ratingLabel(p, this.t.getActiveLang());
+  }
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor() {

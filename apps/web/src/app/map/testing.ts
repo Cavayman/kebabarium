@@ -25,9 +25,12 @@ export class FakeMapProvider implements MapProvider {
   growColumns(): void {
     this.grown = true;
   }
+  at: LngLat = { lat: 49.84, lng: 24.03 };
+  center(): LngLat { return this.at; }
   async flyTo(c: LngLat, zoom: number): Promise<void> {
     this.flights.push({ c, zoom });
     this.z = zoom;
+    this.at = c;
     this.fireMove();
   }
   onPlaceClick(cb: (id: number) => void): void {

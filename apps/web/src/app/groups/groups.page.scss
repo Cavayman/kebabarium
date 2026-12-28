@@ -523,7 +523,7 @@ header a.acc,
 :host(.embedded) {
   height:100%;min-height:0;flex:1;background:transparent;overscroll-behavior:contain;
   main {padding:4px 8px 12px;gap:6px}
-  header,.intro p {display:none}
+  header,.intro p,.intro h1 {display:none}
   .conversation {height:100%;min-height:300px}
   .intro {margin:2px 0 4px}
 }

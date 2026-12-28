@@ -137,26 +137,26 @@ describe('NearbyPanel', () => {
     TestBed.configureTestingModule({ providers: [provideTestI18n()] });
   });
 
-  it('shows the widened note and emits a radius from a real chip click inside the draggable header', () => {
+  it('shows the widened note and emits a radius from a real chip click', () => {
     const f = TestBed.createComponent(NearbyPanel);
     f.componentRef.setInput('result', { radiusKm: 5, autoWidened: true, items: [] });
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('розширив пошук до 5 км');
     const picked: number[] = [];
     f.componentInstance.radius.subscribe((r) => picked.push(r));
-    const chip = [...f.nativeElement.querySelectorAll('.rads button')].find((b: HTMLElement) => b.textContent?.includes('2')) as HTMLElement;
+    const chip = [...f.nativeElement.querySelectorAll('.seg button')].find((b: HTMLElement) => b.textContent?.includes('2')) as HTMLElement;
     chip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     chip.click();
     expect(picked).toEqual([2]);
   });
 
-  it('shows how many reviews back each spot, in proper Ukrainian plural forms', () => {
+  it('shows the distance and one rating with its source for each place', () => {
     const f = TestBed.createComponent(NearbyPanel);
-    const item = (id: number, reviewCount: number) =>
-      ({ id, name: `P${id}`, score: 4.5, lat: 49.84, lng: 24.03, distanceM: 300, walkMin: 4, reviewCount }) as unknown as NearResponse['items'][number];
-    f.componentRef.setInput('result', { radiusKm: 1, autoWidened: false, items: [item(1, 1), item(2, 3), item(3, 219), item(4, 2096), item(5, 0)] });
+    const item = (id: number, extra: object) => ({ id, name: `P${id}`, status: 'open', address: null, score: 4.5, lat: 49.84, lng: 24.03, distanceM: 300, walkMin: 4, googleRating: null, ourScore: null, ourCount: 0, ...extra }) as unknown as NearResponse['items'][number];
+    f.componentRef.setInput('result', { radiusKm: 1, autoWidened: false, items: [item(1, { googleRating: 4.7, googleRatingCount: 219 }), item(2, { ourScore: 5, ourCount: 3, distanceM: 1200 }), item(3, {})] });
     f.detectChanges();
-    const pills = [...f.nativeElement.querySelectorAll('.ni .rv')].map((e: HTMLElement) => e.textContent!.replace(/\s+/g, ' ').trim());
-    expect(pills).toEqual(['1 відгук', '3 відгуки', '219 відгуків', `${(2096).toLocaleString('uk')} відгуків`.replace(/\s+/g, ' '), 'ще без відгуків']);
+    const text = (s: string) => [...f.nativeElement.querySelectorAll(s)].map((e: HTMLElement) => e.textContent!.replace(/\s+/g, ' ').trim());
+    expect(text('.score')).toEqual(['4,7Google 219', '5,0наші 3', 'ще немає оцінок']);
+    expect(text('.note')[1]).toContain('1,2 км');
   });
 });

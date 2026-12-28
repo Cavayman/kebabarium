@@ -1,4 +1,5 @@
 // API contract shared by the Worker and the Angular app.
+import type { PlaceFacts } from './facts';
 
 export type Lang = 'uk' | 'en' | 'pl';
 export type PlaceStatus = 'open' | 'closed_temp' | 'dead' | 'hidden';
@@ -76,6 +77,12 @@ export interface PlaceDetail extends PlaceSummary {
   movedTo: { id: number; name: string } | null;
   chainScore: number | null;
   chainSpots: number;
+  /** Hours and contacts confirmed from open data; null when nothing was confirmed yet. */
+  facts: PlaceFacts | null;
+  /** Closest other open places. */
+  nearby: NearItem[];
+  /** Closest open branches of the same chain. */
+  branches: NearItem[];
 }
 
 export interface LeaderboardRow {

@@ -15,8 +15,10 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { ratingColor, type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
-import { shortAddress } from '../ui/place-text';
+import { type City, type PlaceSummary, type RuntimeConfig } from '@kebabarium/shared';
+import { shortAddress } from '@kebabarium/shared';
+import { ratingLabel, shownRating } from '../place/rating';
+import { centerFor, fitView, type Insets } from './camera';
 import { dropEmoji } from './emoji-drop';
 import { MAP_PROVIDER_FACTORY, type LngLat, type MapProvider } from './map-provider';
 import { ClusterMotion } from './cluster-motion';
@@ -40,17 +42,19 @@ interface Picker {
 
 interface NinjaMarker extends Actor {
   preview: Actor[];
-  countOnly: boolean;
   ids: number[];
+  /** Its rating would show through the champion's name or words. */
+  covered?: boolean;
+  /** Keeps a long name inside the screen. */
+  shift?: number;
 }
 
 interface Label {
   id: number;
   text: string;
-  score: string | null;
   x: number;
   y: number;
-  dead: boolean;
+  kind: 'moved' | 'here';
 }
 
 @Component({
@@ -79,13 +83,16 @@ export class MapComponent {
   readonly movedLabel = input<(name: string) => string>((n) => `→ ${n}`);
   /** Heading of the list shown when a click lands on several places at one spot. */
   readonly groupLabel = input<(n: number) => string>((n) => `${n}`);
+  readonly lang = input('uk');
+  /** Show each place's position in the city top. */
+  readonly numbered = input(false);
+  /** What the city's best place is saying; empty: nothing. */
+  readonly quip = input('');
   readonly clusterLabel = input<(n: number) => string>((n) => `${n}`);
 
   readonly placeClick = output<number>();
   readonly mapClick = output<LngLat>();
   readonly ready = output<void>();
-  /** Camera moved (rAF-throttled) — lets the page re-anchor HTML (place card) to the map. */
-  readonly moved = output<void>();
 
   readonly labels = signal<Label[]>([]);
   readonly ninjas = signal<NinjaMarker[]>([]);
@@ -107,7 +114,7 @@ export class MapComponent {
   private mapDestroyed=false;
   private groupLeads = new Map<number,number>();
   private orderedNinjas: PlaceSummary[] = [];
-  readonly crown = signal<{ id: number; name: string; x: number; y: number } | null>(null);
+  readonly bubble = signal<{ id: number; x: number; y: number } | null>(null);
   readonly championTitle = input('№1');
   readonly unavailable = output<void>();
   readonly picker = signal<Picker | null>(null);
@@ -116,10 +123,6 @@ export class MapComponent {
   private shownById = new Map<number, PlaceSummary>();
 
   private readonly mapEl = viewChild.required<ElementRef<HTMLElement>>('mapEl');
-  private readonly top = computed(() => this.places()
-    .filter(x => x.status !== 'dead' && x.score != null)
-    .sort((a,b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.score! - a.score!)
-    .slice(0,3));
   private readonly movedPlaces = computed(() => this.places().filter(x => x.status === 'dead' && x.movedToPlaceId != null));
   private readonly overlayEl = viewChild.required<ElementRef<HTMLElement>>('overlay');
   private readonly factory = inject(MAP_PROVIDER_FACTORY);
@@ -161,15 +164,23 @@ export class MapComponent {
     effect(() => {
       const id = this.selected();
       if (this.providerReady()) untracked(() => {
+        // The chosen place's character stands on its card, not twice on the screen.
+        if (this.hidden !== id) {
+          this.hidden = id;
+          this.resetMotion();
+        }
         this.refreshLabels();
-        if (id != null && this.useColumns()) this.stage()?.react(id);
       });
+    });
+    effect(() => {
+      this.quip();
+      if (this.providerReady()) untracked(() => this.refreshLabels());
     });
     effect(() => {
       const c = this.city();
       if (!this.providerReady() || c.id === this.cityId) return;
       this.cityId = c.id;
-      void untracked(() => this.flyTo(c.center, c.zoom, 58));
+      if (untracked(this.selected) == null) void untracked(() => this.flyTo(c.center, c.zoom, 58));
     });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && this.picker.set(null);
     const resume = () => { if (!document.hidden) this.scheduleLabels(); };
@@ -333,18 +344,22 @@ export class MapComponent {
 
   readonly street = shortAddress;
 
-  color(p: PlaceSummary): string {
-    return ratingColor(p.score, p.status === 'dead');
+  score(p: PlaceSummary): string {
+    return ratingLabel(p, this.lang());
+  }
+  low(p: PlaceSummary): boolean {
+    return (shownRating(p)?.value ?? 5) < 3;
+  }
+  source(p: PlaceSummary): string {
+    return shownRating(p)?.source === 'google' ? 'Google' : '';
+  }
+  ranks(ids: number[]): string {
+    return ids.map(id => this.shownById.get(id)?.rank).filter(n => n != null).sort((a, b) => a! - b!).join(', ');
   }
 
   /** Where a place's column is drawn (grouped places stand apart from their shared spot). */
   private drawn(p: PlaceSummary): PlaceSummary {
     return this.shownById.get(p.id) ?? p;
-  }
-
-  /** Container pixel of a place's column base. */
-  projectPlace(p: PlaceSummary): { x: number; y: number } | null {
-    return this.provider?.project(this.drawn(p)) ?? null;
   }
 
   /** Grows the columns (called when the boot screen fades out). */
@@ -357,9 +372,26 @@ export class MapComponent {
   flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
     return this.provider ? this.provider.flyTo(c, zoom, this.useColumns() ? pitch : 0) : Promise.resolve();
   }
-  async skyline(p:PlaceSummary){
-    await this.flyTo(this.drawn(p),17.25,65);
-    this.stage()?.react(p.id);
+  private pose() {
+    return { bearing: this.provider!.bearing(), pitch: this.provider!.pitch(), height: this.mapEl().nativeElement.clientHeight };
+  }
+  /** Puts a place in the part of the map its card leaves free, as an offset from the middle of the screen. */
+  focus(c: LngLat, dx: number, dy: number, ms?: number): Promise<void> {
+    const p = this.provider;
+    if (!p) return Promise.resolve();
+    const zoom = Math.max(this.mapZoom(), 15.5);
+    return p.flyTo(centerFor(c, zoom, dx, dy, this.pose()), zoom, undefined, ms);
+  }
+  /** Shows all these places at once. */
+  fit(places: PlaceSummary[], inset: Insets): void {
+    const p = this.provider;
+    if (!p || !places.length) return;
+    const el = this.mapEl().nativeElement;
+    const { center, zoom } = fitView(places, el.clientWidth, inset, this.pose(), this.city().zoom - 1.5, 15.5);
+    void p.flyTo(center, zoom, undefined, 900);
+  }
+  zoomBy(step: number): void {
+    if (this.provider) void this.provider.flyTo(this.provider.center(), this.mapZoom() + step, undefined, 280);
   }
 
   celebrateNearby(id: number): void {
@@ -391,6 +423,7 @@ export class MapComponent {
     return Math.min(158,Math.max(42,46+(z-12)*9)+Math.max(0,z-15.5)*32);
   }
 
+  private hidden: number | null = null;
   private resetMotion() {
     cancelAnimationFrame(this.settle);
     this.animated.set(null);
@@ -426,18 +459,17 @@ export class MapComponent {
       if (!projected || !this.useColumns()) this.refreshLabels();
       const open = this.picker();
       if (open && this.provider) this.picker.set({ ...open, ...this.pickerAnchor(open.group) });
-      this.moved.emit();
     });
   }
 
-  /** Pills over the top three spots of the city ranking (same order as the top list) and over dead spots that moved. */
+  /** Places every character, its rating, the selected place's name and notes over places that moved. */
   refreshLabels(): void {
     const p = this.provider;
     if (!p) return;
     const all = this.places();
     if (!this.useColumns()) {
       if (this.labels().length) this.labels.set([]);
-      this.crown.set(null);
+      this.bubble.set(null);
       const el = this.mapEl().nativeElement;
       this.markers.set(layoutMarkers(this.ordered(), spot => p.project(spot), el.clientWidth, el.clientHeight,
         this.mapZoom() >= 15));
@@ -457,6 +489,7 @@ export class MapComponent {
     const band=size*1.3;
     const dimmed=this.dimmed();
     for (const place of this.orderedNinjas) {
+      if (place.id === this.hidden) continue;
       const {x,y} = plane ? plane(place) : p.project(place);
       if (!Number.isFinite(x+y) || (x===-9999 && y===-9999)) continue;
       const previous=this.groupLeads.get(place.id);
@@ -474,7 +507,7 @@ export class MapComponent {
         }
       }
       else {
-        const marker:NinjaMarker={place,x,y,size,ids:[place.id],preview:[],countOnly:false};
+        const marker:NinjaMarker={place,x,y,size,ids:[place.id],preview:[]};
         groups.push(marker);
         const entry={anchor:{x,y},marker};
         // The grouping anchor stays fixed even if a search promotes another member.
@@ -497,10 +530,14 @@ export class MapComponent {
     for(const marker of actors){
       if(marker.ids.length===1) continue;
       const {x,y,ids,preview}=marker;
+      // The champion stands alone in front; its badge counts the others.
+      if(marker.place.rank===1 && !this.numbered()){
+        preview.push({place:marker.place,x,y,size:size*1.2});
+        continue;
+      }
       const trio=ids.length>=3;
       // At street scale there is room for two rows, even at a shared address.
       if(ids.length>3 && size>=70){
-        marker.countOnly=true;
         const members=ids.slice().sort((a,b)=>Number(dimmed.has(a))-Number(dimmed.has(b))).slice(0,6);
         const cols=Math.ceil(members.length/2);
         members.forEach((id,i)=>{
@@ -510,7 +547,6 @@ export class MapComponent {
         });
         continue;
       }
-      marker.countOnly=ids.length>3 || (trio && size<70);
       const foot=Math.max(.075, 10/size);
       // Keep the lead branch centred in the back row of a trio.
       const add=(place:PlaceSummary,dx:number,dy:number,scale:number)=>{
@@ -525,58 +561,41 @@ export class MapComponent {
           if(place) add(place,trio && preview.length===1?-.208:.208,foot,trio?.59:.71);
         }
       }
-      // Match the order of the scores under the figures, from left to right.
-      if(trio) [preview[0],preview[1]]=[preview[1]!,preview[0]!];
+    }
+    const king = this.numbered() ? undefined : actors.find(n => n.place.rank === 1);
+    // The bubble must not hide the search on top or run off the side.
+    const speaks = !!king && !!this.quip() && !dimmed.has(king.place.id) && king.x > 130 && king.x < width - 130 && king.y - size * 1.6 > 200;
+    if (king) {
+      const half = Math.min(190, king.place.name.length * 8.6) / 2 + (king.ids.length > 1 ? 86 : 66);
+      king.shift = Math.max(half + 8, Math.min(width - half - 8, king.x)) - king.x;
+    }
+    if (king) for (const n of actors) {
+      if (n === king) continue;
+      const dx = Math.abs(n.x - king.x), dy = n.y - king.y;
+      n.covered = (dx < 175 && Math.abs(dy - 8) < 26) || (dx < size * .75 && dy < 0 && dy > -size * 1.5) || (speaks && dx < 140 && dy < -size && dy > -size * 1.6 - 95);
     }
     this.ninjas.set(actors);
     this.animateGroups(actors,p);
-    const top = this.top();
-    const moved = this.movedPlaces();
-    const label = (x: PlaceSummary, dead: boolean): Label => {
-      const d = this.drawn(x);
-      const { x: px, y } = p.project(d);
-      const target = dead ? all.find((t) => t.id === x.movedToPlaceId)?.name ?? '' : '';
-      return {
-        id: x.id,
-        text: dead ? this.movedLabel()(target) : x.name,
-        score: dead ? null : x.score!.toFixed(1),
-        x: px,
-        y: y - this.columnTopPx(d),
-        dead,
-      };
-    };
     const visible: Label[] = [];
-    const first = top[0];
-    const leader = first?.rank === 1 && !this.dimmed().has(first.id) ? label(first, false) : null;
-    const crown = leader ? { id: leader.id, name: leader.text, x: leader.x, y: leader.y } : null;
-    const labelSpace=(id:number,x:number,y:number,width:number)=>
-      x>=width/2 && x<=el.clientWidth-width/2 && y>=32 && y<el.clientHeight &&
-      !actors.some(n=>n.place.id!==id && Math.abs(n.x-x)<(width+n.size*.84)/2 && n.y>y-30 && n.y-n.size*1.18<y-4);
-    if (crown && el.clientWidth) {
-      // A neighbour can sit just behind the champion. Lift the crown slightly
-      // without losing its visual connection to the winning wrap.
-      for (const lift of [0, 8, 16, 24]) {
-        if (labelSpace(crown.id, crown.x, crown.y - lift, 32)) {
-          crown.y -= lift;
-          break;
-        }
-      }
+    const free=(id:number,x:number,y:number,width:number,tall:number)=>
+      x>=width/2 && x<=el.clientWidth-width/2 && y>=tall && y<el.clientHeight &&
+      !actors.some(n=>n.place.id!==id && Math.abs(n.x-x)<(width+n.size*.84)/2 && n.y>y-tall && n.y-n.size*1.18<y-4);
+    const here = this.hidden == null ? undefined : this.shownById.get(this.hidden);
+    if (here) {
+      const {x,y}=p.project(here);
+      visible.push({ id: here.id, text: here.name, x, y, kind: 'here' });
     }
-    this.crown.set(crown);
-    for (const item of [...top.map(x => label(x,false)), ...moved.map(x => label(x,true))]) {
-      if (actors.some(n => n.place.id !== item.id && n.ids.includes(item.id))) continue;
-      if (crown && item.id === crown.id) item.y = crown.y - 30;
-      if (el.clientWidth) {
-        const fits = (width: number) => labelSpace(item.id,item.x,item.y,width) &&
-          (!crown || crown.id === item.id || Math.abs(item.y-crown.y) >= 30 || Math.abs(item.x-crown.x) > width/2 + 18) &&
-          !visible.some(other => Math.abs(item.y-other.y) < 27 && Math.abs(item.x-other.x) < width/2 + (other.text ? 110 : 23));
-        if (!fits(Math.min(220,56 + item.text.length*7))) {
-          if (!item.score || !fits(46)) continue;
-          item.text = '';
-        }
-      }
-      visible.push(item);
+    for (const place of this.movedPlaces()) {
+      if (place.id === this.hidden || actors.some(n => n.place.id !== place.id && n.ids.includes(place.id))) continue;
+      const d = this.drawn(place);
+      const { x, y: base } = p.project(d);
+      const y = base - this.columnTopPx(d);
+      const text = this.movedLabel()(all.find(t => t.id === place.movedToPlaceId)?.name ?? '');
+      const wide = Math.min(220, 24 + text.length * 7);
+      if (el.clientWidth && (!free(place.id,x,y,wide,30) || visible.some(o => Math.abs(y-o.y) < 27 && Math.abs(x-o.x) < wide/2 + 110))) continue;
+      visible.push({ id: place.id, text, x, y, kind: 'moved' });
     }
     this.labels.set(visible);
+    this.bubble.set(speaks ? { id: king!.place.id, x: king!.x, y: king!.y - size * 1.58 } : null);
   }
 }

@@ -1,8 +1,14 @@
-import type { Routes } from '@angular/router';
+import type { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 import { NotFoundPage } from './pages/not-found/not-found.page';
 import { PrivacyPage } from './pages/privacy/privacy.page';
-import { PlacePage } from './pages/place/place.page';
 import { adminGuard, authGuard } from './auth/guards';
+
+/** The city and a place in it are one screen: opening a place must not rebuild the map. */
+export function cityOrPlace(url: UrlSegment[]): UrlMatchResult | null {
+  const [city, place, id] = url;
+  if (url.length === 1) return { consumed: url, posParams: { city: city! } };
+  return url.length === 3 && place!.path === 'place' ? { consumed: url, posParams: { city: city!, id: id! } } : null;
+}
 
 export const routes: Routes = [
   {path:'r/:slug',loadComponent:()=>import('./groups/groups.page').then(m=>m.GroupsPage),title:'Кебабаріум · Кімната'},
@@ -14,8 +20,7 @@ export const routes: Routes = [
   { path: 'not-found', component: NotFoundPage },
   { path: 'me', canMatch: [authGuard], loadComponent: () => import('./pages/me/me.page').then((m) => m.MePage), title: 'Кебабаріум · Профіль' },
   { path: 'admin', canMatch: [adminGuard], loadComponent: () => import('./admin/admin.page').then((m) => m.AdminPage), title: 'Кебабаріум · Admin' },
-  { path: ':city/place/:id', component: PlacePage },
-  { path: ':city', loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
+  { matcher: cityOrPlace, loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
     title: 'Кебабаріум' },
   { path: '**', component: NotFoundPage },
 ];

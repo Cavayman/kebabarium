@@ -8,10 +8,11 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  effect,
   input,
-  linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -21,23 +22,27 @@ import { AuthUiStore } from '../auth/auth-ui.store';
 import { ApiService } from '../core/api.service';
 import { ConfigStore } from '../core/config.store';
 import { IconComponent } from '../ui/icon.component';
-import { matchesPlace, shortAddress } from '../ui/place-text';
+import { ReviewDrafts } from './drafts';
 import { renderTurnstile, type TurnstileWidget } from './turnstile';
 
 const MAX_TEXT = 280;
 
+/** Rating a place inside its own card: stars, an optional line of text and the button, all at once. */
 @Component({
-  selector: 'kb-review-modal',
+  selector: 'kb-review-form',
   imports: [IconComponent, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'escape()' },
-  templateUrl: './review-modal.component.html',
-  styleUrl: './review-modal.component.scss',
+  templateUrl: './review-form.component.html',
+  styleUrl: './review-form.component.scss',
 })
-export class ReviewModalComponent {
+export class ReviewFormComponent {
   private readonly passport = inject(PlayerStore);
-  readonly places = input<PlaceSummary[]>([]);
-  readonly placeId = input<number | null>(null);
+  private readonly drafts = inject(ReviewDrafts);
+  readonly place = input.required<Pick<PlaceSummary, 'id' | 'name' | 'status'>>();
+  /** Stars chosen before the form opened (the question after a trip). */
+  readonly initial = input(0);
+  /** Lets the character react to the choice. */
+  readonly starsChange = output<number>();
   readonly closed = output<void>();
   readonly submitted = output<ReviewResult & { placeId: number }>();
 
@@ -46,13 +51,12 @@ export class ReviewModalComponent {
   private readonly api = inject(ApiService);
   private readonly cfg = inject(ConfigStore);
   readonly needsLogin = computed(() => !this.auth.me() && !this.cfg.config()?.allowGuestReviews);
-  readonly authDialog = computed(() => this.ui.loginOpen() || this.ui.nicknameOpen());
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly id = computed(() => this.place().id);
+  private owner?: number;
   private readonly t = inject(TranslocoService);
 
   readonly maxText = MAX_TEXT;
-  readonly query = signal('');
-  /** Starts with the preselected place; typing clears it, so a review never goes to a place the field no longer names. */
-  readonly chosen = linkedSignal(() => this.placeId());
   readonly stars = signal(0);
   readonly hover = signal(0);
   readonly text = signal('');
@@ -62,28 +66,30 @@ export class ReviewModalComponent {
   private token: string | null = null;
   private widget: TurnstileWidget | null = null;
 
-  private readonly placeInput = viewChild<ElementRef<HTMLInputElement>>('placeInput');
-  private readonly textArea = viewChild<ElementRef<HTMLTextAreaElement>>('textArea');
   private readonly turnstileEl = viewChild<ElementRef<HTMLElement>>('turnstile');
 
-  readonly selected = computed(() => this.places().find((p) => p.id === this.chosen()) ?? null);
-  readonly open = computed(() => this.places().filter((p) => p.status !== 'dead' && p.status !== 'hidden'));
-  readonly suggestions = computed(() => {
-    const q = this.query();
-    return !q.trim() || this.selected() ? [] : this.open().filter((p) => matchesPlace(p, q));
-  });
   readonly words = computed(() => this.t.translateObject<string[]>('review.words') ?? []);
 
   constructor() {
     const destroy = inject(DestroyRef);
+    effect(() => {
+      const id = this.id();
+      const initial = this.initial();
+      untracked(() => {
+        const draft = this.drafts.get(id);
+        this.stars.set(initial || draft.stars);
+        this.text.set(draft.text);
+        this.nickname.set(draft.nickname);
+        this.starsChange.emit(this.stars());
+        this.owner = id;
+      });
+    });
+    effect(() => {
+      const draft = { stars: this.stars(), text: this.text(), nickname: this.nickname() };
+      if (this.owner === untracked(this.id)) this.drafts.keep(this.owner, draft);
+    });
     afterNextRender(() => {
-      const pre = this.selected();
-      if (pre) {
-        this.query.set(pre.name);
-        this.textArea()?.nativeElement.focus();
-      } else {
-        this.placeInput()?.nativeElement.focus();
-      }
+      this.host.nativeElement.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       const key = this.cfg.config()?.turnstileSiteKey;
       const el = this.turnstileEl()?.nativeElement;
       if (key && el && !this.auth.me() && !this.needsLogin()) {
@@ -97,34 +103,21 @@ export class ReviewModalComponent {
     });
   }
 
-  choose(p: PlaceSummary): void {
-    this.chosen.set(p.id);
-    this.query.set(p.name);
+  choose(n: number): void {
+    this.stars.set(n);
     this.error.set(null);
-  }
-
-  onQuery(v: string): void {
-    this.query.set(v);
-    this.chosen.set(null);
-  }
-
-  street(p: PlaceSummary): string {
-    return shortAddress(p.address) || (p.district ?? '');
-  }
-
-  escape(): void {
-    if (!this.authDialog()) this.closed.emit();
+    this.starsChange.emit(n);
   }
 
   send(): void {
-    if (this.sending() || this.authDialog()) return;
+    if (this.sending() || this.ui.loginOpen() || this.ui.nicknameOpen()) return;
     if (this.needsLogin()) {
       this.error.set(null);
       this.ui.loginOpen.set(true);
       return;
     }
-    const place = this.selected();
-    if (!place || place.status === 'dead') return this.error.set(this.t.translate('review.errPlace'));
+    const place = this.place();
+    if (place.status === 'dead') return this.error.set(this.t.translate('review.errClosed'));
     if (!this.stars()) return this.error.set(this.t.translate('review.errStars'));
     this.error.set(null);
     this.sending.set(true);
@@ -141,6 +134,8 @@ export class ReviewModalComponent {
         next: (r) => {
           this.sending.set(false);
           if(r.status==='published') void this.passport.refreshPassport().catch(()=>{});
+          this.drafts.drop(place.id);
+          this.owner = undefined;
           this.submitted.emit({ ...r, placeId: place.id });
           this.closed.emit();
         },

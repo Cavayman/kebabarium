@@ -9,12 +9,7 @@ import { Graphics, modes } from './graphics';
   host:{'(document:keydown.escape)':'open.set(false)'},
   template:`
     <ng-container *transloco="let t">
-      <button class="glass toggle" type="button" (click)="open.set(!open())" [attr.aria-expanded]="open()" [attr.aria-label]="t('graphics.title')">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
-        </svg>
-        @if (g.monitor()) { {{ t('graphics.ninjas') }} · {{ g.rates().ninjas }} FPS } @else { 3D }
-      </button>
+      @if (g.monitor()) { <span class="rate glass">{{ t('graphics.ninjas') }} · {{ g.rates().ninjas }} FPS</span> }
       @if(open()) {
         <section class="glass">
           <strong>{{ t('graphics.title') }}</strong>
@@ -42,19 +37,18 @@ import { Graphics, modes } from './graphics';
     </ng-container>
   `,
   styles:`
-    :host { position:absolute; top:72px; left:12px; z-index:7; font-size:13px; font-variant-numeric:tabular-nums }
-    @media(min-width:801px) and (max-width:1119px) { :host { left:var(--graphics-left,320px) } }
-    @media(min-width:1120px) { :host { top:16px } }
+    :host { position:absolute; top:96px; right:24px; z-index:7; font-size:14px; font-variant-numeric:tabular-nums }
+    @media(max-width:800px) { :host { top:72px; right:10px } }
+    .rate { display:block; padding:6px 12px; border-radius:16px }
     button { font:inherit; font-weight:750; color:inherit; background:transparent; border:none; padding:9px; border-radius:16px; cursor:pointer }
-    button.toggle { display:flex; gap:6px; align-items:center; min-height:38px; padding:8px 13px; background:#16161dcc; border:1px solid #ffffff36 }
-    svg,b { color:#ffb751 }
-    section.glass { position:absolute; top:44px; width:min(300px,calc(100vw - 24px)); max-height:calc(100dvh - 144px); overflow:auto; padding:16px; border-radius:21px; background:#15151be8; border:1px solid #ffffff30 }
+    b { color:var(--acc) }
+    section.glass { position:absolute; right:0; top:0; width:min(300px,calc(100vw - 24px)); max-height:calc(100dvh - 144px); overflow:auto; padding:16px; border-radius:21px; background:var(--solid) }
     strong { font-size:16px }
     .choices,.stats { display:flex; gap:4px; margin:14px 0; background:#ffffff0f; border-radius:19px; padding:3px }
     .choices button,.stats span { flex:1; text-align:center; white-space:nowrap }
-    [aria-pressed=true],.done { background:#ffad43; color:#201409 }
+    [aria-pressed=true],.done { background:var(--acc); color:var(--accent-ink) }
     label b { float:right }
-    input { accent-color:#ff9726 }
+    input { accent-color:var(--acc) }
     input[type=range] { width:100%; height:32px; margin:3px 0 9px }
     .meter { display:flex; align-items:center; gap:7px; cursor:pointer }
     .meter input { width:18px; height:18px }

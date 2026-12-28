@@ -198,7 +198,7 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
       const a=(i*Math.PI*2-.6)/7;
       oval(around(a,.847-.126*Math.cos(a),1.088),[.083,.115,.072],cheese);
     }
-    if(c.maxed) for(let i=-1;i<=1;i++){
+    if(c.maxed&&c.king) for(let i=-1;i<=1;i++){
       const x=i*.51, y=1.53-Math.abs(i)*.2;
       // Curl the tip into a single continuous flame.
       for(const inner of [false,true]){
@@ -214,7 +214,7 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
       }
     }
   }
-  if(elite) {
+  if(c.king) {
     // Scalloped gold circlet, with a raised rim and a ruby on the front.
     const peaks=8, top=c.maxed?.66:.43;
     const crown=(a:number,v:number):XYZ=>{
@@ -256,6 +256,50 @@ export function figurine(c: ReturnType<typeof costume>, close: boolean, quality:
     const v=(y+2.79)/3.9;
     const r=(1.01+.167*Math.sin(v*2.83))*Math.sqrt(1-(1-v)**10);
     oval(around(a,y,r),[.049,.072,.046],sad?(i%3?'#695399':'#c3d7fe'):i%3?'#d88f3e':'#ffe093',.49*i);
+  }
+  switch(c.hat){
+    case 'chef':
+      rod([0,1.12,0],[0,1.98,0],1.1,1.22,'#fff4dd');
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        oval(around(a,2.14,.62),[.66,.52,.66],i%2?'#fffaf0':'#f7e8cf');
+      }
+      oval([0,2.4,0],[.7,.46,.7],'#fffaf0');
+      ring(1.2,1.11,.1,'#d8392f');
+      break;
+    case 'headphones':
+      for(const side of [-1,1]){
+        oval([side*1.13,.2,.02],[.34,.6,.5],'#2b1a5c');
+        oval([side*1.3,.2,.1],[.24,.44,.38],'#5fe3d6');
+      }
+      arc([[-1.24,.3,0],[-1.12,1.5,0],[0,2.2,0],[1.12,1.5,0],[1.24,.3,0]],.125,'#5fe3d6');
+      break;
+    case 'cap':
+      oval([0,1.16,-.04],[1.24,1.08,1.22],'#d9363e');
+      oval([.22,1.12,1.06],[.98,.11,.9],'#f0524a');
+      oval([0,2.26,-.04],[.15,.11,.15],gold);
+      oval([0,1.62,1.02],[.34,.3,.12],snow);
+      break;
+    case 'glasses':
+      for(const side of [-1,1]){
+        oval([side*.46,-.5,1.2],[.42,.31,.11],'#17122b');
+        oval([side*.46-.12,-.4,1.31],[.13,.045,.014],'#9fe4ff',.46);
+      }
+      rod([-.3,-.45,1.24],[.3,-.45,1.24],.055,.055,ink);
+      break;
+    case 'beanie':
+      oval([0,1.12,0],[1.2,1.16,1.18],'#2f8f7f');
+      for(let i=0;i<14;i++) oval(around(i*Math.PI/7,1.12,1.1),[.22,.27,.22],i%2?'#fff0d2':'#f3d7a4');
+      oval([0,2.42,0],[.36,.36,.36],'#ff9a5a');
+      break;
+    case 'cowboy':
+      for(const side of [-1,1]){
+        oval([side*.24,-.74,1.2],[.3,.115,.1],'#3a1a12',side*.24);
+        oval([side*.52,-.66,1.13],[.15,.07,.07],'#3a1a12',side*.75);
+      }
+      rod([0,1.3,0],[0,1.42,0],1.36,1.36,'#6a3b23');
+      rod([0,1.42,0],[0,2,0],.86,.98,'#7c4a2b');
+      ring(1.5,.98,.07,'#ffb648');
   }
   flush(head);
   for(const side of [-1,1]){

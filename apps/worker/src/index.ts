@@ -18,6 +18,14 @@ import { apiBodyLimit, apiSecurityHeaders } from './security';
 export type { AppEnv } from './env';
 
 export const app = new Hono<AppEnv>();
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (c.env.ENVIRONMENT === 'production' && url.protocol === 'http:' && url.hostname === 'kebabarium.com') {
+    url.protocol = 'https:';
+    return c.redirect(url.href, 301);
+  }
+  await next();
+});
 // Matching static assets are served before the Worker. A missing module must
 // never fall through to an HTML route, including under /admin and /r.
 app.use('*', async (c,next)=>{

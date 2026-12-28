@@ -1,5 +1,7 @@
-import { combinedScore, round1, type PlaceDetail, type PlaceSummary, type ReviewItem } from '@kebabarium/shared';
+import { combinedScore, round1, type NearItem, type PlaceDetail, type PlaceSummary, type ReviewItem } from '@kebabarium/shared';
 import { getPlace, listPlaces, type PlaceRow } from '../db/places';
+import { mergeFacts, SOURCE_SELECT, type SourceRow } from './facts';
+import { haversineM, walkMinutes } from './geo';
 
 export interface Viewer {
   deviceId?: string | null;
@@ -137,6 +139,14 @@ export async function loadPlaceDetail(db: D1Database, id: number, viewer?: Viewe
   const movedFrom = city
     .filter((p) => p.row.movedToPlaceId === id)
     .map((p) => ({ id: p.row.id, name: p.row.name, address: p.row.address }));
+  const { results: sources } = await db.prepare(`${SOURCE_SELECT} WHERE place_id = ?`).bind(id).all<SourceRow>();
+  const others: NearItem[] = city
+    .filter((p) => p.row.id !== id && p.row.status === 'open')
+    .map((p) => {
+      const distanceM = Math.round(haversineM(row, p.row));
+      return { ...p.summary, distanceM, walkMin: walkMinutes(distanceM) };
+    })
+    .sort((a, b) => a.distanceM - b.distanceM);
   const target = row.movedToPlaceId ? city.find((p) => p.row.id === row.movedToPlaceId) : undefined;
   const chainMembers = row.chainId ? city.filter((p) => p.row.chainId === row.chainId && p.row.status !== 'dead') : [];
   const chainScores = chainMembers.map((p) => p.combined).filter((c): c is number => c != null);
@@ -150,5 +160,8 @@ export async function loadPlaceDetail(db: D1Database, id: number, viewer?: Viewe
     movedTo: target ? { id: target.row.id, name: target.row.name } : null,
     chainScore: chainScores.length ? round1(chainScores.reduce((a, b) => a + b, 0) / chainScores.length) : null,
     chainSpots: chainMembers.length,
+    facts: mergeFacts(sources),
+    nearby: others.slice(0, 4),
+    branches: row.chainId ? others.filter((p) => p.chainId === row.chainId).slice(0, 6) : [],
   };
 }

@@ -1,3 +1,4 @@
+import type { SourceFacts } from './facts';
 import type { City, PlaceStatus } from './types';
 
 export type DiscoverySource = 'osm' | 'overture' | 'wikidata' | 'foursquare' | 'alltheplaces';
@@ -40,11 +41,14 @@ export interface DiscoveryHit extends Location {
   version?: string;
   refreshed?: string;
   datasets?: string[];
+  facts?: SourceFacts;
 }
 export interface CatalogEntry extends Location {
   id: number;
   status: PlaceStatus;
   sourceKey: string | null;
+  /** Comma-separated keys of the open-data records that confirm this place. */
+  confirmed?: string | null;
 }
 // Negative IDs belong to the selector. Only reviewed publication creates a real city.
 export const discoveryCities: City[] = [

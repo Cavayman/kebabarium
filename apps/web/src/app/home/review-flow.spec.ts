@@ -9,7 +9,7 @@ import { provideTestI18n } from '../core/testing';
 import { MAP_PROVIDER_FACTORY } from '../map/map-provider';
 import { FakeMapProvider } from '../map/testing';
 import { PlaceCardComponent } from '../place/place-card.component';
-import { ReviewModalComponent } from '../review/review-modal.component';
+import { ReviewFormComponent } from '../review/review-form.component';
 import { HomePage } from './home.page';
 
 describe('Published map reviews', () => {
@@ -22,10 +22,9 @@ describe('Published map reviews', () => {
       provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideTestI18n(),
       { provide: MAP_PROVIDER_FACTORY, useValue: async () => map },
     ] }).overrideComponent(HomePage, { set: { template: `
-      <kb-map [city]="currentCity()!" [places]="places()" [columns]="true" providerKind="maplibre" />
+      <kb-map [city]="currentCity()!" [places]="mapPlaces()" [columns]="true" providerKind="maplibre" />
       @if (selectedId(); as id) {
-        <kb-place-card [placeId]="id" />
-        <kb-review-modal [places]="places()" [placeId]="id" (submitted)="onReviewed($event)" />
+        <kb-place-card [placeId]="id" [summary]="selected()" [(rating)]="rating" (loaded)="detail.set($event)" (rated)="onRated($event)" />
       }
     ` } });
     await TestBed.compileComponents();
@@ -39,7 +38,7 @@ describe('Published map reviews', () => {
     const f = TestBed.createComponent(HomePage);
     f.componentRef.setInput('city', 'lviv');
     f.detectChanges();
-    const place = { id: 150, name: 'Тест', lat: 49.84, lng: 24.01, score: 4.4, status: 'open', reviews: [], movedFrom: [] };
+    const place = { id: 150, name: 'Тест', lat: 49.84, lng: 24.01, score: 4.4, ourScore: 4.4, ourCount: 1, googleRating: null, status: 'open', reviews: [], nearby:[],branches:[],facts:null,movedFrom: [] };
     const url = '/api/cities/lviv/places';
     http.expectOne('/api/cities/lviv/stats').flush({});
     http.expectOne(url).flush(null, { status: 503, statusText: 'Down' });
@@ -55,23 +54,28 @@ describe('Published map reviews', () => {
     const canvas=f.nativeElement.querySelector('.kb-map-canvas');
     Object.defineProperties(canvas,{clientWidth:{value:800},clientHeight:{value:2000}});
     layer.refreshLabels();
-    expect(layer.ninjas()[0]?.place.score).toBe(4.4);
     vi.spyOn(f.componentInstance.map()!, 'drop').mockImplementation(() => {});
-    const modal = f.debugElement.query(By.directive(ReviewModalComponent)).componentInstance as ReviewModalComponent;
-    modal.stars.set(5);
-    modal.send();
+    f.componentInstance.rating.set(5);
+    f.detectChanges();
+    const form = f.debugElement.query(By.directive(ReviewFormComponent)).componentInstance as ReviewFormComponent;
+    expect(form.stars()).toBe(5);
+    form.send();
     const post = http.expectOne('/api/places/150/reviews');
     expect(post.request.body.stars).toBe(5);
     post.flush({ id: 1, status: 'published' }, { status: 201, statusText: 'Created' });
     const refresh = http.expectOne(url);
     expect(refresh.request.cache).toBe('reload');
-    const updated = { ...place, score: 4.7 };
+    const updated = { ...place, score: 4.7, ourScore: 4.7, ourCount: 2 };
     refresh.flush([updated]);
     f.detectChanges();
     http.expectOne('/api/places/150').flush(updated);
     f.detectChanges();
-    expect(layer.ninjas()[0]?.place.score).toBe(4.7);
-    expect(f.debugElement.query(By.directive(PlaceCardComponent)).componentInstance.detail().score).toBe(4.7);
+    expect(f.debugElement.query(By.directive(PlaceCardComponent)).componentInstance.detail().ourScore).toBe(4.7);
+    expect(f.debugElement.query(By.directive(ReviewFormComponent))).toBeNull();
+    f.componentInstance.selectedId.set(null);
+    f.detectChanges();
+    layer.refreshLabels();
+    expect(layer.ninjas()[0]?.place.ourScore).toBe(4.7);
     http.verify();
   });
 });

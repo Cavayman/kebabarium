@@ -6,20 +6,20 @@ import { AuthStore } from '../auth/auth.store';
 import { AuthUiStore } from '../auth/auth-ui.store';
 import { ConfigStore } from '../core/config.store';
 import { provideTestI18n } from '../core/testing';
-import { ReviewModalComponent } from './review-modal.component';
+import { ReviewFormComponent } from './review-form.component';
 
 const place = (id: number, name: string, status: PlaceSummary['status'] = 'open'): PlaceSummary => ({
   id, name, lat: 0, lng: 0, district: null, address: null, status, deadReason: null, movedToPlaceId: null, chainId: null, chainName: null,
   logoUrl: null, score: 4, ourScore: null, ourCount: 0, googleRating: null, googleRatingCount: null, googleAttribution: false, reviewCount: 0,
 });
 
-describe('ReviewModalComponent', () => {
+describe('ReviewFormComponent', () => {
   let http: HttpTestingController;
 
-  function open(preselect: number | null = 2) {
-    const f = TestBed.createComponent(ReviewModalComponent);
-    f.componentRef.setInput('places', [place(1, 'Шаурма на Коновальця'), place(2, 'Doner біля Ринку'), place(12, 'Патона', 'dead')]);
-    f.componentRef.setInput('placeId', preselect);
+  function open(spot = place(2, 'Doner біля Ринку'), initial = 0) {
+    const f = TestBed.createComponent(ReviewFormComponent);
+    f.componentRef.setInput('place', spot);
+    f.componentRef.setInput('initial', initial);
     f.detectChanges();
     return f;
   }
@@ -35,9 +35,9 @@ describe('ReviewModalComponent', () => {
     const auth = TestBed.inject(AuthStore);
     const ui = TestBed.inject(AuthUiStore);
     const f = open();
-    const modal = f.componentInstance;
-    modal.stars.set(4);
-    modal.text.set('мій відгук');
+    const form = f.componentInstance;
+    form.stars.set(4);
+    form.text.set('мій відгук');
     expect(f.nativeElement.querySelector('#rv-nick')).toBeNull();
     f.nativeElement.querySelector('.send').click();
     expect(ui.loginOpen()).toBe(true);
@@ -52,8 +52,8 @@ describe('ReviewModalComponent', () => {
     req.flush({error:{code:'unauthenticated'}},{status:401,statusText:'Unauthorized'});
     expect(ui.loginOpen()).toBe(true);
     expect(auth.me()).toBeNull();
-    expect(modal.text()).toBe('мій відгук');
-    expect(modal.stars()).toBe(4);
+    expect(form.text()).toBe('мій відгук');
+    expect(form.stars()).toBe(4);
   });
 
   it('requires stars before sending', () => {
@@ -64,44 +64,35 @@ describe('ReviewModalComponent', () => {
     http.expectNone(() => true);
   });
 
-  it('autocompletes only open places', () => {
-    const f = open(null);
-    f.componentInstance.query.set('ша');
+  it('starts with the stars chosen before it opened and tells the character about every change', () => {
+    const seen: number[] = [];
+    const f = TestBed.createComponent(ReviewFormComponent);
+    f.componentInstance.starsChange.subscribe(n => seen.push(n));
+    f.componentRef.setInput('place', place(2, 'Doner'));
+    f.componentRef.setInput('initial', 4);
     f.detectChanges();
-    expect(f.componentInstance.suggestions().map((p) => p.id)).toEqual([1]);
+    f.componentInstance.choose(2);
+    expect(seen).toEqual([4, 2]);
   });
 
-  it('forgets the preselected place as soon as another one is typed', () => {
-    const f = open(2);
-    f.componentInstance.onQuery('Шаурма');
-    f.componentInstance.stars.set(5);
+  it('keeps an unsent draft when the card is closed and opened again', () => {
+    const first = open();
+    first.componentInstance.choose(3);
+    first.componentInstance.text.set('соусу мало');
+    first.detectChanges();
+    first.destroy();
+    expect(open(place(5, 'Інший')).componentInstance.text()).toBe('');
+    const again = open().componentInstance;
+    expect(again.text()).toBe('соусу мало');
+    expect(again.stars()).toBe(3);
+  });
+
+  it('does not send a rating for a closed place', () => {
+    const f = open(place(12, 'Патона', 'dead'), 5);
     f.nativeElement.querySelector('.send').click();
     f.detectChanges();
     http.expectNone(() => true);
-    expect(f.nativeElement.querySelector('.err').textContent).toContain('Вибери заклад');
-  });
-
-  it('lists every branch with its street and lets the keyboard pick one', () => {
-    const f = open(null);
-    const branches = Array.from({ length: 9 }, (_, i) => ({ ...place(20 + i, 'Я люблю кебаб'), address: `вулиця Зелена, ${i + 1}, Львів, Львівська область, Україна, 79000` }));
-    f.componentRef.setInput('places', branches);
-    f.componentInstance.onQuery('люблю');
-    f.detectChanges();
-    const options = [...f.nativeElement.querySelectorAll('.sug button')] as HTMLButtonElement[];
-    expect(options).toHaveLength(9);
-    expect(options[8]!.textContent).toContain('вулиця Зелена, 9');
-    options[8]!.click();
-    f.detectChanges();
-    expect(f.componentInstance.selected()?.id).toBe(28);
-    expect(f.nativeElement.querySelector('.sug')).toBeNull();
-    expect(f.nativeElement.querySelector('.picked').textContent).toContain('вулиця Зелена, 9');
-  });
-
-  it('finds a branch by its street', () => {
-    const f = open(null);
-    f.componentRef.setInput('places', [{ ...place(31, 'Doner'), address: 'вулиця Галицька, 15' }, { ...place(32, 'Doner'), address: 'вулиця Зелена, 2' }]);
-    f.componentInstance.onQuery('doner зелена');
-    expect(f.componentInstance.suggestions().map((p) => p.id)).toEqual([32]);
+    expect(f.nativeElement.querySelector('.err').textContent).toContain('не працює');
   });
 
   it('posts the review and reports a cooldown in days', () => {

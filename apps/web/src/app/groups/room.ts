@@ -1,6 +1,6 @@
 import { LauncherActivity } from '../nav/launcher-activity';
 import { ChatPoll } from '../core/chat-poll';
-import { Component, ChangeDetectionStrategy, computed, signal, input, inject, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, linkedSignal, signal, input, inject, effect, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -62,7 +62,12 @@ export class RoomPanel {
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
   readonly data = signal<Activity | null>(null);
-  readonly text = signal('');
+  /** An unsent message stays with its own group. */
+  private readonly drafts = new Map<string, string>();
+  readonly text = linkedSignal<string, string>({ source: () => this.group(), computation: (id, last) => {
+    if (last) this.drafts.set(last.source, last.value);
+    return this.drafts.get(id) ?? '';
+  } });
   readonly title = signal('');
   readonly when = signal('');
   readonly place = signal(0);
@@ -79,7 +84,8 @@ export class RoomPanel {
   readonly busy = signal(false);
   readonly error = signal(false);
   readonly saved = signal(false);
-  readonly start = computed(() => Math.floor(Date.parse(this.when()) / 1000) || 0);
+  /** 0 until a time that is still ahead is chosen. */
+  readonly start = computed(() => { const at = Date.parse(this.when()); return at > Date.now() ? Math.floor(at / 1000) : 0; });
   private http = inject(HttpClient);
   readonly messages = computed(() => [...(this.data()?.messages ?? [])].reverse());
   readonly erase = signal(0);

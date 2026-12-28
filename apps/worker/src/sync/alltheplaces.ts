@@ -2,6 +2,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import {
+  cleanFacts,
   extraSignal,
   foodCategory,
   insideCity,
@@ -131,6 +132,7 @@ export async function selectAllThePlaces(
       category,
       extra,
       datasets: [spider],
+      facts: cleanFacts({ hours: p['opening_hours'], phone: p['phone'], website: p['website'] }),
     });
   }
   return [...hits.values()];

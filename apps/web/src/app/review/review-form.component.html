@@ -1,0 +1,27 @@
+<form *transloco="let t" (submit)="$event.preventDefault(); send()" [attr.aria-label]="t('review.title')">
+  <header>
+    <b>{{ words()[(hover() || stars()) - 1] ?? t('review.rating') }}</b>
+    <button type="button" class="mini" (click)="closed.emit()" [attr.aria-label]="t('layout.close')"><kb-icon name="close" [size]="16" /></button>
+  </header>
+  <div class="stars" role="radiogroup" [attr.aria-label]="t('review.rating') + ' · ' + place().name" (mouseleave)="hover.set(0)">
+    @for (n of [1, 2, 3, 4, 5]; track n) {
+      <button type="button" role="radio" [attr.aria-checked]="stars() === n" [attr.aria-label]="n + ' ★'" [class.on]="(hover() || stars()) >= n"
+        (mouseenter)="hover.set(n)" (click)="choose(n)">★</button>
+    }
+  </div>
+
+  <label for="rv-text">{{ t('review.text') }} <small>{{ text().length }}/{{ maxText }}</small></label>
+  <textarea id="rv-text" class="field" rows="2" [maxLength]="maxText" [placeholder]="t('review.textPh')" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+
+  @if (needsLogin()) {
+    <p class="hint">{{ t('review.signInHint') }}</p>
+  } @else if (!auth.me()) {
+    <input id="rv-nick" name="nickname" class="field" maxlength="24" [attr.aria-label]="t('review.nick')" [placeholder]="t('review.nick') + ' (' + t('review.nickOptional') + ')'"
+      [value]="nickname()" (input)="nickname.set($any($event.target).value)" />
+    <div #turnstile class="ts"></div>
+  }
+
+  <p class="err" role="alert">{{ error() }}</p>
+  <button type="submit" class="chip acc send" [disabled]="sending()">{{ t(needsLogin() ? 'review.signIn' : 'review.send') }}</button>
+  @if (!needsLogin() && !auth.me()) { <p class="hint">{{ t('review.hint') }}</p> }
+</form>

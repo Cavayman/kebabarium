@@ -55,3 +55,6 @@ export function cityName(input:string) {
   return input.normalize('NFC').trim().replace(/\s+/gu,' ').replace(/[’‘ʼ]/gu,"'");
 }
 export const validCity = /^(?=.*\p{L})[\p{L}\p{M}\p{N} .’ʼ'-]{1,80}$/u;
+export * from './place-text';
+export * from './hours';
+export * from './facts';

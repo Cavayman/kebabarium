@@ -7,6 +7,7 @@ export const RADII = [1, 2, 5] as const;
 export type Radius = (typeof RADII)[number];
 const MIN_RESULTS = 3;
 const WALK_M_PER_MIN = 80;
+export const walkMinutes = (distanceM: number): number => Math.max(1, Math.round(distanceM / WALK_M_PER_MIN));
 
 export function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
@@ -28,7 +29,7 @@ export async function findNear(db: D1Database, point: { lat: number; lng: number
     .filter((p) => p.row.status === 'open')
     .map((p) => {
       const distanceM = Math.round(haversineM(point, p.row));
-      return { ...p.summary, distanceM, walkMin: Math.max(1, Math.round(distanceM / WALK_M_PER_MIN)) };
+      return { ...p.summary, distanceM, walkMin: walkMinutes(distanceM) };
     });
   const within = (km: number) =>
     all

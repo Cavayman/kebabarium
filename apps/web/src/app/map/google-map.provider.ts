@@ -43,7 +43,7 @@ export class GoogleMapProvider implements MapProvider {
       clickableIcons: false,
       gestureHandling: 'greedy',
       keyboardShortcuts: true,
-      backgroundColor: '#0a0a0c',
+      backgroundColor: '#41344f',
     });
     const fire = () => this.moveCbs.forEach(cb => cb());
     const overlay = this.overlay = new OverlayView();
@@ -98,7 +98,9 @@ export class GoogleMapProvider implements MapProvider {
   columnHeightPx(): number { return 0; }
   onPlaceClick(): void {}
 
-  async flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
+  center(): LngLat { return this.map.getCenter()!.toJSON(); }
+
+  async flyTo(c: LngLat, zoom: number, pitch?: number, ms = 1600): Promise<void> {
     const flight = ++this.flight;
     if (!this.vector()) {
       this.map.setZoom(Math.round(zoom + 1));
@@ -110,7 +112,7 @@ export class GoogleMapProvider implements MapProvider {
     await new Promise<void>((resolve) => {
       const step = (now: number) => {
         if (flight !== this.flight) return resolve();
-        const k = easeInOut(Math.min(1, (now - start) / 1600));
+        const k = easeInOut(Math.min(1, (now - start) / Math.max(1, ms)));
         this.map.moveCamera({
           center: { lat: from.lat + (c.lat - from.lat) * k, lng: from.lng + (c.lng - from.lng) * k },
           zoom: from.zoom + (zoom + 1 - from.zoom) * k,
