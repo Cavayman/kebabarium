@@ -1,13 +1,14 @@
 import {ActivatedRoute} from '@angular/router';
-import { ChangeDetectionStrategy, Component, inject, input, numberAttribute, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, numberAttribute, signal, viewChild } from '@angular/core';
 import { PageHeader } from '../../nav/page-header';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import type { PlaceDetail, PlaceSummary } from '@kebabarium/shared';
+import { placeHeading, placeTown, type PlaceDetail, type PlaceSummary } from '@kebabarium/shared';
 import { PlaceCardComponent } from '../../place/place-card.component';
 import { ReviewModalComponent } from '../../review/review-modal.component';
 import { ToastService } from '../../ui/toast';
-import { ConfigStore } from '../../core/config.store';
+import { ConfigStore, localizedCity } from '../../core/config.store';
 
 /** /:city/place/:id — the full card with all reviews and move history. */
 @Component({
@@ -30,9 +31,19 @@ import { ConfigStore } from '../../core/config.store';
   `,
 })
 export class PlacePage {
+  private readonly cfg = inject(ConfigStore);
   constructor() {
     // A direct place link can open the login dialog without visiting the map first.
-    void inject(ConfigStore).load();
+    void this.cfg.load();
+    // The same title the server sends, so it survives the page starting up.
+    effect(() => {
+      const place = this.place();
+      if (!place) return;
+      const lang = this.lang();
+      const city = this.cfg.cities().find(c => c.slug === this.city());
+      this.title.setTitle([placeHeading(place), city && placeTown(place.address, city, localizedCity(city, lang))].filter(Boolean).join(' · ')
+        + (lang === 'uk' ? ' | Кебабаріум' : ' | Kebabarium'));
+    });
   }
 
   readonly city = input.required<string>();
@@ -43,10 +54,10 @@ export class PlacePage {
   private readonly title = inject(Title);
   private readonly toast = inject(ToastService);
   private readonly t = inject(TranslocoService);
+  private readonly lang = toSignal(this.t.langChanges$, { initialValue: this.t.getActiveLang() });
 
   onLoaded(d: PlaceDetail): void {
     this.place.set(d);
-    this.title.setTitle(`${d.name} · ${this.t.getActiveLang()==='uk'?'Кебабаріум':'Kebabarium'}`);
   }
 
   onReviewed(status: 'published' | 'pending'): void {

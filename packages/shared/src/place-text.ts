@@ -29,6 +29,18 @@ export function addressTown(full: string | null | undefined): string | null {
   return town && !/\d/.test(town) ? town : null;
 }
 
+/** The town to show for a place: the city's own label, unless the address says it is a suburb. */
+export function placeTown(address: string | null | undefined, city: { name: string; nameEn?: string | null }, label: string): string {
+  const written = addressTown(address);
+  const plain = (s: string | null | undefined) => s?.replace(/['’ʼ]/g, '').toLowerCase();
+  return !written || plain(city.name) === plain(written) || plain(city.nameEn) === plain(written) ? label : written;
+}
+
+/** Name with the street: branches of one chain are told apart by it. */
+export function placeHeading(place: { name: string; address: string | null }): string {
+  return [place.name, shortAddress(place.address)].filter(Boolean).join(', ');
+}
+
 /** Every word of the query must occur in the name, address or district. */
 export function matchesPlace(place: Pick<PlaceSummary, 'name' | 'address' | 'district'>, query: string): boolean {
   const text = [place.name, place.address, place.district].join(' ').toLowerCase();

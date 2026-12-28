@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { addressTown, routeUrl, shortAddress, parseHours, weekRows, type PlaceFacts } from '@kebabarium/shared';
+import { placeHeading, placeTown, routeUrl, shortAddress, parseHours, weekRows, type PlaceFacts } from '@kebabarium/shared';
 import type { AppEnv } from './env';
 import { mergeFacts, SOURCE_SELECT, type SourceRow } from './services/facts';
 import { haversineM } from './services/geo';
@@ -128,16 +128,14 @@ function placePage(spot:Spot,rows:Spot[],city:CityMeta,language:'uk'|'pl',image:
   const w=words[language];
   const street=shortAddress(spot.address);
   // A suburb on the Lviv map must not be presented as Lviv.
-  const written=addressTown(spot.address);
-  const same=(a:string|null)=>a?.replace(/['’ʼ]/g,'').toLowerCase()===written?.replace(/['’ʼ]/g,'').toLowerCase();
-  const town=!written||same(city.name)||same(city.nameEn)?label(city):written;
+  const town=placeTown(spot.address,city,label(city));
   const place=[street,town].filter(Boolean).join(', ');
-  const heading=spot.name+(street?', '+street:'');
+  const heading=placeHeading(spot);
   const at=spot.lat!=null&&spot.lng!=null?{lat:spot.lat,lng:spot.lng}:null;
   const others=!at?[]:rows.filter(p=>p.slug===spot.slug&&p.status==='open'&&p.id!==spot.id&&p.lat!=null&&p.lng!=null)
     .map(p=>({p,distance:Math.round(haversineM(at,{lat:p.lat!,lng:p.lng!}))})).sort((a,b)=>a.distance-b.distance);
   const list=(title:string,items:typeof others)=>items.length?'<h2>'+title+'</h2><ul>'+items.map(({p,distance})=>
-    '<li><a href="'+path(p)+'">'+escape([p.name,shortAddress(p.address)].filter(Boolean).join(', '))+'</a> · '+distance+' '+w.m+'</li>').join('')+'</ul>':'';
+    '<li><a href="'+path(p)+'">'+escape(placeHeading(p))+'</a> · '+distance+' '+w.m+'</li>').join('')+'</ul>':'';
   const week=parseHours(spot.facts?.hours);
   const day=(from:number,to:number)=>w.days[from]+(to>from?'–'+w.days[to]:'');
   const {phone,website,social}=spot.facts??{};
