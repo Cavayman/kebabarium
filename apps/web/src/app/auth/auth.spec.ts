@@ -27,7 +27,9 @@ describe('AccountComponent', () => {
   it('opens sign-in outside the navbar (no overlay inside the transformed/blurred pill)', () => {
     const f = TestBed.createComponent(AccountComponent);
     f.detectChanges();
-    (f.nativeElement.querySelector('.chip') as HTMLElement).click();
+    f.nativeElement.querySelector('.avatar').click();
+    f.detectChanges();
+    f.nativeElement.querySelector('.login').click();
     f.detectChanges();
     expect(TestBed.inject(AuthUiStore).loginOpen()).toBe(true);
     expect(f.nativeElement.querySelector('.bg')).toBeNull();

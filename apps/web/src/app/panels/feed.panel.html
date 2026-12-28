@@ -1,6 +1,6 @@
 <ng-container *transloco="let t">
-  <kb-glass-panel class="feed" panelId="feed" icon="chat" [title]="t('feed.title')" [closeLabel]="t('layout.collapse')">
-    <span panel-extra class="live"><i></i>{{ t('feed.live') }}</span>
+  <kb-glass-panel class="tall" panelId="feed" [title]="t('nav.friends')">
+    <kb-talk-tabs panel-extra />
     <div class="seg" role="tablist">
       @for (f of filters; track f) {
         <button type="button" role="tab" [class.on]="filter() === f" [attr.aria-selected]="filter() === f" (click)="filter.set(f)">{{ t('feed.' + f) }}</button>

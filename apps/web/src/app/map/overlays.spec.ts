@@ -3,16 +3,16 @@ import { dropEmoji } from './emoji-drop';
 import { FakeMapProvider } from './testing';
 
 describe('Radar overlay', () => {
-  it('reveals up to six real scores and clears them before another search', () => {
+  it('reveals up to six real ratings and clears them before another search', () => {
     vi.useFakeTimers();
     try {
       const host = document.createElement('div');
       const radar = new Radar(new FakeMapProvider(), host);
       const center = {lat: 49.83, lng: 24.02};
       radar.show(center, 1);
-      radar.reveal(Array.from({length: 8}, (_,id) => ({...center,id,score: id ? null : 4.8,distanceM: id*100})));
+      radar.reveal(Array.from({length: 8}, (_,id) => ({...center,id,googleRating: id ? null : 4.8,distanceM: id*100})));
       expect(host.querySelectorAll('.radar-hit').length).toBe(6);
-      expect(host.querySelector('.radar-hit b')?.textContent).toBe('★ 4.8');
+      expect(host.querySelector('.radar-hit b')?.textContent).toBe('★ 4,8');
       radar.finish();
       vi.advanceTimersByTime(1800);
       expect(host.querySelector('.radar')).toBeNull();

@@ -7,6 +7,7 @@ import type { Subscription } from 'rxjs';
 import { AuthStore } from '../auth/auth.store';
 import { ApiService } from '../core/api.service';
 import { GlassPanelComponent } from '../ui/glass-panel.component';
+import { TalkTabs } from './talk-tabs.component';
 import { IconComponent } from '../ui/icon.component';
 import { asTimeLang, reviewTime } from '../ui/time';
 
@@ -18,7 +19,7 @@ const KNOWN_ERRORS = ['chat_cooldown', 'rate_limited', 'links_not_allowed', 'nic
 /** The city's chat room: everyone reads, signed-in people with a public name write. Polls for new messages. */
 @Component({
   selector: 'kb-chat-panel',
-  imports: [GlassPanelComponent, IconComponent, RouterLink, TranslocoDirective],
+  imports: [TalkTabs, GlassPanelComponent, IconComponent, RouterLink, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chat.panel.html',
   styleUrl: './chat.panel.scss',

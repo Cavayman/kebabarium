@@ -14,7 +14,7 @@ import { layoutMarkers, markerOrder } from './markers';
 const city: City = { id: 1, slug: 'lviv', name: 'Львів', nameEn: 'Lviv', center: { lat: 49.832, lng: 24.022 }, zoom: 12.4, bbox: [23.9, 49.76, 24.13, 49.9], spots: 2 };
 const place = (id: number, score: number | null, extra: Partial<PlaceSummary> = {}): PlaceSummary => ({
   id, name: `P${id}`, lat: 49.83 + id * 0.01, lng: 24.02, district: null, address: null, status: 'open', deadReason: null, movedToPlaceId: null,
-  chainId: null, chainName: null, logoUrl: null, score, ourScore: null, ourCount: 0, googleRating: null, googleRatingCount: null,
+  chainId: null, chainName: null, logoUrl: null, score, ourScore: score, ourCount: 1, googleRating: null, googleRatingCount: null,
   googleAttribution: false, reviewCount: 0, ...extra,
 });
 
@@ -121,9 +121,9 @@ describe('MapComponent', () => {
     fixture.componentRef.setInput('columns',true);
     fixture.detectChanges();
     perspective.mockClear();
-    await fixture.componentInstance.skyline(place(1,4.8));
+    await fixture.componentInstance.focus(place(1,4.8),0,0);
     fixture.detectChanges();
-    expect(fake.z).toBe(17.25);
+    expect(fake.z).toBe(15.5);
     expect(perspective).not.toHaveBeenCalled();
   });
 
@@ -227,11 +227,9 @@ describe('MapComponent', () => {
     expect(fixture.componentInstance.proximity()).toBe(1);
     fixture.componentRef.setInput('places', [place(118,4.9,{rank:1,lat:49.86}),place(49,4.8,{rank:2,lat:49.862})]);
     fixture.detectChanges();
-    expect(button.textContent).not.toContain('+1');
-    expect([...button.querySelectorAll('.platter b')].map((b:HTMLElement)=>b.textContent)).toEqual(['4.9','4.8']);
-    const figures=fixture.componentInstance.figures();
-    expect(figures.map(a=>a.place.id)).toEqual([118,49]);
-    expect(figures[0]!.x).toBeLessThan(figures[1]!.x);
+    expect(button.querySelector('.tagline').textContent).toContain('+1');
+    // The champion stands alone in front of its neighbours.
+    expect(fixture.componentInstance.figures().map(a=>a.place.id)).toEqual([118]);
     button.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.picker()?.items.map(p => p.id)).toEqual([118,49]);
@@ -247,8 +245,8 @@ describe('MapComponent', () => {
     fixture.componentRef.setInput('places',rows);
     fixture.componentRef.setInput('dimmed',new Set([1,2]));
     fixture.detectChanges();
-    expect(fixture.componentInstance.figures().map(a=>a.place.id)).toEqual([4,3,5]);
-    expect(fixture.nativeElement.querySelector('.crowd').textContent.trim()).toBe('5');
+    expect(fixture.componentInstance.figures().map(a=>a.place.id)).toEqual([3,4,5]);
+    expect(fixture.nativeElement.querySelector('.pill').textContent.trim()).toBe('5');
     const picked=vi.fn();
     fixture.componentInstance.placeClick.subscribe(picked);
     fake.clickMap({lat:49.865,lng:24.02});
@@ -285,39 +283,42 @@ describe('MapComponent', () => {
     expect(mapSpy).toHaveBeenCalledWith({ lat: 1, lng: 2 });
   });
 
-  it('labels the top three scored spots', () => {
-    fixture.componentInstance.refreshLabels();
-    const labels = [...fixture.nativeElement.querySelectorAll('.tag')].map((e: HTMLElement) => e.textContent?.trim());
-    expect(labels).toEqual(['4.8 P1', '3.1 P2']);
-  });
-
-  it('labels the top three of the ranking, not the three highest raw scores', async () => {
+  it('names only the champion and shows other ratings with their own numbers', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, { clientWidth: { value: 1200 }, clientHeight: { value: 2000 } });
+    fixture.componentRef.setInput('quip', 'Спробуєш відібрати?');
     fixture.componentRef.setInput('places', [
-      place(1, 5.0, { rank: 3 }),
-      place(2, 4.7, { rank: 1 }),
-      place(4, 4.8, { rank: 2 }),
-      place(5, 5.0, { rank: 4 }),
-      place(6, null, { rank: null }),
+      place(4, 4.7, { rank: 1, lat: 49.92, lng: 24.05, googleRating: 4.9, googleRatingCount: 800 }),
+      place(5, 5, { rank: 2, lat: 49.97, lng: 24.05 }),
     ]);
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.componentInstance.refreshLabels();
-    fixture.detectChanges();
-    const labels = [...fixture.nativeElement.querySelectorAll('.tag')].map((e: HTMLElement) => e.textContent?.trim());
-    expect(labels).toEqual(['4.7 P2', '4.8 P4', '5.0 P1']);
-    const clicked = vi.fn();
-    fixture.componentInstance.placeClick.subscribe(clicked);
-    fixture.nativeElement.querySelector('.kb-crown').click();
-    expect(clicked).toHaveBeenCalledWith(2);
+    expect(fixture.nativeElement.querySelectorAll('.tagline')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.tagline').textContent).toContain('P4 ★ 4,9 Google');
+    expect(fixture.nativeElement.querySelector('.pill').textContent).toContain('5,0');
+    expect(fixture.nativeElement.querySelector('.kb-quip').textContent).toBe('Спробуєш відібрати?');
+  });
 
-    fixture.componentRef.setInput('places', [place(4, 4.8, { rank: 1 }), place(2, 4.7, { rank: 2 })]);
+  it('numbers the places of the top instead of naming the champion', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, { clientWidth: { value: 1200 }, clientHeight: { value: 2000 } });
+    fixture.componentRef.setInput('numbered', true);
+    fixture.componentRef.setInput('places', [place(4, 4.7, { rank: 1, lat: 49.92 }), place(5, 5, { rank: 2, lat: 49.97 })]);
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.componentInstance.refreshLabels();
+    expect([...fixture.nativeElement.querySelectorAll('.tagline')].map((e: HTMLElement) => e.textContent!.trim())).toEqual(['№ 1 ★ 4,7', '№ 2 ★ 5,0']);
+  });
+
+  it('moves the open place from the map to its card and leaves its name on the ground', () => {
+    const el = fixture.nativeElement.querySelector('.kb-map-canvas');
+    Object.defineProperties(el, { clientWidth: { value: 1200 }, clientHeight: { value: 2000 } });
+    fixture.componentRef.setInput('places', [place(4, 4.7, { lat: 49.92 }), place(5, 5, { lat: 49.97 })]);
+    fixture.componentRef.setInput('selected', 4);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.kb-crown')).toHaveLength(1);
-    fixture.nativeElement.querySelector('.kb-crown').click();
-    expect(clicked).toHaveBeenLastCalledWith(4);
+    expect(fixture.componentInstance.ninjas().map(n => n.place.id)).toEqual([5]);
+    expect(fixture.nativeElement.querySelector('.tag.here').textContent.trim()).toBe('P4');
+    fixture.componentRef.setInput('selected', null);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.ninjas()).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.tag.here')).toBeNull();
   });
 
   describe('places at one spot', () => {
@@ -333,9 +334,8 @@ describe('MapComponent', () => {
     });
 
     it('draws them apart on a plate around the real spot', () => {
-      const drawn = court().slice(1).map(p=>fixture.componentInstance.projectPlace(p));
-      expect(new Set(drawn.map(p=>JSON.stringify(p))).size).toBe(3);
-      expect(fixture.componentInstance.projectPlace(court()[0]!)).toEqual(fake.project(court()[0]!));
+      fixture.componentInstance.refreshLabels();
+      expect(new Set(fixture.componentInstance.figures().map(a => a.x + ' ' + a.y)).size).toBe(fixture.componentInstance.figures().length);
       expect(fake.plates).toHaveLength(1);
       expect(fake.plates[0]!.center.lat).toBeCloseTo(at.lat, 4);
     });
@@ -375,11 +375,6 @@ describe('MapComponent', () => {
       fixture.detectChanges();
       expect(spy).toHaveBeenCalledWith(10);
       expect(fixture.nativeElement.querySelector('.kb-pick')).toBeNull();
-    });
-
-    it('anchors cards and labels at the drawn column, not the shared spot', () => {
-      const real = court()[1]!;
-      expect(fixture.componentInstance.projectPlace(real)).not.toEqual(fake.project(real));
     });
   });
 

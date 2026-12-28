@@ -1,117 +1,103 @@
-<article class="card" [class.glass]="!embedded()" [class.embedded]="embedded()" [class.full]="full()" *transloco="let t" [attr.role]="full() || embedded() ? null : 'dialog'" [attr.aria-label]="detail()?.name">
-  @if (!full() && !embedded()) {
-    <button type="button" class="mini close" (click)="closed.emit()" [attr.aria-label]="t('layout.close')"><kb-icon name="close" [size]="13" /></button>
+<ng-container *transloco="let t">
+  @if (place(); as p) {
+    <kb-place-hero [place]="p" [stars]="mood()" />
   }
-  @if (detail(); as d) {
-    <header class="row">
-      <kb-logo-tile [id]="d.id" [name]="d.name" [url]="d.logoUrl" [dead]="d.status === 'dead'" />
-      <div class="hd">
-        @if (champion()) {
-          <div class="royal"><img src="/crown.svg" width="20" alt="">{{ t('lb.champion') }}</div>
-        }
-        @if (full()) { <h1>{{ d.name }}</h1> } @else { <h3>{{ d.name }}</h3> }
-        @if (d.address) { <div class="address">{{ address(d.address) }}</div> }
-        <div class="sub">
-          @if (d.chainName) {
-            {{ t('card.chain', { chain: d.chainName, spots: spots(d.chainSpots) }) }}
-          } @else {
-            {{ t('card.independent') }}
-          }
-          · {{ reviews(d.reviewCount) }}
-        </div>
-      </div>
-    </header>
-
-    <div class="status" [class.ok]="d.status === 'open'" [class.bad]="d.status === 'dead'">
-      ●
-      @switch (d.status) {
-        @case ('open') { {{ t('card.open') }} }
-        @case ('closed_temp') { {{ t('card.closedTemp') }} }
-        @default {
-          @if (d.movedTo) { {{ t('card.movedTo', { name: d.movedTo.name }) }} } @else { {{ t('card.dead') }} }
-        }
-      }
-    </div>
-    @if (d.status === 'open') { <kb-place-facts [facts]="d.facts" [country]="country()" /> }
-
-    <div class="scores">
-      <div class="sc ours"><b>★ {{ d.ourScore?.toFixed(1) ?? '—' }}</b><span>{{ t('card.ours') }} · {{ d.ourCount || t('card.noScore') }}</span></div>
-      <div class="sc"><b>{{ d.googleRating?.toFixed(1) ?? '—' }}</b><span>{{ t('card.google') }} · {{ d.googleRatingCount || t('card.noScore') }}</span></div>
-    </div>
-
-    <div class="cta">
-      @if (d.status !== 'dead') {
-        <button type="button" class="chip acc rate" (click)="rate.emit(d.id)">{{ t('card.rate') }}</button>
-      }
-      <a class="chip" [href]="routeUrl(d)" target="_blank" rel="noopener noreferrer"><kb-icon name="nav" [size]="14" />{{ t('card.route') }}</a>
-      <a class="chip" routerLink="/groups" [queryParams]="{city:city(),place:d.id}"><kb-icon name="users" [size]="14"/>{{ t('groups.toGroup') }}</a>
-      @if(d.status==='open'){<a class="chip" routerLink="/cut" [queryParams]="{city:city(),stamp:d.id}">✦ {{t('groups.stamp')}}</a>}
-      @if (!full()) {
-        <a class="chip more" [routerLink]="['/', city(), 'place', d.id]">{{ t('card.more') }}</a>
-      }
-    </div>
-
-    @if (full()) {
-      <div class="review-heading">
-        <strong>{{ t('card.available') }} · {{ d.reviews.length }}{{ d.hasMoreReviews ? '+' : '' }}</strong>
-        @if (d.googleMapsUrl && d.googleAttribution) {
-          <a [href]="d.googleMapsUrl" target="_blank" rel="noopener noreferrer">{{ t('card.googleReviews') }}</a>
-        }
-      </div>
+  <div class="edge">
+    @if (entry()) {
+      <button type="button" class="chip glass" (click)="closed.emit()">← {{ cityName() }}</button>
+    } @else {
+      <button type="button" class="round glass" (click)="closed.emit()" [attr.aria-label]="t('layout.close')"><kb-icon name="close" [size]="18" /></button>
     }
-    <div class="revs">
-      @for (r of d.reviews; track r.id) {
-        <div class="rv">
-          <div class="h">
-            <span>
-              @if (r.source === 'google' && r.authorUrl) {
-                <a [href]="r.authorUrl" target="_blank" rel="noopener noreferrer nofollow"><b>{{ r.author }}</b></a>
-              } @else {
-                <b>{{ r.author }}</b>
-              }
-              <span class="src" [class]="'src src-' + r.source">{{ r.source === 'ours' ? t('feed.badgeOurs') : t('card.googleBadge') }}</span>
-              <span class="st">{{ stars(r.stars) }}</span>
-            </span>
-            @if (r.ownPending) {
-              <span class="when">{{ t('feed.pending') }}</span>
-            } @else {
-              @let w = when(r.createdAt);
-              <time class="when" [attr.datetime]="r.createdAt" [title]="w.full">{{ w.short }}</time>
-            }
-          </div>
-          @if (r.text) {
-            <p>{{ r.text }}</p>
+    @if (place()) {
+      <button type="button" class="round glass" (click)="share()" [attr.aria-label]="t('card.share')"><kb-icon name="share" [size]="18" /></button>
+    }
+  </div>
+  <article class="card glass" role="region" [attr.aria-label]="place()?.name" [attr.aria-busy]="!detail() && !error()">
+    @if (place(); as p) {
+      @if (champion()) { <p class="royal"><img src="/crown.svg" width="18" alt="">{{ t('lb.champion') }}</p> }
+      <h1>{{ p.name }}</h1>
+      <p class="address">{{ address() }}</p>
+      @if (p.status === 'open') {
+        @if (detail(); as d) { <kb-place-facts [facts]="d.facts" [country]="cityInfo()?.country" /> } @else { <i class="bone line"></i> }
+      } @else {
+        <p class="status" [class.bad]="p.status === 'dead'">
+          @if (p.status === 'closed_temp') { {{ t('card.closedTemp') }} }
+          @else if (detail()?.movedTo; as to) { {{ t('card.movedTo', { name: to.name }) }} }
+          @else { {{ t('card.dead') }} }
+        </p>
+        @if (detail()?.movedTo; as to) { <button type="button" class="chip" (click)="pick.emit(to.id)">{{ to.name }} →</button> }
+      }
+
+      @if (p.status !== 'dead') {
+        <div class="cta">
+          <a class="chip acc go" [href]="routeUrl(p)" target="_blank" rel="noopener noreferrer" (click)="visits.going(p, city())"><kb-icon name="nav" [size]="18" />{{ t('card.route') }}</a>
+          <button type="button" class="chip rate" [attr.aria-expanded]="rating() !== null" (click)="rating.set(rating() === null ? 0 : null)"><kb-icon name="star" [size]="18" />{{ t('card.rate') }}</button>
+        </div>
+      }
+      @if (rating() !== null && p.status !== 'dead') {
+        <kb-review-form [place]="p" [initial]="rating()!" (starsChange)="stars.set($event)" (closed)="rating.set(null)" (submitted)="onRated($event)" />
+      }
+
+      <dl class="scores">
+        <div><dt>Google</dt><dd>
+          @if (p.googleRating != null) { <b>{{ score(p.googleRating) }}</b> <span>{{ ratings(p.googleRatingCount) }}</span> } @else { <span>{{ t('card.noScore') }}</span> }
+        </dd></div>
+        <div class="ours"><dt>{{ t('card.ours') }}</dt><dd>
+          @if (p.ourScore != null) { <b>{{ score(p.ourScore) }}</b> <span>{{ ratings(p.ourCount) }}</span> } @else { <span>{{ t('card.first') }}</span> }
+        </dd></div>
+      </dl>
+
+      <div class="heading">
+        <h2>{{ t('card.reviews') }}</h2>
+        @if (detail()?.googleMapsUrl; as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">{{ t('card.googleReviews') }}</a> }
+      </div>
+      @if (detail(); as d) {
+        <div class="revs">
+          @for (r of d.reviews; track r.id) {
+            <div class="rv" [class.own]="r.ownPending">
+              <div class="h">
+                @if (r.stars) { <span class="st" role="img" [attr.aria-label]="r.stars + ' / 5'">{{ '★'.repeat(r.stars) }}<i>{{ '★'.repeat(5 - r.stars) }}</i></span> }
+                @if (r.source === 'google' && r.authorUrl) {
+                  <a [href]="r.authorUrl" target="_blank" rel="noopener noreferrer nofollow"><b>{{ r.author }}</b></a>
+                } @else { <b>{{ r.author }}</b> }
+                <span class="src" [class]="'src src-' + r.source">{{ r.source === 'ours' ? t('feed.badgeOurs') : t('card.googleBadge') }}</span>
+                @if (r.ownPending) { <span class="when">{{ t('card.ownPending') }}</span> }
+                @else { @let w = when(r.createdAt); <time class="when" [attr.datetime]="r.createdAt" [title]="w.full">{{ w.short }}</time> }
+              </div>
+              @if (r.text) { <p>{{ r.text }}</p> }
+            </div>
+          } @empty {
+            <p class="none">{{ t(p.googleRatingCount || p.ourCount ? 'card.noTexts' : 'card.noReviews') }}</p>
           }
         </div>
-      } @empty {
-        <p class="none">{{ t('card.noReviews') }}</p>
+        @if (d.hasMoreReviews) {
+          <button class="chip next" type="button" [disabled]="loadingNext()" (click)="loadNext(d)">
+            {{ t(loadingNext() ? 'common.loading' : nextFailed() ? 'common.retry' : 'card.nextReviews') }}
+          </button>
+        }
+        @if (d.nearby.length) { <kb-place-links [heading]="t('card.nearby')" [places]="d.nearby" [city]="city()" (pick)="pick.emit($event)" /> }
+        @if (d.branches.length) { <kb-place-links [heading]="t('card.branches')" [places]="d.branches" [city]="city()" (pick)="pick.emit($event)" /> }
+        <kb-place-facts part="contacts" [facts]="d.facts" />
+        <div class="more">
+          <a class="chip" routerLink="/groups" [queryParams]="{ city: city(), place: d.id }"><kb-icon name="users" [size]="16" />{{ t('groups.toGroup') }}</a>
+          @if (d.status === 'open') { <a class="chip" routerLink="/cut" [queryParams]="{ city: city(), stamp: d.id }"><kb-icon name="book" [size]="16" />{{ t('groups.stamp') }}</a> }
+        </div>
+        @for (m of d.movedFrom; track m.id) { <p class="none">{{ t('card.movedFrom', { name: m.address ?? m.name }) }}</p> }
+      } @else if (error()) {
+        <p class="none" role="alert">{{ t('card.reviewsFailed') }}</p>
+        <button class="chip" type="button" (click)="refresh()">{{ t('common.retry') }}</button>
+      } @else {
+        <i class="bone"></i><i class="bone"></i>
       }
-    </div>
-
-    @if ((full() || embedded()) && d.hasMoreReviews) {
-      <button class="chip" type="button" [disabled]="loadingNext()" (click)="loadNext(d)">
-        {{ t(loadingNext() ? 'common.loading' : nextFailed() ? 'common.retry' : 'card.nextReviews') }}
-      </button>
+    } @else if (error() === 'missing') {
+      <p role="alert">{{ t('card.missing') }}</p>
+      <button type="button" class="chip" (click)="closed.emit()">{{ t('notFound.back') }}</button>
+    } @else if (error()) {
+      <p role="alert">{{ t('review.errNetwork') }}</p>
+      <button class="chip" type="button" (click)="refresh()">{{ t('common.retry') }}</button>
+    } @else {
+      <i class="bone title"></i><i class="bone line"></i><i class="bone"></i>
+      <span class="visually-hidden" role="status">{{ t('common.loading') }}</span>
     }
-
-    @if (d.nearby.length) {
-      <kb-place-links [heading]="t('card.nearby')" [places]="d.nearby" [city]="city()" [inPlace]="!full()" (pick)="pick.emit($event)" />
-    }
-    @if (d.branches.length) {
-      <kb-place-links [heading]="t('card.branches')" [places]="d.branches" [city]="city()" [inPlace]="!full()" (pick)="pick.emit($event)" />
-    }
-
-    @for (m of d.movedFrom; track m.id) {
-      <p class="moved">{{ t('card.movedFrom', { name: m.address ?? m.name }) }}</p>
-    }
-
-  } @else if (error() === 'missing') {
-    <p class="none" role="alert">{{ t('card.missing') }}</p>
-    <a class="chip" [routerLink]="['/', city()]">{{ t('notFound.back') }}</a>
-  } @else if (error()) {
-    <p class="none" role="alert">{{ t('review.errNetwork') }}</p>
-    <button class="chip" type="button" (click)="refresh()">{{t('common.retry')}}</button>
-  } @else {
-    <p class="none">{{ t('common.loading') }}</p>
-  }
-</article>
+  </article>
+</ng-container>

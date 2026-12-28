@@ -37,12 +37,12 @@ import { AuthUiStore } from './auth-ui.store';
       </form>
     </dialog>`,
   styles:`
-    dialog {width:min(380px,94vw);padding:0;max-height:90dvh;border-radius:24px;color:var(--fg);background:#211e25f5;margin:auto}
-    dialog::backdrop {background:#09081099}
+    dialog {width:min(380px,94vw);padding:0;max-height:90dvh;border-radius:24px;color:var(--fg);margin:auto}
+    dialog::backdrop {background:var(--veil)}
     form {padding:22px;display:grid;gap:14px}
     h2,p {margin:0} h2{font:700 18px var(--font-display)} p,label,.quiet{font-size:13px;color:#e3dce3}
     .field {display:block;width:100%;margin-top:5px;font-size:16px;color-scheme:dark}
-    option {background:#211e25} div {display:flex;justify-content:space-between}
+    option {background:var(--solid)} div {display:flex;justify-content:space-between}
     .quiet {background:none;border:0;cursor:pointer} .chip {justify-content:center;height:42px}
   `
 })

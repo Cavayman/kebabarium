@@ -1,13 +1,16 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ratingColor, type FeedItem } from '@kebabarium/shared';
+import type { FeedItem, LeaderboardRow, PlaceSummary } from '@kebabarium/shared';
 import { provideTestI18n } from '../core/testing';
 import { FeedPanel } from './feed.panel';
 import { LeaderboardPanel } from './leaderboard.panel';
 import { reviewTime } from '../ui/time';
 
-const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+const spot = (id: number, extra: Partial<PlaceSummary> = {}): PlaceSummary => ({
+  id, name: 'На Мангал', lat: 49.83, lng: 24.02, district: 'Галицький', address: `вулиця Зелена, ${id}, Львів, Львівська область, Україна, 79000`, status: 'open', deadReason: null, movedToPlaceId: null,
+  chainId: null, chainName: null, logoUrl: null, score: 4.5, ourScore: null, ourCount: 0, googleRating: 4.8, googleRatingCount: 2096, googleAttribution: true, reviewCount: 2096, ...extra,
+});
 
 describe('panels', () => {
   let http: HttpTestingController;
@@ -18,67 +21,49 @@ describe('panels', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  it('colours leaderboard scores with the rating scale and ellipsises long names', async () => {
+  function top(places: PlaceSummary[]) {
     const f = TestBed.createComponent(LeaderboardPanel);
     f.componentRef.setInput('city', 'lviv');
     f.componentRef.setInput('cityName', 'Львова');
+    f.componentRef.setInput('places', places);
     f.detectChanges();
-    http.expectOne((r) => r.url === '/api/cities/lviv/leaderboard' && r.params.get('kind') === 'spots').flush([
-      { rank: 1, id: 1, name: 'Шаурма на Коновальця з дуже-дуже довгою назвою, яка не влазить', value: 4.8, kind: 'spots' },
-      { rank: 2, id: 2, name: 'Doner біля Ринку', value: 4.6, kind: 'spots' },
-    ]);
-    f.detectChanges();
-    await f.whenStable();
-    const value = f.nativeElement.querySelector('.row .v') as HTMLElement;
-    expect(value.style.color).toBe(rgb(ratingColor(4.8)));
-    expect(f.nativeElement.querySelector('.row .nm').getAttribute('title')).toContain('дуже-дуже');
-    expect(f.nativeElement.querySelector('.rank-1')).not.toBeNull();
-  });
+    return f;
+  }
+  const tab = (f: { nativeElement: HTMLElement }, text: string) => ([...f.nativeElement.querySelectorAll('[role=tab]')] as HTMLElement[]).find(b => b.textContent!.includes(text))!;
 
-  it('shows how many reviews back each top spot', async () => {
-    const f = TestBed.createComponent(LeaderboardPanel);
-    f.componentRef.setInput('city', 'lviv');
-    f.componentRef.setInput('cityName', 'Львова');
-    f.detectChanges();
-    http.expectOne((r) => r.url === '/api/cities/lviv/leaderboard').flush([
-      { rank: 1, id: 1, name: 'Babo Gardens', value: 4.8, kind: 'spots', extra: '2096' },
-    ]);
-    f.detectChanges();
-    await f.whenStable();
-    const n = f.nativeElement.querySelector('.row .n') as HTMLElement;
-    expect(n.textContent!.replace(/\s+/g, ' ').trim()).toBe((2096).toLocaleString('uk').replace(/\s+/g, ' '));
-    expect(n.getAttribute('title')).toBe(`${(2096).toLocaleString('uk')} відгуків`);
-  });
-
-  it('tells branches apart by street and opens one from the keyboard', () => {
-    const f = TestBed.createComponent(LeaderboardPanel);
-    f.componentRef.setInput('city', 'lviv');
-    f.componentRef.setInput('cityName', 'Львова');
-    f.componentRef.setInput('places', [11, 12].map((id, i) => ({ id, name: 'На Мангал', rank: i + 1, score: 4.5, reviewCount: 9, address: `вулиця Зелена, ${id}, Львів, Львівська область, Україна, 79000` })));
+  it('lists the ten best in the server order, with the source and number of ratings', () => {
+    const f = top([...Array.from({ length: 12 }, (_, i) => spot(20 + i, { rank: 12 - i })), spot(50, { rank: null, googleRating: 5 })]);
+    const rows = [...f.nativeElement.querySelectorAll('kb-place-row')] as HTMLElement[];
+    expect(rows).toHaveLength(10);
+    expect(rows.map(r => r.querySelector('.no')!.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect(rows[0]!.textContent).toContain('вулиця Зелена, 31');
+    expect(rows[0]!.textContent).toContain('Король шаурми');
+    expect(rows[1]!.querySelector('.score')!.textContent!.replace(/\s/g, '')).toBe('4,8Google2096');
+    expect(f.nativeElement.querySelector('.why').textContent).toContain('кількість відгуків');
     const picked: number[] = [];
-    f.componentInstance.pick.subscribe((id) => picked.push(id));
-    f.detectChanges();
-    const rows = [...f.nativeElement.querySelectorAll('.row')] as HTMLElement[];
-    expect(rows.map((r) => r.querySelector('.ad')!.textContent)).toEqual(['вулиця Зелена, 11', 'вулиця Зелена, 12']);
+    f.componentInstance.pick.subscribe(id => picked.push(id));
     rows[1]!.querySelector('button')!.click();
-    expect(picked).toEqual([12]);
+    expect(picked).toEqual([30]);
   });
 
-  it('does not present a failed leaderboard as an empty one', () => {
-    const f = TestBed.createComponent(LeaderboardPanel);
-    f.componentRef.setInput('city', 'lviv');
-    f.componentRef.setInput('cityName', 'Львова');
+  it('opens the places of a chain and does not present a failure as an empty list', () => {
+    const f = top([]);
+    tab(f, 'Мережі').click();
     f.detectChanges();
-    const request = () => http.expectOne((r) => r.url === '/api/cities/lviv/leaderboard');
+    const request = () => http.expectOne((r) => r.url === '/api/cities/lviv/leaderboard' && r.params.get('kind') === 'chains');
     request().flush(null, { status: 503, statusText: 'Down' });
     f.detectChanges();
     expect(f.nativeElement.textContent).not.toContain('Ще немає оцінок');
     f.nativeElement.querySelector('[role=alert] button').click();
     f.detectChanges();
-    request().flush([{ rank: 1, id: 1, name: 'Doner', value: 4.8, kind: 'spots' }]);
+    const chain: LeaderboardRow = { rank: 1, id: 7, name: 'Кебаб-Шеф', value: 4.8, kind: 'chains' };
+    request().flush([chain]);
     f.detectChanges();
     expect(f.nativeElement.querySelector('[role=alert]')).toBeNull();
-    expect(f.nativeElement.querySelector('.row').textContent).toContain('Doner');
+    const opened = vi.fn();
+    f.componentInstance.group.subscribe(opened);
+    f.nativeElement.querySelector('button.group').click();
+    expect(opened).toHaveBeenCalledWith(chain);
   });
 
   it('asks the API for Google-only items when the Google filter is chosen', () => {

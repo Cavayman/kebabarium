@@ -11,11 +11,12 @@ import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../auth/auth.store';
 import { ApiService, type MyRatings } from '../../core/api.service';
 import { ToastService } from '../../ui/toast';
+import { NumPipe } from '../../ui/num.pipe';
 
 /** /me — my count, my personal top and my rating timeline (edit/delete). */
 @Component({
   selector: 'kb-me',
-  imports: [PageHeader, RouterLink, TranslocoDirective],
+  imports: [NumPipe, PageHeader, RouterLink, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './me.page.html',
   styleUrl: './me.page.scss',

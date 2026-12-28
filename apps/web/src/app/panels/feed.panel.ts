@@ -4,6 +4,7 @@ import type { FeedItem, ReviewSource } from '@kebabarium/shared';
 import type { Subscription } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { GlassPanelComponent } from '../ui/glass-panel.component';
+import { TalkTabs } from './talk-tabs.component';
 import { asTimeLang, reviewTime } from '../ui/time';
 
 export interface DropEvent {
@@ -21,7 +22,7 @@ const AVATAR_COLORS = ['#ff7a00', '#4f8cff', '#3ee07a', '#b06bff', '#ffb347', '#
 
 @Component({
   selector: 'kb-feed-panel',
-  imports: [GlassPanelComponent, TranslocoDirective],
+  imports: [TalkTabs, GlassPanelComponent, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './feed.panel.html',
   styleUrl: './feed.panel.scss',

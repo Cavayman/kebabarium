@@ -1,38 +1,5 @@
 {
   "apps": {
-    "more": "Wszystkie aplikacje",
-    "less": "Pokaż mniej",
-    "passed": "{{name}} wyprzedza Cię w lidze znajomych",
-    "grilled": "Autogrill · gotowe {{n}}",
-    "unread": "Nieprzeczytane · {{n}}",
-    "title": "Aplikacje",
-    "pin": "Przypnij aplikacje",
-    "pinHelp": "Do 3 skrótów na mapie",
-    "done": "Gotowe",
-    "spots": "Lokale",
-    "stamps": "Pieczątki",
-    "search": "Lokal, ulica lub dzielnica",
-    "empty": "Brak wyników. Spróbuj innej nazwy.",
-    "cook": "Cut Kebab",
-    "hero": "Maskotka",
-    "book": "Paszport",
-    "friends": "Znajomi",
-    "groups": "Grupy",
-    "plans": "Plany",
-    "debts": "Długi",
-    "board": "Tablica",
-    "near": "W pobliżu",
-    "slots": "Losuj",
-    "lb": "Top miasta",
-    "dash": "Statystyki",
-    "chat": "Czat miasta",
-    "feed": "Opinie",
-    "review": "Oceń",
-    "race": "Ranking gry",
-    "city": "Moje miasto",
-    "graphics": "Grafika",
-    "profile": "Profil",
-    "privacy": "Prywatność",
     "close": "Zamknij"
   },
   "expansion": {
@@ -326,21 +293,10 @@
     "done": "Gotowe"
   },
   "npc": {
-    "skyline": "Pokaż olbrzyma na mapie",
     "closed": "Grill już wystygł. Historie i opinie zostały. Czytamy?",
     "new": "Jestem tu nowy. Pierwsza misja — zdobyć ocenę.",
     "zombie": "Rozpadam się. Przydałoby się trochę sosu.",
-    "turn": "Obróć figurkę",
-    "details": "Zobacz lokal i opinie",
-    "cast": "Podrzuć ser!",
     "talk": "Przywitaj się ponownie",
-    "language": "pl",
-    "feed": "Podaj sos czosnkowy",
-    "feedReply": "Ooo… Znów czuję smak życia. I trochę koperku.",
-    "challenge": "Wyzwij na pojedynek",
-    "challengeReply": "Zgoda! Kto pierwszy poplami koszulkę sosem, czyści grill.",
-    "train": "Weź lekcję",
-    "trainReply": "Łokcie do środka. Trzymaj kebaba, jakby był ostatni w mieście.",
     "ronin": "Przeszedłem siedem dzielnic w poszukiwaniu idealnej skórki. Tu zostałem.",
     "guard": "Strzegę sekretu podwójnego mięsa. Nakładasz je dwa razy.",
     "champion": "Na ten złoty pas z lawasza pracowałem latami. Spróbujesz mi go odebrać?",
@@ -363,20 +319,13 @@
       "2": "Sekunda do chrupkości!",
       "3": "Mam! Ani okruszka na ziemi."
     },
-    "answers": {
-      "0": "Pomidory, ogórki i frytki.",
-      "1": "Chrupiący ser i sos czosnkowy.",
-      "2": "Chili. Serwetki po prawej.",
-      "3": "Ser, ser i jeszcze więcej sera."
-    },
-    "recipe": "Co masz w środku?",
-    "age": {
-      "0": "Mały kebab",
-      "1": "Młody kebab",
-      "2": "Dorosły kebab",
-      "3": "Mistrz grilla"
-    },
-    "reviews": "opinii"
+    "stars": {
+      "1": "Oj. Przekażę na grill, niech się wstydzą.",
+      "2": "Bywało lepiej. Co poszło nie tak?",
+      "3": "W porządku, ale bez ognia. Prawda?",
+      "4": "Pycha! Trochę więcej sosu i byłaby piątka.",
+      "5": "Piątka! Topię się ze szczęścia."
+    }
   },
   "brand": "Kebabarium",
   "dash": {
@@ -417,11 +366,27 @@
   "nav": {
     "near": "W pobliżu",
     "login": "Zaloguj",
-    "city": "Miasto",
     "spots": "Lokale · {{n}}",
-    "viewMap": "Mapa",
-    "view3d": "Mapa 3D",
-    "viewDash": "Statystyki"
+    "lead": "Gdzie tu jest dobry kebab?",
+    "menu": "Menu",
+    "search": "Lokal, ulica lub dzielnica",
+    "filters": "Filtry",
+    "map": "Mapa",
+    "top": "Top",
+    "rate": "Oceń",
+    "friends": "Znajomi",
+    "game": "Gra",
+    "list": "Lista",
+    "undecided": "Nie mogę wybrać",
+    "zoomIn": "Przybliż",
+    "zoomOut": "Oddal",
+    "flat": "Płaska mapa",
+    "tilted": "Mapa 3D",
+    "locate": "Znajdź w pobliżu",
+    "stats": "Statystyki miasta",
+    "privacy": "Prywatność",
+    "unread": "Nieprzeczytane wiadomości: {{n}}",
+    "passed": "{{name}} wyprzedza Cię!"
   },
   "slots": {
     "title": "Kebabomat",
@@ -448,20 +413,7 @@
     "empty": "Brak kebabów",
     "widen": "Zwiększ promień wyszukiwania."
   },
-  "fab": {
-    "review": "Dodaj opinię"
-  },
-  "legend": {
-    "caption": "Opinie zmieniają rozmiar, ocena — humor",
-    "lean": "Smutny",
-    "max": "Ognisty",
-    "flies": "Łzy",
-    "ninja": "Radość",
-    "elite": "Serowy"
-  },
   "layout": {
-    "reset": "Przywróć",
-    "collapse": "Zwiń",
     "close": "Zamknij"
   },
   "lb": {
@@ -471,13 +423,10 @@
     "chains": "Sieci",
     "districts": "Obszary",
     "tasters": "Smakosze",
-    "ratings": "Oceny · {{n}}",
     "empty": "Brak ocen",
-    "short": "Top"
+    "why": "Liczy się i ocena, i liczba opinii. Dlatego 4,9 od tysiąca osób wygrywa z 5,0 od dziesięciu."
   },
   "feed": {
-    "title": "Co mówią",
-    "live": "na żywo",
     "all": "Wszystkie",
     "ours": "Nasze",
     "google": "Google",
@@ -497,19 +446,14 @@
   },
   "card": {
     "missing": "Nie ma takiego lokalu. Mógł zostać usunięty.",
-    "independent": "lokal niezależny",
-    "chain": "{{chain}} · {{spots}}",
     "ours": "nasze",
     "google": "Google",
-    "open": "lokal działa",
     "closedTemp": "tymczasowo zamknięte",
     "dead": "zamknięte",
     "movedTo": "przeniesiono do {{name}}",
     "movedFrom": "dawniej {{name}}",
     "rate": "Oceń",
     "route": "Trasa",
-    "more": "Wszystkie opinie",
-    "available": "Opinie w Kebabarium",
     "nextReviews": "Pokaż więcej",
     "googleReviews": "Otwórz w Mapach Google ↗",
     "noReviews": "Brak opinii",
@@ -525,12 +469,16 @@
     "checked": "sprawdzono {{date}}",
     "nearby": "W pobliżu",
     "branches": "Inne lokale sieci",
-    "noScore": "brak ocen"
+    "noScore": "brak ocen",
+    "share": "Udostępnij",
+    "first": "brak ocen, dodaj pierwszą",
+    "reviews": "Opinie",
+    "noTexts": "Są oceny, ale nie ma jeszcze opinii z tekstem.",
+    "ownPending": "Twoja, w trakcie sprawdzania",
+    "reviewsFailed": "Nie udało się wczytać opinii."
   },
   "review": {
     "title": "Dodaj opinię",
-    "place": "Lokal",
-    "placePh": "Wpisz nazwę…",
     "rating": "Ocena",
     "text": "Jak smakowało?",
     "optional": "opcjonalnie, do 280 znaków",
@@ -543,7 +491,6 @@
     "sent": "Dzięki! Twoja opinia {{status}}",
     "statusPublished": "jest już widoczna",
     "statusPending": "pojawi się za kilka minut",
-    "errPlace": "Wybierz lokal z listy.",
     "errStars": "Przyznaj gwiazdki.",
     "errCooldown": "Ten lokal ma już Twoją ocenę. Kolejna opinia za {{days}} dni.",
     "errRate": "Za dużo opinii naraz. Spróbuj później.",
@@ -625,7 +572,6 @@
     "yes": "Tak"
   },
   "tips": {
-    "map": "Dotknij kebaba, aby zobaczyć oceny, opinie i trasę.",
     "grill": "Przytrzymaj rożen, by nabić combo. Kup autogrill, który zarabia podczas przerwy.",
     "friends": "Naciśnij ↗, aby skopiować zaproszenie. Znajomym wystarczy nick."
   },
@@ -916,8 +862,6 @@
     "group": "Lokale w tym miejscu · {{n}}. Wybierz jeden"
   },
   "chat": {
-    "title": "Czat",
-    "live": "na żywo",
     "you": "Ty",
     "empty": "Tu cicho. Pogadajmy o kebabie!",
     "placeholder": "Napisz wiadomość…",
@@ -934,5 +878,32 @@
       "unauthenticated": "Zaloguj się, aby pisać.",
       "generic": "Nie udało się wysłać. Spróbuj ponownie."
     }
+  },
+  "talk": {
+    "groups": "Grupy",
+    "chat": "Czat miasta",
+    "feed": "Opinie"
+  },
+  "list": {
+    "title": "Lokale, {{city}}",
+    "rate": "Co oceniamy?",
+    "from": "od {{n}}",
+    "district": "Dzielnica",
+    "chain": "Sieć",
+    "open": "Działające: {{n}}",
+    "closed": "tymczasowo zamknięte: {{n}}",
+    "found": "Znaleziono: {{n}}",
+    "reset": "Wyczyść filtry",
+    "empty": "Brak wyników. Spróbuj innej nazwy albo wyczyść filtry."
+  },
+  "visit": {
+    "question": "Jak było?",
+    "later": "Jeszcze nie teraz"
+  },
+  "ratings": {
+    "one": "{{n}} ocena",
+    "few": "{{n}} oceny",
+    "many": "{{n}} ocen",
+    "other": "{{n}} oceny"
   }
 }

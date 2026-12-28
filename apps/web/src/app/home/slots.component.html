@@ -64,7 +64,7 @@
       @if (winner(); as p) {
         <small>{{ t(mission()) }}</small>
         <strong>{{ p.name }}</strong>
-        <span>@if (p.score != null) { <b>★ {{ p.score.toFixed(1) }}</b> } {{ p.address }}</span>
+        <span>@if (score(p); as v) { <b>★ {{ v }}</b> } {{ p.address }}</span>
       } @else {
         <strong>{{ t(!available().length ? 'slots.empty' : spinning() ? 'slots.rolling' : 'slots.question') }}</strong>
         <span>{{ t(!available().length ? 'slots.widen' : spinning() ? 'slots.drum' : 'slots.hint') }}</span>

@@ -18,3 +18,9 @@ export function spotsText(t: TranslocoService, n: number): string {
   const lang = asTimeLang(t.getActiveLang());
   return t.translate(`spots.${new Intl.PluralRules(lang).select(n)}`, { n: n.toLocaleString(lang) });
 }
+
+/** "1 оцінка" / "3 оцінки" / "219 оцінок": stars given, with or without words. */
+export function ratingsText(t: TranslocoService, n: number): string {
+  const lang = asTimeLang(t.getActiveLang());
+  return t.translate(`ratings.${new Intl.PluralRules(lang).select(n)}`, { n: n.toLocaleString(lang) });
+}

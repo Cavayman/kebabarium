@@ -17,6 +17,7 @@ const weekday = (day: number, lang: string, style: 'short' | 'long') =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ng-container *transloco="let t">
+      @if (part() === 'hours') {
       @if (now(); as state) {
         <details>
           <summary>
@@ -42,7 +43,7 @@ const weekday = (day: number, lang: string, style: 'short' | 'long') =>
       } @else {
         <p class="unknown">{{ t('card.hoursUnknown') }}</p>
       }
-      @if (facts(); as f) {
+      } @else if (facts(); as f) {
         @if (f.phone || f.website || f.social) {
           <p class="contacts">
             @if (f.phone) { <a [href]="'tel:' + f.phone">{{ f.phone }}</a> }
@@ -61,7 +62,7 @@ const weekday = (day: number, lang: string, style: 'short' | 'long') =>
   `,
   styles: `
     :host { display: block; }
-    summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-height: 44px; cursor: pointer; }
+    summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-height: 32px; cursor: pointer; font-size: 14px; }
     summary span { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
     b { color: var(--ok); }
     .shut { color: var(--acc2); }
@@ -69,6 +70,7 @@ const weekday = (day: number, lang: string, style: 'short' | 'long') =>
     dl div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
     dd { margin: 0; font-variant-numeric: tabular-nums; }
     p { margin: 6px 0; }
+    .unknown { margin: 0; }
     .unknown, small { color: var(--dim); }
     .contacts { display: flex; flex-wrap: wrap; gap: 0 18px; }
     .contacts a { display: inline-flex; align-items: center; min-height: 44px; color: var(--acc2); overflow-wrap: anywhere; }
@@ -79,6 +81,8 @@ const weekday = (day: number, lang: string, style: 'short' | 'long') =>
 export class PlaceFactsComponent {
   readonly facts = input.required<PlaceFacts | null>();
   readonly country = input<string>();
+  /** Hours answer "can I go now" and stay on top; contacts and origins come later in the card. */
+  readonly part = input<'hours' | 'contacts'>('hours');
   private readonly transloco = inject(TranslocoService);
   private readonly week = computed(() => parseHours(this.facts()?.hours));
   readonly now = computed(() => {

@@ -1,6 +1,6 @@
 <ng-container *transloco="let t">
-  <kb-glass-panel class="chat" panelId="chat" icon="users" [title]="t('chat.title')" [closeLabel]="t('layout.collapse')">
-    <span panel-extra class="live"><i></i>{{ t('feed.live') }}</span>
+  <kb-glass-panel class="tall" panelId="chat" [title]="t('nav.friends')">
+    <kb-talk-tabs panel-extra />
     <div #log class="bd" role="log" aria-live="polite">
       @for (m of items(); track m.id) {
         <div class="cm" [class.own]="m.own">

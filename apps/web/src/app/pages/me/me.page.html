@@ -45,7 +45,7 @@
               <span class="rk">{{ i + 1 }}</span>
               <a class="nm" [routerLink]="['/', p.citySlug, 'place', p.id]">{{ p.name }}</a>
               <span class="mine">{{ '★'.repeat(p.myStars) }}</span>
-              <span class="sc" [style.color]="color(p.score)">{{ p.score?.toFixed(1) ?? '—' }}</span>
+              <span class="sc" [style.color]="color(p.score)">{{ p.score != null ? (p.score | num) : '—' }}</span>
             </li>
           }
         </ol>

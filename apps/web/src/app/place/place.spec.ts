@@ -4,8 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { PlaceDetail } from '@kebabarium/shared';
 import { provideTestI18n } from '../core/testing';
-import { monogram } from './logo-tile.component';
+import { ConfigStore } from '../core/config.store';
+import { monogram } from '../ninja/monogram';
 import { PlaceCardComponent } from './place-card.component';
+import { VisitStore } from './visit.store';
 import { reviewTime } from '../ui/time';
 
 const detail = (extra: Partial<PlaceDetail> = {}): PlaceDetail => ({
@@ -34,42 +36,65 @@ describe('PlaceCardComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  it('opens the full review list, links to Maps and appends the next page', () => {
+  function open(extra: Partial<PlaceDetail> = {}, id = 3) {
     const f = TestBed.createComponent(PlaceCardComponent);
-    f.componentRef.setInput('placeId', 3);
+    f.componentRef.setInput('placeId', id);
     f.detectChanges();
-    http.expectOne('/api/places/3').flush(detail());
+    http.expectOne('/api/places/' + id).flush(detail({ id, ...extra }));
     f.detectChanges();
+    return f;
+  }
+
+  it('links to Google Maps and appends the next page of reviews', () => {
+    const f = open({ hasMoreReviews: true, googleMapsUrl: 'https://www.google.com/maps/' });
     const el: HTMLElement = f.nativeElement;
-    expect(el.querySelector('.more')?.getAttribute('href')).toBe('/lviv/place/3');
-    f.componentRef.setInput('full', true);
-    f.detectChanges();
-    http.expectOne('/api/places/3?limit=50').flush(detail({hasMoreReviews:true,googleMapsUrl:'https://www.google.com/maps/'}));
-    f.detectChanges();
-    expect(el.querySelector('.review-heading a')).toBeTruthy();
-    el.querySelector<HTMLButtonElement>('.revs + button')!.click();
-    http.expectOne('/api/places/3?limit=50&offset=2').flush(detail({reviews:[{...detail().reviews[0]!,id:'r3'}]}));
+    expect(el.querySelector('.heading a')!.getAttribute('href')).toBe('https://www.google.com/maps/');
+    el.querySelector<HTMLButtonElement>('.next')!.click();
+    http.expectOne('/api/places/3?limit=50&offset=2').flush(detail({ reviews: [{ ...detail().reviews[0]!, id: 'r3' }] }));
     f.detectChanges();
     expect(el.querySelectorAll('.rv')).toHaveLength(3);
-    expect(el.querySelector('.revs + button')).toBeNull();
+    expect(el.querySelector('.next')).toBeNull();
   });
 
-  it('shows scores, chain, source badges and renders review text as plain text', () => {
-    const f = TestBed.createComponent(PlaceCardComponent);
-    f.componentRef.setInput('placeId', 3);
-    f.detectChanges();
-    http.expectOne('/api/places/3').flush(detail());
-    f.detectChanges();
-    const el: HTMLElement = f.nativeElement;
-    expect(el.querySelector('h3')!.textContent).toContain('Кебаб-Шеф Сихів');
-    expect(el.textContent).toContain('Кебаб-Шеф · 2 точки');
+  it('shows the name, the address with its city and review text as plain text', () => {
+    TestBed.inject(ConfigStore).cities.set([{ id: 1, slug: 'lviv', name: 'Львів', nameEn: 'Lviv', center: { lat: 49.832, lng: 24.022 }, zoom: 12.4, bbox: [23.9, 49.76, 24.13, 49.9], spots: 1 }]);
+    const el: HTMLElement = open().nativeElement;
+    expect(el.querySelector('h1')!.textContent).toBe('Кебаб-Шеф Сихів');
+    expect(el.querySelector('.address')!.textContent).toBe('просп. 1, Львів');
     expect(el.querySelector('.rv p')!.textContent).toContain('<b>x</b>');
     expect(el.querySelector('.rv p b')).toBeNull();
     expect(el.querySelector('.src-google')!.textContent).toContain('Google');
-    expect(el.querySelector('.logo')!.textContent!.trim()).toBe('ШС');
     const when = el.querySelector('.rv time') as HTMLTimeElement;
     expect(when.dateTime).toBe('2026-11-06T10:00:00Z');
     expect(when.textContent!.trim()).toBe(reviewTime('2026-11-06T10:00:00Z', 'uk').short);
+  });
+
+  it('shows what the map already knows while the rest is loading', () => {
+    const f = TestBed.createComponent(PlaceCardComponent);
+    f.componentRef.setInput('placeId', 3);
+    f.componentRef.setInput('summary', { ...detail(), rank: 1 });
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('h1').textContent).toBe('Кебаб-Шеф Сихів');
+    expect(f.nativeElement.querySelector('.royal').textContent).toContain('Король шаурми');
+    http.expectOne('/api/places/3').flush(null, { status: 503, statusText: 'Down' });
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('h1')).toBeTruthy();
+    expect(f.nativeElement.querySelector('[role=alert]').textContent).toContain('не завантажилися');
+  });
+
+  it('rates inside the card and remembers a trip only after asking for the route', () => {
+    const f = open();
+    const el: HTMLElement = f.nativeElement;
+    const visits = TestBed.inject(VisitStore);
+    const going = vi.spyOn(visits, 'going').mockImplementation(() => {});
+    el.querySelector<HTMLButtonElement>('.rate')!.click();
+    f.detectChanges();
+    expect(el.querySelector('kb-review-form')).toBeTruthy();
+    expect(going).not.toHaveBeenCalled();
+    const route = el.querySelector<HTMLAnchorElement>('.go')!;
+    route.addEventListener('click', e => e.preventDefault());
+    route.click();
+    expect(going).toHaveBeenCalledOnce();
   });
 
   it('keeps our rating and Google apart and puts the route before the reviews', () => {
@@ -79,9 +104,9 @@ describe('PlaceCardComponent', () => {
     http.expectOne('/api/places/3').flush(detail({ ourScore: null, ourCount: 0 }));
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
-    expect([...el.querySelectorAll('.sc')].map(x => x.textContent!.trim())).toEqual(['★ —наші · ще немає оцінок', '4.4Google · 388']);
+    expect([...el.querySelectorAll('.scores > div')].map(x => x.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Google4,4388 оцінок', 'нашіоціни першим']);
     expect(el.querySelector('.cta')!.compareDocumentPosition(el.querySelector('.revs')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(el.textContent).not.toContain('4.5');
+    expect(el.textContent).not.toContain('4,5');
   });
 
   it('shows confirmed hours, contacts and their source', () => {
@@ -91,8 +116,8 @@ describe('PlaceCardComponent', () => {
     http.expectOne('/api/places/3').flush(detail({ facts: { hours: '24/7', phone: '+380501112233', website: 'https://www.kebab.example/menu', social: null,
       sources: [{ source: 'osm', url: 'https://www.openstreetmap.org/node/1', checkedAt: '2026-12-28T00:00:00Z' }] } }));
     f.detectChanges();
-    const facts: HTMLElement = f.nativeElement.querySelector('kb-place-facts');
-    expect(facts.textContent).toContain('Відчинено цілодобово');
+    expect(f.nativeElement.querySelector('kb-place-facts').textContent).toContain('Відчинено цілодобово');
+    const facts: HTMLElement = f.nativeElement.querySelector('kb-place-facts[part=contacts]');
     expect(facts.querySelector('a[href="tel:+380501112233"]')).toBeTruthy();
     expect(facts.textContent).toContain('kebab.example');
     expect(facts.querySelector('small')!.textContent).toContain('OpenStreetMap');
@@ -108,19 +133,13 @@ describe('PlaceCardComponent', () => {
     f.detectChanges();
     const link: HTMLAnchorElement = f.nativeElement.querySelector('kb-place-links a');
     expect(link.getAttribute('href')).toBe('/lviv/place/9');
-    expect(link.textContent).toContain('1.2 км');
+    expect(link.textContent).toContain('1,2 км');
     link.click();
     expect(picked).toEqual([9]);
   });
 
   it('does not claim to know the opening hours', () => {
-    const f = TestBed.createComponent(PlaceCardComponent);
-    f.componentRef.setInput('placeId', 3);
-    f.detectChanges();
-    http.expectOne('/api/places/3').flush(detail());
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('.status').textContent).toContain('діючий заклад');
-    expect(f.nativeElement.querySelector('.sub').textContent).toContain('393 відгуки');
+    expect(open().nativeElement.querySelector('kb-place-facts').textContent).toContain('Години роботи ще невідомі');
   });
 
   it('tells a missing place from a lost connection', () => {
@@ -130,7 +149,10 @@ describe('PlaceCardComponent', () => {
     http.expectOne('/api/places/3').flush(null, { status: 404, statusText: 'Not Found' });
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Такого закладу немає');
-    expect(f.nativeElement.querySelector('a.chip').getAttribute('href')).toBe('/lviv');
+    const closed = vi.fn();
+    f.componentInstance.closed.subscribe(closed);
+    f.nativeElement.querySelector('.card button').click();
+    expect(closed).toHaveBeenCalledOnce();
     expect(f.nativeElement.textContent).not.toContain('Спробувати ще');
     f.componentInstance.refresh();
     f.detectChanges();

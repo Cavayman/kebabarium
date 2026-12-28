@@ -374,7 +374,7 @@
                         <small>{{ card.place.city }} · {{ card.place.address }}</small>
                       </div>
                       <div>
-                        <strong class="rating">★ {{ card.score?.toFixed(1) ?? '—' }}</strong
+                        <strong class="rating">★ {{ card.score != null ? (card.score | num) : '—' }}</strong
                         ><small>{{ t('votes') }} · {{ card.count }}</small>
                       </div>
                     </div>

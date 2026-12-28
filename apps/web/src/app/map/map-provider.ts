@@ -25,7 +25,8 @@ export interface MapProvider {
   setPlaces(places: PlaceSummary[], opts?: PlacesOptions): void;
   setPerspective(columns: boolean): void;
   growColumns(): void;
-  flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void>;
+  flyTo(c: LngLat, zoom: number, pitch?: number, ms?: number): Promise<void>;
+  center(): LngLat;
   onPlaceClick(cb: (id: number) => void): void;
   onMapClick(cb: (c: LngLat) => void): void;
   /** Fires on every camera change; returns an unsubscribe function. */

@@ -43,9 +43,9 @@ export class MapLibreMapProvider implements MapProvider {
           { id: 'bg', type: 'background', paint: { 'background-color': '#41344f' } },
           { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#285575' } },
           { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#24545a' } },
-          this.road('minor', ['minor', 'service', 'track'], '#7a5a68', 0.3, 1.2),
-          this.road('mid', ['tertiary', 'secondary'], '#ab6e75', 0.6, 2),
-          this.road('major', ['primary', 'trunk', 'motorway'], '#de9273', 1, 3),
+          this.road('minor', ['minor', 'service', 'track'], '#5c455e', 0.3, 1.4),
+          this.road('mid', ['tertiary', 'secondary'], '#694b62', 0.6, 2.2),
+          this.road('major', ['primary', 'trunk', 'motorway'], '#9c6660', 1, 3.2),
           {
             id:'buildings',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:14,
             layout:{visibility:'none'},
@@ -170,10 +170,11 @@ export class MapLibreMapProvider implements MapProvider {
     requestAnimationFrame(step);
   }
 
-  flyTo(c: LngLat, zoom: number, pitch?: number): Promise<void> {
+  center(): LngLat { return this.map.getCenter(); }
+  flyTo(c: LngLat, zoom: number, pitch?: number, ms = 1800): Promise<void> {
     return new Promise((resolve) => {
       this.map.once('moveend', () => resolve());
-      this.map.flyTo({ center: [c.lng, c.lat], zoom, pitch: pitch ?? this.map.getPitch(), duration: 1800, essential: true });
+      this.map.flyTo({ center: [c.lng, c.lat], zoom, pitch: pitch ?? this.map.getPitch(), duration: ms, essential: true });
     });
   }
 

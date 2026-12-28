@@ -28,6 +28,7 @@ import { LauncherActivity } from '../nav/launcher-activity';
 import { PlayerStore } from './player';
 import { RoomPanel } from './room';
 import { DatePipe } from '@angular/common';
+import { NumPipe } from '../ui/num.pipe';
 
 interface Group {
   slug?: string;
@@ -82,7 +83,7 @@ export function groupSpots(posts: Post[], ranked: boolean) {
 
 @Component({
   selector: 'kb-groups',
-  imports: [FirstTip, RouterLink, TranslocoDirective, IconComponent, Ninja, RoomPanel, DatePipe],
+  imports: [NumPipe, FirstTip, RouterLink, TranslocoDirective, IconComponent, Ninja, RoomPanel, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './groups.page.html',
   styleUrl: './groups.page.scss',

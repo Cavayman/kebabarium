@@ -1,7 +1,8 @@
 import type { LngLat, MapProvider } from './map-provider';
 import type { NearItem } from '@kebabarium/shared';
+import { ratingLabel } from '../place/rating';
 
-type Match = Pick<NearItem,'id' | 'lat' | 'lng' | 'distanceM' | 'score'>;
+type Match = Pick<NearItem,'id' | 'lat' | 'lng' | 'distanceM'> & Partial<Pick<NearItem,'googleRating' | 'googleRatingCount' | 'ourScore' | 'ourCount'>>;
 
 const scout = '<img class="sniffer" src="/ninja.svg" alt="" /><span class="signal"></span>';
 
@@ -58,7 +59,8 @@ export class Radar {
       const el = document.createElement('div');
       el.className = 'radar-hit';
       const score = document.createElement('b');
-      score.textContent = item.score == null ? '✦' : '★ ' + item.score.toFixed(1);
+      score.textContent = '★ ' + ratingLabel(item, document.documentElement.lang || 'uk');
+      if (score.textContent === '★ ') score.textContent = '✦';
       score.style.animationDelay = Math.round(420 * Math.min(1, item.distanceM / (this.km * 1000))) + 'ms';
       el.appendChild(score);
       root.appendChild(el);

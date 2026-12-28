@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { PlaceSummary } from '@kebabarium/shared';
-import { monogram } from '../place/logo-tile.component';
+import { monogram } from './monogram';
 
 // The clan follows the brand. Techniques belong to the branch, independent of its rank.
 const clans: [RegExp, string, string, string][] = [

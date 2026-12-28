@@ -4,12 +4,14 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { LangService, type Lang } from '../core/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { ToastService } from '../ui/toast';
+import { Graphics } from '../ninja/graphics';
+import { ViewStore } from '../state/view.store';
 import { AuthStore } from './auth.store';
 import { AuthUiStore } from './auth-ui.store';
 
 const NICK_RE = /^[\p{L}\p{N}_.-]{3,24}$/u;
 
-/** Navbar end: "Увійти" (opens the root-level sign-in sheet) or the avatar with the profile menu. */
+/** The visitor's menu: signing in or the profile, city statistics, picture quality and language. */
 @Component({
   selector: 'kb-account',
   imports: [IconComponent, RouterLink, TranslocoDirective],
@@ -26,6 +28,8 @@ export class AccountComponent {
   private readonly toast = inject(ToastService);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  protected readonly view = inject(ViewStore);
+  protected readonly graphics = inject(Graphics);
   readonly menuOpen = signal(false);
   readonly ui = inject(AuthUiStore);
   readonly initial = computed(() => (this.auth.me()?.displayName.trim()[0] ?? '?').toUpperCase());

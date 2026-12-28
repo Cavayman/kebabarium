@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ratingColor, type CityStats, type FeedItem, type PlaceSummary } from '@kebabarium/shared';
 import { ApiService } from '../core/api.service';
+import { ratingLabel, shownRating } from '../place/rating';
 import { formatCount, reviewsText, spotsText } from '../ui/count';
 import { IconComponent } from '../ui/icon.component';
 import { asTimeLang, reviewTime } from '../ui/time';
 import { buildDashboard, type HistogramBin } from './dashboard.data';
+import { NumPipe } from '../ui/num.pipe';
 
 /** Dot-plot axis for district averages: below 3.5 is pinned to the left edge. */
 const AXIS_MIN = 3.5;
@@ -14,7 +16,7 @@ const AXIS_MAX = 5;
 /** The city as numbers and lists, for people who'd rather read than fly the 3D map. Same data as the map. */
 @Component({
   selector: 'kb-dashboard',
-  imports: [IconComponent, TranslocoDirective],
+  imports: [NumPipe, IconComponent, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.view.html',
   styleUrl: './dashboard.view.scss',
@@ -42,6 +44,12 @@ export class DashboardView {
 
   color(v: number | null): string {
     return ratingColor(v);
+  }
+  score(p: PlaceSummary): string {
+    return ratingLabel(p, this.t.getActiveLang());
+  }
+  source(p: PlaceSummary): string {
+    return shownRating(p)?.source === 'google' ? 'Google' : this.t.translate('card.ours');
   }
   spots(n: number): string {
     return spotsText(this.t, n);

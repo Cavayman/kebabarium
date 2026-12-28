@@ -18,7 +18,7 @@
 .box .chip {min-height:42px}
 .empty {text-align:center;padding:26px 16px}
 .empty .muted {margin:8px 0 18px}
-.empty a.acc {color:#201002}
+.empty a.acc {color:var(--accent-ink)}
 .head {
   display: flex;
   gap: 14px;

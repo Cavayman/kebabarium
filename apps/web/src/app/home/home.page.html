@@ -1,124 +1,104 @@
-<div role="main" class="app" [class.stats-view]="dash()" [class.maplibre]="cfg.config()?.mapProvider === 'maplibre'" *transloco="let t">
+<div role="main" class="app" [class.stats-view]="dash()" *transloco="let t">
   @if (!boot.shown()) {
     <kb-boot [stats]="bootStats()" [ready]="mapReady() || !canShowMap()" [city]="city()" (done)="onBootDone()" />
   }
   @if (canShowMap() && currentCity(); as c) {
     <kb-map
       [championTitle]="t('lb.champion')"
+      [lang]="lang()"
       [city]="c"
       [columns]="view.view() === '3d'"
       [selected]="selectedId()"
-      [places]="places()"
+      [places]="mapPlaces()"
+      [numbered]="topOpen()"
+      [quip]="quip()"
       [dimmed]="dimmed()"
       [providerKind]="cfg.config()?.mapProvider ?? 'google'"
       [config]="cfg.config()"
       [movedLabel]="movedLabel()"
-      (ready)="onMapReady()"
-      (unavailable)="mapFailed.set(true)"
       [clusterLabel]="clusterLabel()"
       [groupLabel]="groupLabel()"
+      (ready)="onMapReady()"
+      (unavailable)="mapFailed.set(true)"
       (placeClick)="onPlaceClick($event)"
       (mapClick)="onMapClick($event)"
-      (moved)="anchorCard()"
     />
-  } @else if (!canShowMap()) {
-    <section class="fallback glass">
+  } @else if (!canShowMap() && !dash()) {
+    <section class="fallback">
       <p>{{ t('fallback.noWebgl') }}</p>
       <ol>
-        @for (p of ranked(); track p.id) {
-          <li>
-            <span class="score" [style.background]="color(p)">{{ p.score?.toFixed(1) ?? '—' }}</span>
-            <span class="nm">{{ p.name }}</span>
-            <span class="addr">{{ address(p.address) }}</span>
-          </li>
-        }
+        @for (p of ranked(); track p.id) { <li><kb-place-row [place]="p" (pick)="pick(p.id)" /></li> }
       </ol>
     </section>
   }
+  <div class="shade" aria-hidden="true"></div>
 
-  @if (placesFailed()) {
-    <div class="outage glass" role="alert">
-      {{ t('map.failed') }}
-      <button type="button" class="chip" (click)="loadPlaces(city())">{{ t('common.retry') }}</button>
+  <kb-navbar [cities]="cfg.cities()" [current]="currentCity()" />
+  @if (!dash()) {
+    <div class="top">
+      <kb-search (opened)="openList()" (first)="openFirst()" />
+      @if (placesFailed()) {
+        <div class="outage glass" role="alert">{{ t('map.failed') }} <button type="button" class="chip" (click)="loadPlaces(city())">{{ t('common.retry') }}</button></div>
+      } @else if (nearby.phase() === 'pick') {
+        <div class="note glass"><span>{{ title() }} · {{ t('near.pickHint') }}</span><button type="button" class="mini" (click)="closeNearby()" [attr.aria-label]="t('common.cancel')">×</button></div>
+      } @else {
+        <kb-visit-ask (rate)="answerVisit($event)" />
+        @if (filter.active() && !layout.section() && selectedId() === null) {
+          <div class="note glass"><span>{{ t('list.found', { n: alive().length }) }}</span><button type="button" class="mini" (click)="filter.reset()" [attr.aria-label]="t('list.reset')">×</button></div>
+        } @else if (quiet()) { <h1 class="lead">{{ t('nav.lead') }}</h1> }
+      }
     </div>
   }
 
-  <kb-launcher [hidePins]="dash()" #launcher [places]="places()" [city]="displayCity()" (launch)="launch($event)" (pick)="searchPick($event)" />
-  <kb-navbar (launcher)="launcher.show()" [cities]="cfg.cities()" [current]="currentCity()" (review)="openReview()" (chatToggled)="selectedId.set(null)"><kb-account [city]="city()" /></kb-navbar>
-
   @if (dash()) {
-    @defer (on immediate) { <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="onPlaceClick($event)" /> }
+    @defer (on immediate) { <kb-dashboard [city]="city()" [cityName]="title()" [places]="places()" [stats]="stats()" (pick)="select($event)" /> }
   } @else {
-    @if (layout.hasCustomLayout() && !layout.mobile()) {
-      <button type="button" class="chip glass reset" (click)="layout.reset()"><kb-icon name="reset" [size]="14" />{{ t('layout.reset') }}</button>
+    @if (layout.isOpen('list')) {
+      <kb-list-panel [places]="places()" [results]="results()" [cityName]="displayCity()" [rating]="choosing()" (pick)="pick($event)" (near)="startNearby()" />
     }
+    @if (topOpen()) {
+      <kb-leaderboard-panel [city]="city()" [cityName]="title()" [places]="places()" (pick)="pick($event)" (group)="openGroup($event)" />
+    }
+    @if (nearOpen()) {
+      @defer (on immediate) { <kb-nearby-panel [manual]="nearby.manual()" [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="pick($event)" (closed)="closeNearby()" /> }
+    }
+    @if (layout.isOpen('chat')) {
+      @defer (on immediate) { <kb-chat-panel [city]="city()" /> }
+    }
+  }
+  <!-- Stays alive while hidden: new reviews still land on the map. -->
+  <kb-feed-panel [active]="!dash() && !layout.isOpen('cut')" [class.off]="dash() || !layout.isOpen('feed')" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="pick($event)" />
+  @if (layout.isOpen('groups') && !dash()) {
+    <kb-glass-panel class="tall" panelId="groups" [title]="t('nav.friends')">
+      <a panel-extra class="mini" routerLink="/groups" [queryParams]="{ city: city() }" [attr.aria-label]="t('groups.expand')">↗</a>
+      <kb-talk-tabs panel-extra />
+      @defer (on immediate) { <kb-groups class="embedded" /> } @loading { <small>{{ t('groups.loading') }}</small> }
+    </kb-glass-panel>
+  }
+  @if (layout.isOpen('cut') && !dash()) {
+    <kb-glass-panel class="tall" panelId="cut" title="Cut Kebab">
+      <a panel-extra class="mini" routerLink="/cut" [queryParams]="{ city: city() }" [attr.aria-label]="t('groups.expand')">↗</a>
+      @defer (on immediate) { <kb-cut class="embedded" /> } @loading { <small>{{ t('groups.loading') }}</small> }
+    </kb-glass-panel>
+  }
 
-    @if (layout.isOpen('lb') && !layout.isOpen('chat') && !layout.isOpen('groups')) {
-      <kb-leaderboard-panel [city]="city()" [cityName]="title()" [places]="places()" (pick)="focusPlace($event)" />
-    }
-    <kb-feed-panel [active]="!layout.isOpen('cut') && layout.isOpen('feed') && !(nearby.result() && layout.isOpen('near'))" [class.off]="layout.isOpen('cut') || !layout.isOpen('feed') || (nearby.result() && layout.isOpen('near'))" [city]="city()" (drop)="onDrop($event)" (ratingsChanged)="loadPlaces(city(), true)" (pick)="focusPlace($event)" />
-    @if (nearby.result() && layout.isOpen('near') && !(layout.mobile() && nearby.phase() === 'scanning')) {
-      @defer (on immediate) { <kb-nearby-panel [manual]="nearby.manual()" [result]="nearby.result()" (radius)="nearby.setRadius($event)" (pick)="focusPlace($event)" (closed)="closeNearby()" /> }
-    }
-    @if (nearby.phase() === 'pick') {
-      <div class="pick-hint chip glass">{{ title() }} · {{ t('near.pickHint') }}
-        <button type="button" class="mini" (click)="closeNearby()" [attr.aria-label]="t('common.cancel')">×</button>
-      </div>
-    }
-    @if (view.view() === '3d') { <kb-legend /> }
+  @if (quiet() && places().length) {
+    <div class="quick">
+      <button type="button" class="glass" (click)="openList()"><kb-icon name="list" [size]="20" />{{ t('nav.list') }} <b>{{ alive().length }}</b></button>
+      <button type="button" class="glass" (click)="slotsOpen.set(true)"><kb-icon name="dice" [size]="20" />{{ t('nav.undecided') }}</button>
+    </div>
   }
-  @if(layout.isOpen('groups')){
-    <kb-glass-panel class="social friends" panelId="groups" icon="users" [title]="t('groups.mine')" [closeLabel]="t('layout.collapse')">
-      <button panel-extra class="cross" type="button" (click)="showPanel('cut')">✦ Cut Kebab</button>
-      <a panel-extra class="mini" routerLink="/groups" [queryParams]="{city:city()}" [attr.aria-label]="t('groups.expand')">↗</a>
-      @defer(on immediate){<kb-groups [active]="!dash()" class="embedded" [shortcut]="roomTarget()"/>} @loading {<small>{{t('groups.loading')}}</small>}
-    </kb-glass-panel>
-  }
-  @if(layout.isOpen('cut')){
-    <kb-glass-panel class="social grill" panelId="cut" icon="dice" title="Cut Kebab" [closeLabel]="t('layout.collapse')">
-      <button panel-extra class="cross" type="button" (click)="showPanel('groups')">{{t('groups.title')}}</button>
-      <a panel-extra class="mini" routerLink="/cut" [queryParams]="{city:city()}" [attr.aria-label]="t('groups.expand')">↗</a>
-      @defer(on immediate){<kb-cut [active]="!dash()" class="embedded" [shortcut]="gameTarget()"/>} @loading {<small>{{t('groups.loading')}}</small>}
-    </kb-glass-panel>
-  }
-  @if (layout.isOpen('chat')) {
-    @defer (on idle) { <kb-chat-panel [active]="!dash()" [city]="city()" /> }
-  }
-  @if (mapReady() && boot.shown() && !dash() && !selectedId() && !layout.sheetOpen() && !slotsOpen() && nearby.phase()==='idle' && places().length && !layout.isOpen('groups') && !layout.isOpen('cut')) {
-    <kb-first-tip kind="map" />
-  }
-  @if (!layout.mobile() || !selectedId()) {
-    <kb-dock [only]="dash() || selectedId() ? [] : null" (near)="startNearby($event)"
-      [showGame]="!selectedId() && (nearby.phase() === 'idle' || nearby.phase() === 'done') && !slotsOpen()"
-      [showSlots]="!dash() && (nearby.phase() === 'idle' || nearby.phase() === 'done') && places().length > 0"
-      (slots)="slotsOpen.set(true)" />
+  @if (!dash() && canShowMap() && !(layout.mobile() && (layout.section() || selectedId() !== null))) {
+    <kb-map-controls (zoom)="map()?.zoomBy($event)" (near)="startNearby($event)" />
   }
   @if (slotsOpen()) {
-    @defer (on immediate) { <kb-slots [city]="city()" [places]="nearby.result()?.items ?? places()"
-      [scope]="nearby.result() ? t('near.km', {n: nearby.result()!.radiusKm}) : (displayCity())"
-      (closed)="slotsOpen.set(false)" (pick)="slotsOpen.set(false); focusPlace($event)" /> }
+    @defer (on immediate) { <kb-slots [city]="city()" [places]="nearby.result()?.items ?? alive()"
+      [scope]="nearby.result() ? t('near.km', { n: nearby.result()!.radiusKm }) : displayCity()"
+      (closed)="slotsOpen.set(false)" (pick)="select($event)" /> }
   }
-
-  @if (guest(); as npc) {
-    @defer (on immediate) { <kb-encounter [place]="npc" [origin]="origin()" (closed)="selectedId.set(null)"
-      [skylineEnabled]="view.view()==='3d'" (skyline)="selectedId.set(null); map()?.skyline(npc)"
-      [city]="city()" [champion]="npc.id === championId()" (pick)="focusPlace($event)" (rate)="meeting.set(false); openReview(npc.id)" /> }
-  } @else if (selectedId(); as id) {
-    <kb-place-card
-      class="place-card"
-      [class.sheet]="layout.mobile() || dash()"
-      [style.left.px]="layout.mobile() || dash() ? null : cardPos()?.x"
-      [style.top.px]="layout.mobile() || dash() ? null : cardPos()?.y"
-      [placeId]="id"
-      [champion]="id === championId()"
-      [city]="city()"
-      (closed)="selectedId.set(null)"
-      (rate)="openReview($event)"
-      (pick)="focusPlace($event)"
-    />
+  @if (selectedId() !== null) {
+    <kb-place-card [placeId]="selectedId()!" [summary]="selected()" [city]="city()" [entry]="entry()" [(rating)]="rating"
+      (closed)="closePlace()" (pick)="select($event)" (loaded)="detail.set($event)" (rated)="onRated($event)" />
   }
-
-  @if (reviewFor() !== undefined) {
-    @defer (on immediate) { <kb-review-modal [places]="places()" [placeId]="reviewFor() ?? null" (closed)="reviewFor.set(undefined)" (submitted)="onReviewed($event)" /> }
-  }
+  <kb-dock [rating]="choosing() || rating() !== null" (go)="go($event)" />
 </div>

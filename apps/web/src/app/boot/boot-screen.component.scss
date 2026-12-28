@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: #060606;
+  background: var(--page-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -18,8 +18,8 @@
   width: 520px;
   max-width: 100%;
   border-radius: 14px;
-  background: rgba(14, 12, 11, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(30, 10, 32, 0.82);
+  border: 1px solid var(--edge);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
   overflow: hidden;
   font-family: var(--font-mono);
@@ -31,7 +31,7 @@
   padding: 9px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   font-size: 11px;
-  color: #6d6a66;
+  color: var(--muted);
   i {
     width: 10px;
     height: 10px;
@@ -56,13 +56,13 @@
   font-size: 13px;
   line-height: 1.75;
   min-height: 250px;
-  color: #d8d4cf;
+  color: var(--fg);
 }
 .p {
   color: var(--acc2);
 }
 .d {
-  color: #5f5a55;
+  color: var(--muted);
 }
 .ok {
   color: var(--ok);
@@ -73,7 +73,7 @@
   color: #ffd75e;
 }
 .e {
-  color: #3a3633;
+  color: #ffffff40;
 }
 .ln {
   display: flex;
@@ -85,7 +85,7 @@
 .dots {
   flex: 1;
   overflow: hidden;
-  color: #3e3a37;
+  color: #ffffff40;
   margin: 0 6px;
   &::before {
     content: '................................................................................';
